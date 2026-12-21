@@ -33,6 +33,7 @@ namespace MoneyTracker.Infrastructure.Persistence
         public DbSet<ErrorLog> ErrorLogs => Set<ErrorLog>();
         public DbSet<AuthAuditLog> AuthAuditLogs => Set<AuthAuditLog>();
         public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
+        public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
         public DbSet<CardBenefit> CardBenefits => Set<CardBenefit>();
         public DbSet<Merchant> Merchants => Set<Merchant>();
         public DbSet<TransactionRule> TransactionRules => Set<TransactionRule>();
@@ -99,6 +100,13 @@ namespace MoneyTracker.Infrastructure.Persistence
 
             modelBuilder.Entity<UserAvatar>()
                 .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value);
+
+            modelBuilder.Entity<RefreshToken>()
+                .HasIndex(e => e.TokenHash)
+                .IsUnique();
+
+            modelBuilder.Entity<RefreshToken>()
+                .HasIndex(e => e.UserId);
 
             modelBuilder.Entity<UserVerificationCode>()
                 .HasIndex(e => new { e.TenantId, e.UserId, e.Purpose, e.CreatedAtUtc });

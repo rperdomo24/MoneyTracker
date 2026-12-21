@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using MoneyTracker.ApiClient;
 using MoneyTracker.Application.Constants.Configuration;
 using MoneyTracker.Application.Constants;
 using MoneyTracker.Application.DTOs.Auth;
@@ -99,6 +100,13 @@ namespace MoneyTracker.UI
             builder.Services.AddScoped<ICurrentUserService, HttpContextCurrentUserService>();
             builder.Services.AddScoped<ITenantContext>(sp => (ITenantContext)sp.GetRequiredService<ICurrentUserService>());
             builder.Services.AddScoped<ITenantBootstrapService, TenantBootstrapService>();
+
+            // Data services are served by MoneyTracker.Api; this host signs short-lived tokens for the already-authenticated user.
+            builder.Services.Configure<MoneyTracker.Infrastructure.Auth.JwtSettings>(builder.Configuration.GetSection("Jwt"));
+            if (!builder.Environment.IsDevelopment() && (builder.Configuration["Jwt:SigningKey"]?.Length ?? 0) < 32)
+                throw new InvalidOperationException("Jwt:SigningKey must be at least 32 characters.");
+            builder.Services.AddSingleton<ITokenService, MoneyTracker.Infrastructure.Auth.JwtTokenService>();
+            builder.Services.AddMoneyTrackerApiClient(builder.Configuration);
             builder.Services.AddScoped<ISystemCategoryResolver, SystemCategoryResolver>();
             builder.Services.ConfigureApplicationCookie(options =>
             {
@@ -183,9 +191,6 @@ namespace MoneyTracker.UI
             builder.Services.AddScoped<IAccountRepository, AccountRepository>();
             builder.Services.AddScoped<ITransactionRepository, TransactionRepository>();
             builder.Services.AddScoped<IUserInvitationRepository, UserInvitationRepository>();
-            builder.Services.AddScoped<ITransactionService, TransactionService>();
-            builder.Services.AddScoped<ICategoryService, CategoryService>();
-            builder.Services.AddScoped<IAccountService, AccountService>();
             builder.Services.AddScoped<IUserInvitationService, UserInvitationService>();
             builder.Services.AddScoped<IValidator<CreateTransferDto>, CreateTransferValidator>();
             builder.Services.AddScoped<IValidator<LoginRequestDto>, LoginRequestValidator>();
@@ -197,41 +202,28 @@ namespace MoneyTracker.UI
             builder.Services.AddScoped<IValidator<AccountDto>, AccountValidator>();
             builder.Services.AddScoped<IValidator<TransactionDto>, TransactionValidator>();
             builder.Services.AddScoped<IValidator<TransactionFilterDto>, TransactionFilterValidator>();
-            builder.Services.AddScoped<IDashboardService, DashboardService>();
 
             builder.Services.AddScoped<IBudgetRepository, BudgetRepository>();
-            builder.Services.AddScoped<IBudgetService, BudgetService>();
             builder.Services.AddScoped<IValidator<CreateBudgetDto>, CreateBudgetValidator>();
             builder.Services.AddScoped<IValidator<UpdateBudgetDto>, UpdateBudgetValidator>();
 
             builder.Services.AddScoped<ICardBenefitRepository, CardBenefitRepository>();
-            builder.Services.AddScoped<ICardBenefitService, CardBenefitService>();
             builder.Services.AddScoped<IMerchantRepository, MerchantRepository>();
-            builder.Services.AddScoped<IMerchantService, MerchantService>();
             builder.Services.AddScoped<ITransactionRuleRepository, TransactionRuleRepository>();
-            builder.Services.AddScoped<ITransactionRuleService, TransactionRuleService>();
             builder.Services.AddScoped<ISavingsGoalRepository, SavingsGoalRepository>();
-            builder.Services.AddScoped<ISavingsGoalService, SavingsGoalService>();
             builder.Services.AddScoped<ILoanRepository, LoanRepository>();
-            builder.Services.AddScoped<ILoanService, LoanService>();
             builder.Services.AddScoped<IGlobalSearchRepository, GlobalSearchRepository>();
-            builder.Services.AddScoped<IGlobalSearchService, GlobalSearchService>();
             builder.Services.AddScoped<IRecurringTransactionRepository, RecurringTransactionRepository>();
-            builder.Services.AddScoped<IRecurringTransactionService, RecurringTransactionService>();
             builder.Services.AddScoped<RecurringTransactionGeneratorJob>();
             builder.Services.AddScoped<ICalendarReminderRepository, CalendarReminderRepository>();
-            builder.Services.AddScoped<ICalendarReminderService, CalendarReminderService>();
-            builder.Services.AddScoped<ICalendarService, CalendarService>();
             builder.Services.AddScoped<IValidator<CalendarReminderDto>, CalendarReminderValidator>();
             builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
-            builder.Services.AddScoped<INotificationService, NotificationService>();
             builder.Services.AddScoped<NotificationGeneratorJob>();
             builder.Services.AddScoped<IAiReportCacheRepository, AiReportCacheRepository>();
             builder.Services.AddScoped<IAiRangeReportCacheRepository, AiRangeReportCacheRepository>();
             builder.Services.AddScoped<IAiCallLogRepository, AiCallLogRepository>();
             builder.Services.AddScoped<IAiTextImportCacheRepository, AiTextImportCacheRepository>();
             builder.Services.AddScoped<IAiTrainingDataRepository, AiTrainingDataRepository>();
-            builder.Services.AddScoped<IReportService, ReportService>();
             builder.Services.AddScoped<IValidator<CardBenefitDto>, CardBenefitValidator>();
 
             builder.Services.AddHttpClient<ITextImportService, AiTextImportService>();
@@ -258,7 +250,6 @@ namespace MoneyTracker.UI
             builder.Services.AddScoped<ITransactionPrintService, TransactionPrintService>();
             builder.Services.AddScoped<ILoanPrintService, LoanPrintService>();
             builder.Services.AddScoped<ITransactionAttachmentRepository, TransactionAttachmentRepository>();
-            builder.Services.AddScoped<ITransactionAttachmentService, TransactionAttachmentService>();
 
 
             builder.Services.AddScoped<ProtectedSessionStorage>();

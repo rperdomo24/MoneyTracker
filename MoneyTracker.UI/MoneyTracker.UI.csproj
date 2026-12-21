@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\MoneyTracker.Application\MoneyTracker.Application.csproj" />
     <ProjectReference Include="..\MoneyTracker.Infrastructure\MoneyTracker.Infrastructure.csproj" />
+    <ProjectReference Include="..\MoneyTracker.ApiClient\MoneyTracker.ApiClient.csproj" />
   </ItemGroup>
 
   <ItemGroup>

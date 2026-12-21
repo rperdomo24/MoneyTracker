@@ -17,7 +17,9 @@
 - Error logging persists handled and unhandled auth/email/OTP failures into `ErrorLogs`.
 - Authentication outcomes are audited in `AuthAuditLogs` (login, OTP verification/resend, logout, and session redirects).
 - Tests focus on application services (`Account`, `Category`, `Transaction`, `Budget`, `Dashboard`, `TimeRange`, `TextImport`).
-- DI composition currently happens in the UI entry point (`Program.cs`), not in separate extension modules.
+- DI composition currently happens in the UI entry point (`Program.cs`), not in separate extension modules. `MoneyTracker.Api` has its own mirror of it while both hosts coexist.
+- `MoneyTracker.Api` is the headless REST API (JWT + refresh tokens, Minimal APIs) for the new frontend; see `docs/API.md`.
+- `MoneyTracker.ApiClient` (HTTP implementations of the Application service interfaces) lets `MoneyTracker.UI` consume that API without touching Razor components.
 - Data is persisted through `MoneyTrackerDbContext` (`IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>`) and repositories.
 - App-level timezone handling is centralized via `ITimeZoneService`.
 

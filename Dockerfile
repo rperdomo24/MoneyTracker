@@ -9,6 +9,8 @@ COPY MoneyTracker.Application/*.csproj MoneyTracker.Application/
 COPY MoneyTracker.Domain/*.csproj MoneyTracker.Domain/
 COPY MoneyTracker.Infrastructure/*.csproj MoneyTracker.Infrastructure/
 COPY MoneyTracker.UI/*.csproj MoneyTracker.UI/
+COPY MoneyTracker.Api/*.csproj MoneyTracker.Api/
+COPY MoneyTracker.ApiClient/*.csproj MoneyTracker.ApiClient/
 
 # Restaurar dependencias
 RUN dotnet restore
