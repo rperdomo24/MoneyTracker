@@ -219,6 +219,42 @@ namespace MoneyTracker.Tests.Services
         }
 
         [Fact]
+        public async Task RestoreAsync_WhenNothingDeleted_ReturnsNotFound()
+        {
+            _txRepo.Setup(x => x.RestoreAsync(99)).ReturnsAsync(new List<Transaction>());
+
+            var result = await CreateService().RestoreAsync(99);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(OperationMessages.NotFound);
+            _accountRepo.Verify(x => x.UpdateAsync(It.IsAny<Account>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task RestoreAsync_WhenTransferPairRestored_ReappliesBothAmountsToBalances()
+        {
+            _txRepo.Setup(x => x.RestoreAsync(5)).ReturnsAsync(new List<Transaction>
+            {
+                new() { Id = 5, AccountId = 10, Amount = -50m, TransferPairId = 6 },
+                new() { Id = 6, AccountId = 11, Amount = 50m, TransferPairId = 5 },
+            });
+            // Balances are recalculated from the repository, so they reflect the rows that just came back.
+            _txRepo.Setup(x => x.GetAccountBalanceAsync(10)).ReturnsAsync(50m);
+            _txRepo.Setup(x => x.GetAccountBalanceAsync(11)).ReturnsAsync(50m);
+            var from = new Account { Id = 10, Name = "Cash", Balance = 100m, Icon = "Wallet", Type = AccountType.Cash };
+            var to = new Account { Id = 11, Name = "Bank", Balance = 0m, Icon = "AccountBalance", Type = AccountType.Bank };
+            _accountRepo.Setup(x => x.GetByIdAsync(10)).ReturnsAsync(from);
+            _accountRepo.Setup(x => x.GetByIdAsync(11)).ReturnsAsync(to);
+            _accountRepo.Setup(x => x.UpdateAsync(It.IsAny<Account>())).ReturnsAsync(true);
+
+            var result = await CreateService().RestoreAsync(5);
+
+            result.Success.Should().BeTrue();
+            from.Balance.Should().Be(50m);
+            to.Balance.Should().Be(50m);
+        }
+
+        [Fact]
         public async Task DuplicateTransactionAsync_WhenCreditRelatedCategory_ReturnsFailResult()
         {
             // Business rule: credit-related transfer/payment categories cannot be duplicated.

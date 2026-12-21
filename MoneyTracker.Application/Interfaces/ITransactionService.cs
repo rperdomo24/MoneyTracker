@@ -11,6 +11,7 @@ namespace MoneyTracker.Application.Interfaces
         Task<OperationResult<bool>> CreateAsync(TransactionDto dto);
         Task<OperationResult<bool>> UpdateAsync(TransactionDto dto);
         Task<OperationResult<bool>> DeleteAsync(int id);
+        Task<OperationResult<bool>> RestoreAsync(int id);
         Task<OperationResult<CategoryStatsDto>> GetCategoryStatsAsync(int categoryId);
         Task<OperationResult<TransactionSummaryDto>> GetFilteredAsync(TransactionFilterDto filter);
         Task<OperationResult<bool>> CreateTransferAsync(CreateTransferDto dto);

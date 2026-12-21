@@ -15,6 +15,7 @@ import {
 import { CategoryGrid } from './category-grid'
 import { MerchantInput } from './merchant-input'
 import { useDirtyClose } from './use-dirty-close'
+import { useTxActions } from './use-tx-actions'
 
 export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number }
 
@@ -25,6 +26,7 @@ const accountItems = (list: Account[]) => list.map(a => [String(a.id), a.name, m
 
 export function TxFormSheet({ request, close }: { request: FormRequest; close: () => void }) {
   const qc = useQueryClient()
+  const { deleteTxs, duplicateTx } = useTxActions()
   const editing = request.tx
   const editingKind = editing ? kindOf(editing) : null
   const accounts = useAccounts()
@@ -125,6 +127,14 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
     }
   }
 
+  // Delete / duplicate act on the saved movement, so unsaved edits are dropped with the sheet.
+  async function act(run: () => Promise<boolean>) {
+    setBusy(true)
+    const done = await run()
+    setBusy(false)
+    if (done) close()
+  }
+
   const isTransfer = shown.type === 'transfer'
   const lockedAccounts = editingKind === 'transfer'
   const title = editing ? (isTransfer ? 'Editar transferencia' : 'Editar movimiento') : 'Nuevo movimiento'
@@ -132,7 +142,14 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
 
   return (
     <Sheet open onOpenChange={o => { if (!o) requestClose() }} onEscapeKeyDown={e => { e.preventDefault(); requestClose() }} title={title}
-      footer={<>{!editing && <Btn v="ghost" disabled={busy} onClick={() => void save(true)}>Guardar y otro</Btn>}<Btn v="primary" disabled={busy} onClick={() => void save(false)} className="flex-1 sm:flex-none">Guardar</Btn></>}>
+      footer={<>
+        {editing && (
+          <>
+            <Btn v="danger" disabled={busy} onClick={() => void act(() => deleteTxs([editing]))}>Eliminar</Btn>
+            <Btn v="ghost" disabled={busy} onClick={() => void act(() => duplicateTx(editing))}>Duplicar</Btn>
+          </>
+        )}
+        {!editing && <Btn v="ghost" disabled={busy} onClick={() => void save(true)}>Guardar y otro</Btn>}<Btn v="primary" disabled={busy} onClick={() => void save(false)} className="flex-1 sm:flex-none">Guardar</Btn></>}>
       {discardDialog}
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save(false) }}>
         {!editing && <Seg value={shown.type} onChange={type => set({ type, categoryId: '' })} options={[['expense', 'Gasto'], ['income', 'Ingreso'], ['transfer', 'Transferencia']] as const} className="w-full [&>button]:flex-1" />}

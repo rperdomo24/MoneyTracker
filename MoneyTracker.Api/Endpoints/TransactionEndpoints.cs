@@ -18,6 +18,7 @@ public static class TransactionEndpoints
             return (await s.UpdateAsync(dto)).ToHttp();
         });
         g.MapDelete("/{id:int}", async (int id, ITransactionService s) => (await s.DeleteAsync(id)).ToHttp());
+        g.MapPost("/{id:int}/restore", async (int id, ITransactionService s) => (await s.RestoreAsync(id)).ToHttp());
         g.MapPost("/{id:int}/duplicate", async (int id, ITransactionService s) => (await s.DuplicateTransactionAsync(id)).ToHttp()).Produces<int>();
 
         g.MapPost("/transfers", async (CreateTransferDto dto, ITransactionService s) => (await s.CreateTransferAsync(dto)).ToHttp());

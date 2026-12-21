@@ -2,12 +2,14 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { Btn, Card } from '@/components/ui'
+import type { Transaction } from '@/lib/api/types'
 import { useAccounts, useCategories, useTransactions } from '@/lib/api/queries'
 import { filtersToParams, parseFilters, toApiFilter, type Filters } from '@/lib/filters'
 import { money } from '@/lib/money'
 import { kindOf } from '@/lib/transactions'
 import { FiltersBar } from './filters-bar'
 import { useTxForm } from './tx-form-context'
+import { useTxActions } from './use-tx-actions'
 import { TxRows } from './tx-rows'
 
 // accountId pins the list to one account (account page): the account filter is then hidden and kept out of the URL.
@@ -35,6 +37,17 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
   }, [q])
 
   const { openEdit } = useTxForm()
+  const { deleteTxs, duplicateTx } = useTxActions()
+  // null = normal list; a map (possibly empty) = "select several" mode. Keeps the rows so a filter change cannot lose them.
+  const [picked, setPicked] = useState<Map<number, Transaction> | null>(null)
+  const [busy, setBusy] = useState(false)
+  const toggle = (t: Transaction) => setPicked(m => { const n = new Map(m); if (n.has(t.id!)) n.delete(t.id!); else n.set(t.id!, t); return n })
+  async function run(action: (list: Transaction[]) => Promise<boolean>) {
+    setBusy(true)
+    const done = await action([...(picked?.values() ?? [])])
+    setBusy(false)
+    if (done) setPicked(null)
+  }
   const accounts = useAccounts()
   const categories = useCategories()
   const txs = useTransactions(useMemo(() => toApiFilter(filters), [filters]))
@@ -62,7 +75,17 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
         <p className="text-mute text-center py-12" role="status">Cargando…</p>
       ) : s?.transactions?.length ? (
         <div className={txs.isPlaceholderData ? 'opacity-60 transition' : 'transition'}>
-          <TxRows txs={s.transactions} onOpen={t => kindOf(t) !== 'adjustment' && openEdit(t)} />
+          {picked ? (
+            <Card className="sticky top-2 z-10 mb-4 p-2 pl-4 flex flex-wrap items-center gap-2">
+              <span className="flex-1 font-semibold text-[14px]" role="status">{picked.size === 1 ? '1 seleccionado' : `${picked.size} seleccionados`}</span>
+              <Btn size="sm" disabled={busy || picked.size !== 1} onClick={() => void run(l => duplicateTx(l[0]!))}>Duplicar</Btn>
+              <Btn size="sm" v="danger" disabled={busy || !picked.size} onClick={() => void run(deleteTxs)}>Eliminar</Btn>
+              <Btn size="sm" v="ghost" disabled={busy} onClick={() => setPicked(null)}>Cancelar</Btn>
+            </Card>
+          ) : (
+            <div className="flex justify-end mb-2"><Btn size="sm" v="ghost" onClick={() => setPicked(new Map())}>Seleccionar</Btn></div>
+          )}
+          <TxRows txs={s.transactions} onOpen={t => kindOf(t) !== 'adjustment' && openEdit(t)} selection={picked ? { ids: new Set(picked.keys()), toggle } : undefined} />
         </div>
       ) : (
         <Card className="p-8 text-center text-mute">No hay movimientos con estos filtros.</Card>

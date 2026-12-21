@@ -10,6 +10,8 @@ namespace MoneyTracker.Domain.Interfaces
         Task AddAsync(Transaction expense);
         Task UpdateAsync(Transaction expense);
         Task DeleteAsync(int id);
+        /// <summary>Undoes a soft delete. Returns the restored rows (the transfer pair comes back with it); empty if nothing was deleted under that id.</summary>
+        Task<List<Transaction>> RestoreAsync(int id);
         Task<List<Transaction>> GetFilteredAsync(
             DateTime? fromDate,
             DateTime? toDate,

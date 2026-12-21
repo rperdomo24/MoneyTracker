@@ -10,6 +10,7 @@ public class ApiTransactionService(ApiHttpClient api) : ITransactionService
     public Task<OperationResult<bool>> CreateAsync(TransactionDto dto) => api.SendAsync<bool>(HttpMethod.Post, "transactions", dto);
     public Task<OperationResult<bool>> UpdateAsync(TransactionDto dto) => api.SendAsync<bool>(HttpMethod.Put, $"transactions/{dto.Id}", dto);
     public Task<OperationResult<bool>> DeleteAsync(int id) => api.SendAsync<bool>(HttpMethod.Delete, $"transactions/{id}");
+    public Task<OperationResult<bool>> RestoreAsync(int id) => api.SendAsync<bool>(HttpMethod.Post, $"transactions/{id}/restore");
     public Task<OperationResult<CategoryStatsDto>> GetCategoryStatsAsync(int categoryId) => api.GetAsync<CategoryStatsDto>($"transactions/category-stats/{categoryId}");
     public Task<OperationResult<TransactionSummaryDto>> GetFilteredAsync(TransactionFilterDto filter) => api.SendAsync<TransactionSummaryDto>(HttpMethod.Post, "transactions/search", filter);
     public Task<OperationResult<bool>> CreateTransferAsync(CreateTransferDto dto) => api.SendAsync<bool>(HttpMethod.Post, "transactions/transfers", dto);

@@ -9,6 +9,7 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: (...a: unkno
 
 const post = vi.fn()
 const put = vi.fn()
+const del = vi.fn()
 const getMerchants = vi.fn()
 const ok = (data?: unknown) => Promise.resolve({ response: new Response(null, { status: 200 }), data })
 const fail = (detail: string) => Promise.resolve({ response: Response.json({ detail }, { status: 400 }) })
@@ -24,6 +25,7 @@ vi.mock('@/lib/api/client', () => ({
     GET: (path: string) => (path.includes('accounts') ? ok(accounts) : path.includes('categories') ? ok(categories) : getMerchants()),
     POST: (...a: unknown[]) => post(...a),
     PUT: (...a: unknown[]) => put(...a),
+    DELETE: (...a: unknown[]) => del(...a),
   },
 }))
 
@@ -31,7 +33,7 @@ const close = vi.fn()
 const renderForm = (request: FormRequest = { type: 'expense' }) =>
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TxFormSheet request={request} close={close} /></QueryClientProvider>)
 
-beforeEach(() => { post.mockReset(); put.mockReset(); close.mockReset(); toastSuccess.mockReset(); getMerchants.mockReset(); getMerchants.mockReturnValue(ok([{ id: 1, name: 'Super' }])); localStorage.clear() })
+beforeEach(() => { post.mockReset(); put.mockReset(); del.mockReset(); close.mockReset(); toastSuccess.mockReset(); getMerchants.mockReset(); getMerchants.mockReturnValue(ok([{ id: 1, name: 'Super' }])); localStorage.clear() })
 
 const fillExpense = async (amount = '9.9') => {
   await userEvent.type(screen.getByLabelText('Monto'), amount)
@@ -138,5 +140,28 @@ describe('TxFormSheet', () => {
     undo()
     await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
     expect(put.mock.calls[1]![1].body).toMatchObject({ id: 42, amount: 1500 })
+  })
+
+  it('deletes the saved movement, closes, and Deshacer restores the same one', async () => {
+    del.mockReturnValue(ok())
+    post.mockReturnValue(ok())
+    const tx = { id: 42, name: 'Almuerzo', date: '2026-12-21T08:00:00', amount: -8, accountId: 1, categoryId: 5, category: { id: 5, type: 'Expense' as const, systemCategoryCode: null }, transactionType: 'Expense' as const }
+    renderForm({ tx })
+    await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(close).toHaveBeenCalled())
+    expect(del).toHaveBeenCalledWith('/api/v1/transactions/{id}', { params: { path: { id: 42 } } })
+    const undo = toastSuccess.mock.calls[0]![1].action.onClick as () => void
+    undo()
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/transactions/{id}/restore', { params: { path: { id: 42 } } }))
+  })
+
+  it('keeps the sheet open and shows the error when deleting fails', async () => {
+    del.mockReturnValue(fail('The requested record was not found.'))
+    const tx = { id: 42, name: 'Almuerzo', date: '2026-12-21T08:00:00', amount: -8, accountId: 1, categoryId: 5, category: { id: 5, type: 'Expense' as const, systemCategoryCode: null }, transactionType: 'Expense' as const }
+    renderForm({ tx })
+    await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(del).toHaveBeenCalled())
+    expect(close).not.toHaveBeenCalled()
+    expect(toastSuccess).not.toHaveBeenCalled()
   })
 })

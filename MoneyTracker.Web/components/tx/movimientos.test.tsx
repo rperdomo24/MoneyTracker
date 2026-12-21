@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Movimientos } from './movimientos'
 
@@ -8,17 +9,19 @@ const replace = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), usePathname: () => '/movimientos', useSearchParams: () => new URLSearchParams('kind=expense') }))
 
 const search = vi.fn()
+const del = vi.fn()
 vi.mock('@/lib/api/client', () => ({
   api: {
     GET: (path: string) => Promise.resolve({ response: new Response(null, { status: 200 }), data: path.endsWith('accounts') ? [{ id: 1, name: 'Banco' }] : [{ id: 9, name: 'Comida', type: 'Expense' }] }),
     POST: (...a: unknown[]) => search(...a),
+    DELETE: (...a: unknown[]) => del(...a),
   },
 }))
 
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Movimientos /></QueryClientProvider>)
 const ok = (data: unknown) => Promise.resolve({ response: new Response(null, { status: 200 }), data })
 
-beforeEach(() => { search.mockReset(); replace.mockReset() })
+beforeEach(() => { search.mockReset(); del.mockReset(); replace.mockReset() })
 
 describe('Movimientos', () => {
   it('sends URL filters to the API and shows API totals and grouped rows', async () => {
@@ -46,5 +49,55 @@ describe('Movimientos', () => {
     wrap()
     expect(await screen.findByRole('alert')).toHaveTextContent('Falló la búsqueda')
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+  })
+
+  describe('select several', () => {
+    const exp = (id: number, name: string) => ({ id, name, date: '2026-12-20T13:00:00', amount: -5, category: { name: 'Comida', type: 'Expense' }, transactionType: 'Expense' })
+    const leg = (id: number, pair: number, amount: number) => ({ id, name: 'Traspaso', date: '2026-12-20T13:00:00', amount, transferPairId: pair, category: { name: 'Transfer', type: 'Transfer' }, transactionType: 'Transfer' })
+
+    it('deletes every selected movement', async () => {
+      search.mockReturnValue(ok({ transactions: [exp(1, 'Uno'), exp(2, 'Dos'), exp(3, 'Tres')] }))
+      del.mockReturnValue(ok(undefined))
+      wrap()
+      await userEvent.click(await screen.findByRole('button', { name: 'Seleccionar' }))
+      await userEvent.click(screen.getByRole('button', { name: /Uno/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Tres/ }))
+      expect(screen.getByText('2 seleccionados')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Duplicar' })).toBeDisabled()
+      await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+      await waitFor(() => expect(del).toHaveBeenCalledTimes(2))
+      expect(del).toHaveBeenCalledWith('/api/v1/transactions/{id}', { params: { path: { id: 1 } } })
+      expect(del).toHaveBeenCalledWith('/api/v1/transactions/{id}', { params: { path: { id: 3 } } })
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Seleccionar' })).toBeInTheDocument())
+    })
+
+    it('deletes a transfer once even when both legs are selected', async () => {
+      search.mockReturnValue(ok({ transactions: [leg(10, 11, -50), leg(11, 10, 50)] }))
+      del.mockReturnValue(ok(undefined))
+      wrap()
+      await userEvent.click(await screen.findByRole('button', { name: 'Seleccionar' }))
+      for (const row of screen.getAllByRole('button', { name: /Traspaso/ })) await userEvent.click(row)
+      await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+      await waitFor(() => expect(del).toHaveBeenCalledTimes(1))
+      expect(del).toHaveBeenCalledWith('/api/v1/transactions/transfers/{transactionId}', { params: { path: { transactionId: 10 } } })
+    })
+
+    it('keeps the selection and reports the error when the API refuses', async () => {
+      search.mockReturnValue(ok({ transactions: [exp(1, 'Uno')] }))
+      del.mockReturnValue(Promise.resolve({ response: Response.json({ detail: 'No se pudo' }, { status: 400 }) }))
+      wrap()
+      await userEvent.click(await screen.findByRole('button', { name: 'Seleccionar' }))
+      await userEvent.click(screen.getByRole('button', { name: /Uno/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+      await waitFor(() => expect(del).toHaveBeenCalled())
+      expect(await screen.findByText('1 seleccionado')).toBeInTheDocument()
+    })
+
+    it('does not let adjustments be selected', async () => {
+      search.mockReturnValue(ok({ transactions: [{ ...exp(7, 'Ajuste'), category: { name: 'Ajuste', type: 'Expense', systemCategoryCode: 'BALANCE_ADJUSTMENT' } }] }))
+      wrap()
+      await userEvent.click(await screen.findByRole('button', { name: 'Seleccionar' }))
+      expect(screen.getByRole('button', { name: /Ajuste/ })).toBeDisabled()
+    })
   })
 })

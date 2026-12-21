@@ -344,6 +344,32 @@ namespace MoneyTracker.Application.Services
             }
         }
 
+        // Undo of DeleteAsync / DeleteTransferAsync: brings the row (and its transfer pair) back and re-applies its amount to the balance.
+        // shortcut: loan payments linked to the transaction are hard-deleted on delete and are not recreated here.
+        public async Task<OperationResult<bool>> RestoreAsync(int id)
+        {
+            try
+            {
+                var restored = await _repository.RestoreAsync(id);
+                if (restored.Count == 0)
+                    return OperationResult<bool>.Fail(OperationMessages.NotFound);
+
+                foreach (var transaction in restored)
+                {
+                    var balanceResult = await UpdateAccountBalanceOnlyAsync(transaction.AccountId, transaction.Amount);
+                    if (!balanceResult.Success)
+                        return OperationResult<bool>.Fail(balanceResult.Message ?? "Error updating account balance");
+                }
+
+                return OperationResult<bool>.Ok(true, OperationMessages.Restored);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, OperationMessages.UnexpectedError);
+                return OperationResult<bool>.Fail(OperationMessages.UnexpectedError);
+            }
+        }
+
         public async Task<OperationResult<bool>> DeleteTransferAsync(int transactionId)
         {
             try
