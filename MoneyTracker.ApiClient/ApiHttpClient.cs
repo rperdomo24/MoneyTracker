@@ -6,12 +6,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using MoneyTracker.Application.Common;
-using MoneyTracker.Application.Interfaces;
 
 namespace MoneyTracker.ApiClient;
 
 // Thin HTTP layer that turns API responses back into OperationResult so UI code keeps using the Application contracts.
-public class ApiHttpClient(HttpClient http, ICurrentUserService currentUser, ITenantContext tenant, ITokenService tokens, ILogger<ApiHttpClient> logger)
+public class ApiHttpClient(HttpClient http, IAccessTokenProvider tokens, ILogger<ApiHttpClient> logger)
 {
     public const string MessageHeader = "X-Operation-Message";
     public const string Unavailable = "The service is temporarily unavailable. Please try again.";
@@ -25,11 +24,11 @@ public class ApiHttpClient(HttpClient http, ICurrentUserService currentUser, ITe
 
     public Task<OperationResult<T>> GetAsync<T>(string url) => SendAsync<T>(HttpMethod.Get, url);
 
-    public async Task<OperationResult<T>> SendAsync<T>(HttpMethod method, string url, object? body = null)
+    public async Task<OperationResult<T>> SendAsync<T>(HttpMethod method, string url, object? body = null, IReadOnlyDictionary<string, string>? headers = null, bool anonymous = false)
     {
         try
         {
-            using var request = BuildRequest(method, url, JsonBody(body));
+            using var request = await BuildRequestAsync(method, url, JsonBody(body), headers, anonymous);
             return await ReadAsync<T>(request);
         }
         catch (Exception ex) when (IsTransport(ex))
@@ -39,20 +38,20 @@ public class ApiHttpClient(HttpClient http, ICurrentUserService currentUser, ITe
         }
     }
 
-    public async Task<OperationResult> SendAsync(HttpMethod method, string url, object? body = null)
+    public async Task<OperationResult> SendAsync(HttpMethod method, string url, object? body = null, IReadOnlyDictionary<string, string>? headers = null, bool anonymous = false)
     {
-        var result = await SendAsync<object?>(method, url, body);
+        var result = await SendAsync<object?>(method, url, body, headers, anonymous);
         return result.Success ? OperationResult.Ok(result.Message) : OperationResult.Fail(result.Message);
     }
 
-    public async Task<OperationResult<T>> UploadAsync<T>(string url, string fileName, string? contentType, byte[] content, string field = "file")
+    public async Task<OperationResult<T>> UploadAsync<T>(string url, string fileName, string? contentType, byte[] content, string field = "file", HttpMethod? method = null)
     {
         try
         {
             var file = new ByteArrayContent(content);
             if (!string.IsNullOrEmpty(contentType)) file.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
             using var form = new MultipartFormDataContent { { file, field, fileName } };
-            using var request = BuildRequest(HttpMethod.Post, url, form);
+            using var request = await BuildRequestAsync(method ?? HttpMethod.Post, url, form);
             return await ReadAsync<T>(request);
         }
         catch (Exception ex) when (IsTransport(ex))
@@ -82,13 +81,33 @@ public class ApiHttpClient(HttpClient http, ICurrentUserService currentUser, ITe
 
     private HttpContent? JsonBody(object? body) => body is null ? null : JsonContent.Create(body, body.GetType(), options: Json);
 
-    private HttpRequestMessage BuildRequest(HttpMethod method, string url, HttpContent? content)
+    private async Task<HttpRequestMessage> BuildRequestAsync(HttpMethod method, string url, HttpContent? content, IReadOnlyDictionary<string, string>? headers = null, bool anonymous = false)
     {
         var request = new HttpRequestMessage(method, url) { Content = content };
-        // Internal trust: the UI already authenticated the user (cookie + OTP) and signs a short-lived token on their behalf.
-        if (currentUser.UserId is { } userId && tenant.TenantId is { } tenantId)
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.CreateAccessToken(userId, tenantId, null).Token);
+        if (!anonymous && await tokens.GetAccessTokenAsync() is { } token)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (headers is not null)
+            foreach (var (name, value) in headers)
+                request.Headers.TryAddWithoutValidation(name, value);
         return request;
+    }
+
+    // Binary responses (PDF): same error mapping as JSON calls.
+    public async Task<OperationResult<byte[]>> SendForBytesAsync(HttpMethod method, string url, object? body = null)
+    {
+        try
+        {
+            using var request = await BuildRequestAsync(method, url, JsonBody(body));
+            using var response = await http.SendAsync(request);
+            return response.IsSuccessStatusCode
+                ? OperationResult<byte[]>.Ok(await response.Content.ReadAsByteArrayAsync())
+                : OperationResult<byte[]>.Fail(await ReadErrorAsync(response));
+        }
+        catch (Exception ex) when (IsTransport(ex))
+        {
+            logger.LogError(ex, "API call {Method} {Url} failed.", method, url);
+            return OperationResult<byte[]>.Fail(Unavailable);
+        }
     }
 
     private async Task<OperationResult<T>> ReadAsync<T>(HttpRequestMessage request)
@@ -108,7 +127,6 @@ public class ApiHttpClient(HttpClient http, ICurrentUserService currentUser, ITe
 
     private static async Task<string> ReadErrorAsync(HttpResponseMessage response)
     {
-        if (response.StatusCode == HttpStatusCode.Unauthorized) return SessionExpired;
         if (response.StatusCode == HttpStatusCode.TooManyRequests) return "Too many requests. Please wait a moment and try again.";
 
         try
@@ -120,6 +138,9 @@ public class ApiHttpClient(HttpClient http, ICurrentUserService currentUser, ITe
                     return p.GetString()!;
         }
         catch (JsonException) { }
+
+        // A bare 401 (no ProblemDetails) is the JWT middleware rejecting a missing/expired token; login failures carry a detail above.
+        if (response.StatusCode == HttpStatusCode.Unauthorized) return SessionExpired;
 
         return response.StatusCode >= HttpStatusCode.InternalServerError ? Unavailable : "The request could not be completed.";
     }

@@ -2,6 +2,8 @@ namespace MoneyTracker.Application.Constants
 {
     public static class ServiceMessages
     {
+        public const string EmailNotConfirmed = "Email confirmation is required before sign in.";
+        public const string SessionExpired = "Session expired. Please sign in again.";
         public const string AccountUpdateError = "Error updating account";
         public const string AccountDeleteError = "Error deleting account";
         public const string AccountCreateError = "Error creating account";

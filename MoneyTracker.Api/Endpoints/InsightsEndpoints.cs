@@ -5,9 +5,13 @@ namespace MoneyTracker.Api.Endpoints;
 public record TextRequest(string Text);
 public record FeedbackRequest(AiUserFeedback Feedback);
 public record AiAnalysisRequest<T>(T Report, bool ForceRefresh);
+public record TransactionsPdfRequest(string Title, List<TransactionDto> Transactions);
+public record LoansPdfRequest(List<LoanDto> Loans);
 
 public static class InsightsEndpoints
 {
+    private const int MaxPdfRows = 5000;
+
     public static IEndpointRouteBuilder MapSearchEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/search", async (string q, IGlobalSearchService s) => (await s.SearchAsync(q)).ToHttp())
@@ -25,6 +29,23 @@ public static class InsightsEndpoints
         g.MapGet("/monthly/ai-analysis", async (int year, int month, IReportService s) => (await s.GetCachedAiAnalysisAsync(year, month)).ToHttp());
         g.MapPost("/range/ai-analysis", async (AiAnalysisRequest<DateRangeReportDto> r, IReportService s) => (await s.GetRangeAiAnalysisAsync(r.Report, r.ForceRefresh)).ToHttp());
         g.MapGet("/range/ai-analysis", async (DateOnly from, DateOnly to, IReportService s) => (await s.GetCachedRangeAiAnalysisAsync(from, to)).ToHttp());
+
+        g.MapGet("/monthly/preference", async (IReportPreferenceService s) => Results.Ok(await s.GetMonthlyAsync()));
+        g.MapPut("/monthly/preference", async (MonthlyReportStateDto state, IReportPreferenceService s) =>
+        {
+            await s.SaveMonthlyAsync(state);
+            return Results.NoContent();
+        });
+
+        // PDFs are rendered server-side (QuestPDF); the caller sends the rows it shows, capped to bound CPU/memory.
+        g.MapPost("/transactions/pdf", async (TransactionsPdfRequest r, ITransactionPrintService s) =>
+            r.Transactions.Count > MaxPdfRows || r.Title.Length > 200
+                ? Results.Problem("Too many rows or title too long.", statusCode: StatusCodes.Status400BadRequest)
+                : (await s.GenerateReportAsync(r.Transactions, r.Title)).ToPdf("transactions.pdf"));
+        g.MapPost("/loans/pdf", async (LoansPdfRequest r, ILoanPrintService s) =>
+            r.Loans.Count > MaxPdfRows
+                ? Results.Problem("Too many rows.", statusCode: StatusCodes.Status400BadRequest)
+                : (await s.GenerateReportAsync(r.Loans)).ToPdf("loans.pdf"));
         return app;
     }
 

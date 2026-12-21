@@ -66,7 +66,7 @@
 
 ## Validator rules
 - Validation library: FluentValidation.
-- Validators are registered explicitly in `MoneyTracker.UI/Program.cs`.
+- Validators are registered explicitly in `MoneyTracker.Api/Program.cs`.
 - Validators are grouped by feature (`Validators/Budgets`, `Validators/Transaction`, etc.).
 
 ## UI conventions

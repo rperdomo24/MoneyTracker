@@ -32,6 +32,7 @@
     <ProjectReference Include="..\MoneyTracker.Domain\MoneyTracker.Domain.csproj" />
     <ProjectReference Include="..\MoneyTracker.Infrastructure\MoneyTracker.Infrastructure.csproj" />
     <ProjectReference Include="..\MoneyTracker.ApiClient\MoneyTracker.ApiClient.csproj" />
+    <ProjectReference Include="..\MoneyTracker.UI\MoneyTracker.UI.csproj" />
   </ItemGroup>
 
 </Project>

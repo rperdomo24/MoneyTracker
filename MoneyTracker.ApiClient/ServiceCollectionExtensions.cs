@@ -7,7 +7,7 @@ namespace MoneyTracker.ApiClient;
 
 public static class ServiceCollectionExtensions
 {
-    // Registers the HTTP-backed implementations of the data services. Requires ICurrentUserService, ITenantContext and ITokenService.
+    // Registers the HTTP-backed implementations of the Application services. Requires an IAccessTokenProvider and IHttpContextAccessor.
     public static IServiceCollection AddMoneyTrackerApiClient(this IServiceCollection services, IConfiguration config)
     {
         var settings = config.GetSection("ApiClient").Get<ApiClientSettings>() ?? new ApiClientSettings();
@@ -35,6 +35,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReportService, ApiReportService>();
         services.AddScoped<IGlobalSearchService, ApiGlobalSearchService>();
         services.AddScoped<INotificationService, ApiNotificationService>();
+        services.AddScoped<IUserProfileService, ApiUserProfileService>();
+        services.AddScoped<IUserInvitationService, ApiUserInvitationService>();
+        services.AddScoped<IEmailConfirmationService, ApiEmailConfirmationService>();
+        services.AddScoped<ApiEmailImportService>();
+        services.AddScoped<IEmailImportService>(sp => sp.GetRequiredService<ApiEmailImportService>());
+        services.AddScoped<ITextImportService, ApiTextImportService>();
+        services.AddScoped<ITransactionPrintService, ApiTransactionPrintService>();
+        services.AddScoped<ILoanPrintService, ApiLoanPrintService>();
+        services.AddScoped<IReportPreferenceService, ApiReportPreferenceService>();
+        services.AddScoped<ApiAuthClient>();
         return services;
     }
 }

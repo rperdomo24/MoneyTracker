@@ -14,7 +14,6 @@
 @using MoneyTracker.UI.Components.Shared.Selection
 @using MoneyTracker.UI.Helpers
 @using MoneyTracker.UI.Services.Filters.Interface
-@using MoneyTracker.UI.Services.Print
 @using System.Text
 @inject ITransactionFilterStateService TransactionFilterState
 @inject ITransactionPrintService PrintService
@@ -615,7 +614,13 @@
     {
         try
         {
-            var bytes = PrintService.GenerateReport(transactions, title);
+            var pdf = await PrintService.GenerateReportAsync(transactions, title);
+            if (!pdf.Success)
+            {
+                Snackbar.Add(pdf.Message, Severity.Error);
+                return;
+            }
+            var bytes = pdf.Data!;
             var filename = $"transactions_{DateTime.Today:yyyy-MM-dd}.pdf";
             await JS.InvokeVoidAsync("downloadBinaryFile", filename, bytes);
         }

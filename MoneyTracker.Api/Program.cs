@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MoneyTracker.Infrastructure.Auth;
+using MoneyTracker.Infrastructure.Jobs;
 using MoneyTracker.Api.Endpoints;
 using MoneyTracker.Api.Services;
 using MoneyTracker.Api.Settings;
@@ -168,6 +169,12 @@ services.AddScoped<INotificationService, NotificationService>();
 services.AddScoped<IReportService, ReportService>();
 services.AddScoped<ITransactionAttachmentService, TransactionAttachmentService>();
 services.AddScoped<IEmailImportService, EmailImportService>();
+services.AddScoped<RecurringTransactionGeneratorJob>();
+services.AddScoped<NotificationGeneratorJob>();
+services.AddScoped<EmailSyncJob>();
+services.AddScoped<IReportPreferenceService, ReportPreferenceService>();
+services.AddScoped<ITransactionPrintService, TransactionPrintService>();
+services.AddScoped<ILoanPrintService, LoanPrintService>();
 services.AddScoped<IUserProfileService, UserProfileService>();
 services.AddScoped<IVerificationCodeService, VerificationCodeService>();
 services.AddScoped<IEmailConfirmationService, EmailConfirmationService>();
@@ -199,12 +206,17 @@ services.AddScoped<IValidator<CardBenefitDto>, CardBenefitValidator>();
 services.AddScoped<IValidator<CalendarReminderDto>, CalendarReminderValidator>();
 services.AddScoped<IValidator<EmailImportRuleDto>, EmailImportRuleValidator>();
 
-// Hangfire client only: the Blazor UI still owns the server + recurring jobs until cutover (avoids double execution).
+// Hangfire server + recurring jobs live here: the API is the only process that touches the database.
 services.AddHangfire(c => c
     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
     .UseSimpleAssemblyNameTypeSerializer()
     .UseRecommendedSerializerSettings()
     .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(config.GetConnectionString("DefaultConnection"))));
+services.AddHangfireServer(o =>
+{
+    o.WorkerCount = 2;
+    o.Queues = ["default"];
+});
 
 // ---- HTTP surface ----
 services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -242,11 +254,22 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseForwardedHeaders();
-app.UseHttpsRedirection();
+// A redirect to another origin makes HttpClient drop the Authorization header, so the local UI (plain http) must not be redirected.
+if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.UseHangfireDashboard("/hangfire", new DashboardOptions
+{
+    Authorization = [new Hangfire.Dashboard.LocalRequestsOnlyAuthorizationFilter()]
+});
+
+// Credit card cut/payment alerts are covered by the daily notification digest below.
+RecurringJob.RemoveIfExists("card-reminders-daily");
+RecurringJob.AddOrUpdate<RecurringTransactionGeneratorJob>("recurring-transactions-daily", job => job.ExecuteAsync(), "0 6 * * *");
+RecurringJob.AddOrUpdate<NotificationGeneratorJob>("notification-alerts-daily", job => job.ExecuteAsync(), "0 8 * * *");
 
 app.MapOpenApi().AllowAnonymous(); // serves /openapi/v1.json for the SPA client generator
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

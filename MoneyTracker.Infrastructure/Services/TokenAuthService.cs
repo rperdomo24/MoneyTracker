@@ -17,7 +17,7 @@ namespace MoneyTracker.Infrastructure.Services
     {
         private const string InvalidCredentials = "Invalid email or password.";
         private const string LockedOut = "Your account is temporarily locked. Try again later.";
-        private const string SessionExpired = "Session expired. Please sign in again.";
+        private const string SessionExpired = ServiceMessages.SessionExpired;
         private static readonly TimeSpan RotationGrace = TimeSpan.FromSeconds(10);
 
         private readonly UserManager<ApplicationUser> _userManager;
@@ -77,7 +77,7 @@ namespace MoneyTracker.Infrastructure.Services
             if (!await _userManager.IsEmailConfirmedAsync(user))
             {
                 await FailAsync(context, AuthAuditConstants.LoginPassword, "EmailNotConfirmed", masked, user.Id, user.TenantId, cancellationToken);
-                return OperationResult<TokenLoginResultDto>.Fail("Email confirmation is required before sign in.");
+                return OperationResult<TokenLoginResultDto>.Fail(ServiceMessages.EmailNotConfirmed);
             }
 
             return await IssueOtpAsync(user, masked, context, AuthAuditConstants.LoginPassword, cancellationToken);
@@ -237,7 +237,7 @@ namespace MoneyTracker.Infrastructure.Services
         private async Task<AuthTokensDto?> IssueTokensAsync(
             ApplicationUser user, RequestContextDto context, CancellationToken ct, RefreshToken? replacing = null)
         {
-            var access = _tokenService.CreateAccessToken(user.Id, user.TenantId, user.Email);
+            var access = _tokenService.CreateAccessToken(user.Id, user.TenantId, user.Email, user.DisplayName);
             var raw = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(48));
             var now = DateTime.UtcNow;
             var refresh = new RefreshToken

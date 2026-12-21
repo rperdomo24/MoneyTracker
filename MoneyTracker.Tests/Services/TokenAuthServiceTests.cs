@@ -35,7 +35,7 @@ namespace MoneyTracker.Tests.Services
             _email.Setup(x => x.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(OperationResult.Ok());
             _tokens.SetupGet(x => x.RefreshTokenLifetime).Returns(TimeSpan.FromDays(30));
-            _tokens.Setup(x => x.CreateAccessToken(_user.Id, _user.TenantId, _user.Email)).Returns(("access", DateTime.UtcNow.AddMinutes(15)));
+            _tokens.Setup(x => x.CreateAccessToken(_user.Id, _user.TenantId, _user.Email, _user.DisplayName)).Returns(("access", DateTime.UtcNow.AddMinutes(15)));
             _tokens.Setup(x => x.CreateChallengeToken(_user.Id)).Returns(("challenge", DateTime.UtcNow.AddMinutes(10)));
             _tokens.Setup(x => x.ValidateChallengeToken("challenge")).Returns(_user.Id);
 

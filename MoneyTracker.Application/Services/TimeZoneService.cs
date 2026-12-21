@@ -3,7 +3,7 @@ using MoneyTracker.Application.Constants.Configuration;
 using MoneyTracker.Application.Interfaces;
 using Microsoft.Extensions.Logging;
 
-namespace MoneyTracker.Infrastructure.Services
+namespace MoneyTracker.Application.Services
 {
     public class TimeZoneService : ITimeZoneService
     {

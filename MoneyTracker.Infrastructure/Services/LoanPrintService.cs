@@ -1,10 +1,12 @@
+using MoneyTracker.Application.Common;
+using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Application.DTOs.Loans;
 using MoneyTracker.Domain.Enums.Loans;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
-namespace MoneyTracker.UI.Services.Print;
+namespace MoneyTracker.Infrastructure.Services;
 
 public class LoanPrintService : ILoanPrintService
 {
@@ -28,7 +30,10 @@ public class LoanPrintService : ILoanPrintService
     private const string Orange   = "#F59E0B";
     private const string Blue     = "#3B82F6";
 
-    public byte[] GenerateReport(IList<LoanDto> loans)
+    public Task<OperationResult<byte[]>> GenerateReportAsync(IList<LoanDto> loans)
+        => Task.FromResult(OperationResult<byte[]>.Ok(Render(loans)));
+
+    private byte[] Render(IList<LoanDto> loans)
     {
         QuestPDF.Settings.License = LicenseType.Community;
 

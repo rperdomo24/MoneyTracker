@@ -30,15 +30,15 @@ docker compose down
 docker compose --profile internal-db up --build -d
 
 # EF Core migrations (run from repo root)
-dotnet ef migrations add <Name> --project MoneyTracker.Infrastructure --startup-project MoneyTracker.UI
-dotnet ef database update --project MoneyTracker.Infrastructure --startup-project MoneyTracker.UI
+dotnet ef migrations add <Name> --project MoneyTracker.Infrastructure --startup-project MoneyTracker.Api
+dotnet ef database update --project MoneyTracker.Infrastructure --startup-project MoneyTracker.Api
 ```
 
 ---
 
 ## Architecture layers
 
-**Strict dependency rule**: UI → Application → Domain ← Infrastructure. UI must never reference `MoneyTracker.Infrastructure` types directly.
+**Strict dependency rule**: UI → ApiClient → (HTTP) → Api → Application → Domain ← Infrastructure. The UI project references only Application and ApiClient: it must not reference `MoneyTracker.Infrastructure`, EF Core, Identity, Hangfire or hold database/SMTP/AI credentials.
 
 ---
 
@@ -78,7 +78,7 @@ dotnet ef database update --project MoneyTracker.Infrastructure --startup-projec
 - Shared messages live in `MoneyTracker.Application.Common.OperationMessages` — reuse before hardcoding strings.
 - No `throw` for expected business failures; use `OperationResult.Fail`.
 - Interfaces in `Application/Interfaces/`, implementations in `Application/Services/`.
-- Register every new service in `MoneyTracker.UI/Program.cs`.
+- Register every new service in `MoneyTracker.Api/Program.cs`; expose it as an endpoint and add an `Api*Service` proxy in `MoneyTracker.ApiClient` so the UI can inject the same interface.
 
 ---
 

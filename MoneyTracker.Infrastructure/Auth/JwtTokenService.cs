@@ -15,7 +15,7 @@ public class JwtTokenService(IOptions<JwtSettings> options) : ITokenService
 
     public TimeSpan RefreshTokenLifetime => TimeSpan.FromDays(_s.RefreshTokenDays);
 
-    public (string Token, DateTime ExpiresAtUtc) CreateAccessToken(Guid userId, Guid tenantId, string? email)
+    public (string Token, DateTime ExpiresAtUtc) CreateAccessToken(Guid userId, Guid tenantId, string? email, string? displayName)
     {
         var claims = new List<Claim>
         {
@@ -24,6 +24,7 @@ public class JwtTokenService(IOptions<JwtSettings> options) : ITokenService
             new("jti", Guid.NewGuid().ToString())
         };
         if (!string.IsNullOrEmpty(email)) claims.Add(new Claim("email", email));
+        if (!string.IsNullOrEmpty(displayName)) claims.Add(new Claim("display_name", displayName));
         return Write(_s.Audience, claims, TimeSpan.FromMinutes(_s.AccessTokenMinutes));
     }
 

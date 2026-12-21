@@ -1,31 +1,25 @@
 using System.Net;
 using System.Text;
 using FluentAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using MoneyTracker.ApiClient;
 using MoneyTracker.ApiClient.Services;
 using MoneyTracker.Application.DTOs;
-using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Domain.Enums.Account;
 
 namespace MoneyTracker.Tests.Services
 {
     public class ApiHttpClientTests
     {
-        private readonly Guid _userId = Guid.NewGuid();
-        private readonly Guid _tenantId = Guid.NewGuid();
         private HttpRequestMessage? _lastRequest;
         private string? _lastBody;
 
         private ApiHttpClient Create(Func<HttpRequestMessage, HttpResponseMessage> respond, bool signedIn = true)
         {
-            var user = new Mock<ICurrentUserService>();
-            user.SetupGet(x => x.UserId).Returns(signedIn ? _userId : null);
-            var tenant = new Mock<ITenantContext>();
-            tenant.SetupGet(x => x.TenantId).Returns(signedIn ? _tenantId : null);
-            var tokens = new Mock<ITokenService>();
-            tokens.Setup(x => x.CreateAccessToken(_userId, _tenantId, null)).Returns(("signed-token", DateTime.UtcNow.AddMinutes(1)));
+            var tokens = new Mock<IAccessTokenProvider>();
+            tokens.Setup(x => x.GetAccessTokenAsync(It.IsAny<CancellationToken>())).ReturnsAsync(signedIn ? "signed-token" : null);
 
             var handler = new StubHandler(req =>
             {
@@ -34,7 +28,7 @@ namespace MoneyTracker.Tests.Services
                 return respond(req);
             });
             var http = new HttpClient(handler) { BaseAddress = new Uri("http://api.test/api/v1/") };
-            return new ApiHttpClient(http, user.Object, tenant.Object, tokens.Object, NullLogger<ApiHttpClient>.Instance);
+            return new ApiHttpClient(http, tokens.Object, NullLogger<ApiHttpClient>.Instance);
         }
 
         private static HttpResponseMessage Json(HttpStatusCode code, string json) =>
@@ -109,6 +103,58 @@ namespace MoneyTracker.Tests.Services
             await api.GetAsync<List<AccountDto>>("accounts");
 
             _lastRequest!.Headers.Authorization.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task SendAsync_UnauthorizedWithDetail_ReturnsServerMessage()
+        {
+            var api = Create(_ => Json(HttpStatusCode.Unauthorized, "{\"title\":\"Unauthorized\",\"detail\":\"Invalid email or password.\"}"));
+
+            var result = await api.SendAsync(HttpMethod.Post, "auth/login", new { });
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be("Invalid email or password.");
+        }
+
+        [Fact]
+        public async Task SendAsync_Anonymous_SkipsTokenButSendsExtraHeaders()
+        {
+            var api = Create(_ => Json(HttpStatusCode.OK, "{}"));
+
+            await api.SendAsync(HttpMethod.Post, "auth/login", new { }, new Dictionary<string, string> { ["X-Forwarded-For"] = "203.0.113.9" }, anonymous: true);
+
+            _lastRequest!.Headers.Authorization.Should().BeNull();
+            _lastRequest.Headers.GetValues("X-Forwarded-For").Should().ContainSingle("203.0.113.9");
+        }
+
+        [Fact]
+        public async Task SendForBytesAsync_ReturnsBodyOnSuccessAndDetailOnFailure()
+        {
+            var ok = await Create(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) })
+                .SendForBytesAsync(HttpMethod.Post, "reports/loans/pdf", new { });
+            var bad = await Create(_ => Json(HttpStatusCode.BadRequest, "{\"detail\":\"Too many rows.\"}"))
+                .SendForBytesAsync(HttpMethod.Post, "reports/loans/pdf", new { });
+
+            ok.Data.Should().Equal(1, 2, 3);
+            bad.Success.Should().BeFalse();
+            bad.Message.Should().Be("Too many rows.");
+        }
+
+        [Fact]
+        public async Task AuthClient_ForwardsClientIpAndUserAgentWithoutToken()
+        {
+            var api = Create(_ => Json(HttpStatusCode.OK, "{\"challengeToken\":\"c\",\"otpExpiresAtUtc\":\"2026-01-01T00:00:00Z\"}"));
+            var context = new DefaultHttpContext();
+            context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.9");
+            context.Request.Headers.UserAgent = "TestBrowser/1.0";
+            var client = new ApiAuthClient(api, new HttpContextAccessor { HttpContext = context });
+
+            var result = await client.LoginAsync("a@b.c", "pw");
+
+            result.Data!.ChallengeToken.Should().Be("c");
+            _lastRequest!.Headers.Authorization.Should().BeNull();
+            _lastRequest.Headers.GetValues("X-Forwarded-For").Should().ContainSingle("203.0.113.9");
+            _lastRequest.Headers.UserAgent.ToString().Should().Contain("TestBrowser");
         }
 
         [Fact]

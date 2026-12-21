@@ -1,13 +1,18 @@
+using MoneyTracker.Application.Common;
+using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Application.DTOs.Transactions;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
-namespace MoneyTracker.UI.Services.Print;
+namespace MoneyTracker.Infrastructure.Services;
 
 public class TransactionPrintService : ITransactionPrintService
 {
-    public byte[] GenerateReport(IList<TransactionDto> transactions, string title)
+    public Task<OperationResult<byte[]>> GenerateReportAsync(IList<TransactionDto> transactions, string title)
+        => Task.FromResult(OperationResult<byte[]>.Ok(Render(transactions, title)));
+
+    private byte[] Render(IList<TransactionDto> transactions, string title)
     {
         QuestPDF.Settings.License = LicenseType.Community;
 

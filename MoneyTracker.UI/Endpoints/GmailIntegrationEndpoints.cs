@@ -1,53 +1,33 @@
-using Microsoft.Extensions.Options;
-using MoneyTracker.Application.Constants.Configuration;
-using MoneyTracker.Application.Interfaces;
+using MoneyTracker.ApiClient.Services;
 
 namespace MoneyTracker.UI.Endpoints
 {
+    // Browser legs of the Gmail OAuth dance. The API signs the state and talks to Google; this host only redirects.
     public static class GmailIntegrationEndpoints
     {
-        private const string StateCookieName = "gmail_oauth_state";
-
         public static WebApplication MapGmailIntegrationEndpoints(this WebApplication app)
         {
             var group = app.MapGroup("/integrations/gmail").RequireAuthorization();
 
-            group.MapGet("/connect", (HttpContext context, IGmailApiClient client) =>
+            group.MapGet("/connect", async (ApiEmailImportService emailImport) =>
             {
-                var state = Guid.NewGuid().ToString("N");
-                context.Response.Cookies.Append(StateCookieName, state, new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.Lax,
-                    MaxAge = TimeSpan.FromMinutes(10)
-                });
-
-                return Results.Redirect(client.BuildAuthorizationUrl(state));
+                var url = await emailImport.GetAuthorizationUrlAsync();
+                return url.Success ? Results.Redirect(url.Data!) : Results.Redirect(BuildRedirect(false, url.Message));
             });
 
             group.MapGet("/callback", async (
-                HttpContext context,
                 string? code,
                 string? state,
                 string? error,
-                IEmailImportService emailImportService,
-                IErrorLogService errorLogService) =>
+                ApiEmailImportService emailImport) =>
             {
-                var expectedState = context.Request.Cookies[StateCookieName];
-                context.Response.Cookies.Delete(StateCookieName);
-
                 if (!string.IsNullOrWhiteSpace(error))
                     return Results.Redirect(BuildRedirect(false, "Google sign-in was cancelled or denied."));
 
-                if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state) ||
-                    string.IsNullOrWhiteSpace(expectedState) || state != expectedState)
-                {
-                    await errorLogService.LogMessageAsync("Gmail OAuth callback failed state validation.");
+                if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state))
                     return Results.Redirect(BuildRedirect(false, "Invalid or expired sign-in request. Please try again."));
-                }
 
-                var result = await emailImportService.CompleteConnectionAsync(code);
+                var result = await emailImport.ConnectAsync(code, state);
                 return Results.Redirect(BuildRedirect(result.Success, result.Message));
             });
 

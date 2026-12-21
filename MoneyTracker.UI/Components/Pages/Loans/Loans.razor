@@ -3,7 +3,6 @@
 @using MoneyTracker.Application.Interfaces
 @using MoneyTracker.Domain.Enums.Loans
 @using MoneyTracker.UI.Helpers
-@using MoneyTracker.UI.Services.Print
 @inject ILoanService LoanService
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
@@ -575,7 +574,13 @@
                 refreshed.Add(r.Success && r.Data is not null ? r.Data : l);
             }
 
-            var bytes = LoanPrintService.GenerateReport(refreshed);
+            var pdf = await LoanPrintService.GenerateReportAsync(refreshed);
+            if (!pdf.Success)
+            {
+                Snackbar.Add(pdf.Message, Severity.Error);
+                return;
+            }
+            var bytes = pdf.Data!;
             var filename = $"loan-report-{contactName.ToLower().Replace(" ", "-")}-{DateTime.Today:yyyy-MM-dd}.pdf";
 
             var parameters = new DialogParameters

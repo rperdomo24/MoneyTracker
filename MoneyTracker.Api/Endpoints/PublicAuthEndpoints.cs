@@ -13,6 +13,7 @@ public record ResetPasswordRequest(string Email, string Code, string NewPassword
 public record ConfirmEmailRequest(string UserId, string Code);
 public record InviteRequest(string Email, string InviteUrlTemplate);
 public record MessageResponse(string Message);
+public record ResendConfirmationResponse(string Message, bool AlreadyConfirmed);
 
 public static class PublicAuthEndpoints
 {
@@ -99,9 +100,9 @@ public static class PublicAuthEndpoints
 
             var result = await confirmation.ResendConfirmationEmailAsync(r.Email.Trim().ToLowerInvariant(), baseUrl);
             if (!result.Success) return result.ToHttp();
-            return Results.Ok(new MessageResponse(result.Data
+            return Results.Ok(new ResendConfirmationResponse(result.Data
                 ? "Email already confirmed. You can sign in."
-                : "If the email exists, a confirmation link was sent."));
+                : "If the email exists, a confirmation link was sent.", result.Data));
         });
 
         app.MapPost("/api/v1/invitations", async (InviteRequest r, IUserInvitationService invitations,
