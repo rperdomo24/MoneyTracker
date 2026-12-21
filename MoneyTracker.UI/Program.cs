@@ -2,6 +2,7 @@ using FluentValidation;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
@@ -61,6 +62,13 @@ namespace MoneyTracker.UI
                 config.SnackbarConfiguration.ShowTransitionDuration = 500;
             });
             builder.Services.AddApexCharts();
+
+            var dataProtection = builder.Services.AddDataProtection().SetApplicationName("MoneyTracker");
+            var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+            if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+            {
+                dataProtection.PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
+            }
 
             builder.Services.AddDbContext<MoneyTrackerDbContext>(options =>
             {

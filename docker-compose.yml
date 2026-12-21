@@ -62,7 +62,9 @@ services:
       GmailSettings__ClientId: ${GMAIL_CLIENT_ID}
       GmailSettings__ClientSecret: ${GMAIL_CLIENT_SECRET}
       GmailSettings__MaxMessagesPerSync: ${GMAIL_MAX_MESSAGES_PER_SYNC:-25}
+      DataProtection__KeysPath: /app/keys
     volumes:
+      - moneytracker-dpkeys:/app/keys
       - ${LOGS_PATH:-./logs}:/app/Logs
       - ${GOOGLE_SA_JSON_LOCAL_PATH:-/dev/null}:/run/secrets/gcp.json:ro
     networks:
@@ -71,6 +73,7 @@ services:
 
 volumes:
   moneytracker-postgres-data:
+  moneytracker-dpkeys:
 
 networks:
   moneytracker-network:
