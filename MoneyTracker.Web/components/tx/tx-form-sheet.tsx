@@ -16,7 +16,7 @@ import { CategoryGrid } from './category-grid'
 import { MerchantInput } from './merchant-input'
 import { useDirtyClose } from './use-dirty-close'
 
-export type FormRequest = { type?: TxType; tx?: Transaction }
+export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number }
 
 const LAST_ACCOUNT = 'mt:lastAccount'
 const lastAccount = () => { try { return localStorage.getItem(LAST_ACCOUNT) ?? '' } catch { return '' } }
@@ -39,7 +39,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
   })
 
   const initial = (): FormState => {
-    if (!editing) return emptyForm(request.type ?? 'expense')
+    if (!editing) return { ...emptyForm(request.type ?? 'expense'), accountId: request.accountId ? String(request.accountId) : '' }
     return formFromTransaction(editing, editingKind === 'transfer' ? 'transfer' : editingKind === 'income' ? 'income' : 'expense')
   }
   const [start, setStart] = useState(initial)

@@ -10,17 +10,21 @@ import { FiltersBar } from './filters-bar'
 import { useTxForm } from './tx-form-context'
 import { TxRows } from './tx-rows'
 
-export function Movimientos() {
+// accountId pins the list to one account (account page): the account filter is then hidden and kept out of the URL.
+export function Movimientos({ accountId }: { accountId?: number } = {}) {
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
-  const filters = useMemo(() => parseFilters(new URLSearchParams(params.toString())), [params])
+  const filters = useMemo(() => {
+    const f = parseFilters(new URLSearchParams(params.toString()))
+    return accountId ? { ...f, acc: [accountId] } : f
+  }, [params, accountId])
 
   // The search box updates a local copy immediately; the URL (and the request) follow after a short pause.
   // shortcut: browser back/forward changes the results but not the box text; sync it if that bites.
   const [q, setQ] = useState(filters.q)
   const apply = (f: Filters) => {
-    const qs = filtersToParams(f).toString()
+    const qs = filtersToParams(accountId ? { ...f, acc: [] } : f).toString()
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
   }
   useEffect(() => {
@@ -38,7 +42,7 @@ export function Movimientos() {
 
   return (
     <div>
-      <FiltersBar value={{ ...filters, q }} onChange={f => (f.q !== q ? setQ(f.q) : apply(f))} accounts={accounts.data ?? []} categories={categories.data ?? []} />
+      <FiltersBar value={{ ...filters, q }} onChange={f => (f.q !== q ? setQ(f.q) : apply(f))} accounts={accounts.data ?? []} hideAccount={!!accountId} categories={categories.data ?? []} />
       {s && (
         <div className="grid grid-cols-3 gap-2 mb-5">
           {([['Ingresos', s.totalIncome, 'text-pos'], ['Gastos', s.totalExpense, ''], ['Balance', s.balance, '']] as const).map(([label, v, cls]) => (

@@ -1,5 +1,7 @@
-import { Stub } from '@/components/shell/stub'
+import { Suspense } from 'react'
+import { AccountPage } from '@/components/accounts/account-page'
 
-export default function Page() {
-  return <Stub name="La cuenta" />
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  return <Suspense><AccountPage id={Number(id)} /></Suspense>
 }
