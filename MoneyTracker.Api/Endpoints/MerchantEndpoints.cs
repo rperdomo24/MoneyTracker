@@ -6,8 +6,8 @@ public static class MerchantEndpoints
     {
         var g = app.MapGroup("/api/v1/merchants").RequireAuthorization().WithTags("Merchants");
 
-        g.MapGet("/", async (IMerchantService s) => (await s.GetAllAsync()).ToHttp());
-        g.MapGet("/{id:int}", async (int id, IMerchantService s) => (await s.GetByIdAsync(id)).ToHttp());
+        g.MapGet("/", async (IMerchantService s) => (await s.GetAllAsync()).ToHttp()).Produces<List<MerchantDto>>();
+        g.MapGet("/{id:int}", async (int id, IMerchantService s) => (await s.GetByIdAsync(id)).ToHttp()).Produces<MerchantDto>();
         g.MapPost("/", async (MerchantDto dto, IMerchantService s) => (await s.CreateAsync(dto)).ToHttp());
         g.MapPut("/{id:int}", async (int id, MerchantDto dto, IMerchantService s) =>
         {

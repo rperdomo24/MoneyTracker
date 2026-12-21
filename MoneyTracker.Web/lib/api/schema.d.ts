@@ -607,7 +607,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["AccountDto"][];
+                    };
                 };
             };
         };
@@ -661,7 +663,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["AccountDto"][];
+                    };
                 };
             };
         };
@@ -696,7 +700,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["AccountDto"];
+                    };
                 };
             };
         };
@@ -919,7 +925,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": number;
+                    };
                 };
             };
         };
@@ -987,7 +995,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CategoryDto"][];
+                    };
                 };
             };
         };
@@ -1001,7 +1011,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["CategoryDto"];
+                    "application/json": components["schemas"]["CategoryDto2"];
                 };
             };
             responses: {
@@ -1041,7 +1051,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CategoryDto"][];
+                    };
                 };
             };
         };
@@ -1076,7 +1088,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CategoryDto2"];
+                    };
                 };
             };
         };
@@ -1091,7 +1105,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["CategoryDto"];
+                    "application/json": components["schemas"]["CategoryDto2"];
                 };
             };
             responses: {
@@ -1194,7 +1208,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CategoryMergePreviewDto"];
+                    };
                 };
             };
         };
@@ -1266,7 +1282,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["MerchantDto"][];
+                    };
                 };
             };
         };
@@ -1322,7 +1340,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["MerchantDto"];
+                    };
                 };
             };
         };
@@ -1436,7 +1456,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["TransactionDto"][];
+                    };
                 };
             };
         };
@@ -1496,7 +1518,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["TransactionSummaryDto"];
+                    };
                 };
             };
         };
@@ -1529,7 +1553,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["TransactionDto"];
+                    };
                 };
             };
         };
@@ -1606,7 +1632,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["TransactionWithPairDto"];
+                    };
                 };
             };
         };
@@ -1643,7 +1671,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": number;
+                    };
                 };
             };
         };
@@ -1771,7 +1801,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["TransactionDto"];
+                    };
                 };
             };
         };
@@ -1810,7 +1842,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["TransactionDto"][];
+                    };
                 };
             };
         };
@@ -1845,7 +1879,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CategoryStatsDto"];
+                    };
                 };
             };
         };
@@ -1880,7 +1916,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": number;
+                    };
                 };
             };
         };
@@ -5566,6 +5604,15 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        BudgetMergePreviewItemDto: {
+            /** Format: int32 */
+            year?: number;
+            /** Format: int32 */
+            month?: number;
+            /** Format: double */
+            amount?: number;
+            willBeDropped?: boolean;
+        };
         CalendarReminderDto: {
             /** Format: int32 */
             id?: number;
@@ -5613,7 +5660,7 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             parent?: components["schemas"]["CategoryDto"];
-            children?: components["schemas"]["CategoryDto"][];
+            children?: unknown[];
             isExpanded?: boolean;
             isUnused?: boolean;
             isPossibleDuplicate?: boolean;
@@ -5635,13 +5682,13 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             parent?: components["schemas"]["CategoryDto"];
-            children?: components["schemas"]["CategoryDto3"][];
+            children?: components["schemas"]["CategoryDto"][];
             isExpanded?: boolean;
             isUnused?: boolean;
             isPossibleDuplicate?: boolean;
             /** Format: int32 */
             transactionCount?: number;
-        } | null;
+        };
         CategoryDto3: {
             /** Format: int32 */
             id?: number;
@@ -5657,7 +5704,29 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             parent?: components["schemas"]["CategoryDto"];
-            children?: components["schemas"]["CategoryDto3"][];
+            children?: components["schemas"]["CategoryDto4"][];
+            isExpanded?: boolean;
+            isUnused?: boolean;
+            isPossibleDuplicate?: boolean;
+            /** Format: int32 */
+            transactionCount?: number;
+        } | null;
+        CategoryDto4: {
+            /** Format: int32 */
+            id?: number;
+            name?: string;
+            /** Format: int32 */
+            parentId?: number | null;
+            type?: components["schemas"]["CategoryTypeEnum"];
+            icon?: components["schemas"]["CategoryIcon"];
+            color?: string | null;
+            isSystem?: boolean;
+            isHidden?: boolean;
+            systemCategoryCode?: string | null;
+            /** Format: date-time */
+            updatedAt?: string;
+            parent?: components["schemas"]["CategoryDto"];
+            children?: components["schemas"]["CategoryDto4"][];
             isExpanded?: boolean;
             isUnused?: boolean;
             isPossibleDuplicate?: boolean;
@@ -5666,11 +5735,23 @@ export interface components {
         };
         /** @enum {unknown} */
         CategoryIcon: "AttachMoney" | "WorkOutline" | "TrendingUp" | "BusinessCenter" | "AccountBalanceWallet" | "MonetizationOn" | "CurrencyExchange" | "Paid" | "RequestQuote" | "SavingsAccount" | "Restaurant" | "LocalGroceryStore" | "LocalCafe" | "LocalBar" | "FastFood" | "LocalPizza" | "RamenDining" | "Icecream" | "Cake" | "LocalDining" | "Coffee" | "LunchDining" | "Breakfast" | "Commute" | "DirectionsCar" | "FlightTakeoff" | "Train" | "DirectionsBus" | "Bike" | "LocalTaxi" | "LocalGasStation" | "CarRepair" | "Home" | "Bolt" | "Water" | "Wifi" | "PhoneIphone" | "Cable" | "CleaningServices" | "Plumbing" | "ElectricalServices" | "Security" | "LocalHospital" | "FitnessCenter" | "Medication" | "Psychology" | "Spa" | "SelfImprovement" | "HealthAndSafety" | "SportsEsports" | "Tv" | "MusicNote" | "Movie" | "TheaterComedy" | "SportsFootball" | "SportsBasketball" | "SportsTennis" | "Casino" | "Nightlife" | "Weekend" | "ShoppingCart" | "LocalMall" | "CreditCard" | "Payments" | "Checkroom" | "Diamond" | "Watch" | "Redeem" | "School" | "MenuBook" | "Computer" | "Laptop" | "Print" | "Class" | "Pets" | "BabyChangingStation" | "Celebration" | "CardGiftcard" | "FamilyRestroom" | "ChildCare" | "Elderly" | "PersonalVideo" | "Savings" | "AccountBalance" | "CreditScore" | "Receipt" | "TrendingDown" | "PieChart" | "Assessment" | "Construction" | "LocalLaundryService" | "DryCleaning" | "Handyman" | "Carpenter" | "Electrical" | "EmojiEvents" | "Star" | "Favorite" | "NewReleases" | "Error" | "Help" | "Info" | "Category";
+        CategoryMergePreviewDto: {
+            budgets?: components["schemas"]["BudgetMergePreviewItemDto"][];
+            subcategoryNames?: string[];
+        };
         CategoryMergeRequest: {
             /** Format: int32 */
             targetId: number;
             transactionIdsToMove: number[];
             isFullMerge: boolean;
+        };
+        CategoryStatsDto: {
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: double */
+            thisMonthAmount?: number;
+            /** Format: double */
+            averageAmount?: number;
         };
         /** @enum {unknown} */
         CategoryTypeEnum: "Income" | "Expense" | "Transfer";
@@ -6180,8 +6261,40 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             account?: components["schemas"]["AccountDto"];
-            category?: components["schemas"]["CategoryDto2"];
+            category?: components["schemas"]["CategoryDto3"];
         };
+        TransactionDto2: {
+            /** Format: int32 */
+            id?: number;
+            name?: string;
+            /** Format: date-time */
+            date?: string;
+            /** Format: double */
+            amount?: number;
+            description?: string;
+            /** Format: int32 */
+            categoryId?: number;
+            /** Format: int32 */
+            accountId?: number;
+            /** Format: int32 */
+            merchantId?: number | null;
+            merchantName?: string | null;
+            paymentMethod?: components["schemas"]["NullableOfPaymentMethodEnum"];
+            /** Format: int32 */
+            transferPairId?: number | null;
+            transferType?: components["schemas"]["NullableOfTransferTypeEnum"];
+            transactionType?: components["schemas"]["TransactionTypeEnum"];
+            status?: components["schemas"]["TransactionStatus"];
+            /** Format: date-time */
+            scheduledDate?: string | null;
+            isSystemGenerated?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            account?: unknown;
+            category?: unknown;
+        } | null;
         TransactionFilterDto: {
             timePeriod?: components["schemas"]["TimePeriodFilter"];
             /** Format: date-time */
@@ -6239,8 +6352,24 @@ export interface components {
         };
         /** @enum {unknown} */
         TransactionStatus: "Completed" | "Pending" | "Scheduled" | "Planned";
+        TransactionSummaryDto: {
+            transactions?: components["schemas"]["TransactionDto"][];
+            /** Format: double */
+            totalIncome?: number;
+            /** Format: double */
+            totalExpense?: number;
+            /** Format: double */
+            balance?: number;
+            /** Format: int32 */
+            totalCount?: number;
+        };
         /** @enum {unknown} */
         TransactionTypeEnum: "Income" | "Expense" | "Transfer" | "CreditPayment";
+        TransactionWithPairDto: {
+            transaction?: components["schemas"]["TransactionDto"];
+            pairedTransaction?: components["schemas"]["TransactionDto2"];
+            isTransfer?: boolean;
+        };
         TwoFactorRequest: {
             enabled: boolean;
         };

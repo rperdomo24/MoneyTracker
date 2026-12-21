@@ -11,9 +11,9 @@ public static class AccountEndpoints
     {
         var group = app.MapGroup("/api/v1/accounts").RequireAuthorization().WithTags("Accounts");
 
-        group.MapGet("/", async (IAccountService s) => (await s.GetAccountsWithBalancesAsync()).ToHttp());
-        group.MapGet("/basic", async (IAccountService s) => (await s.GetAllAsync()).ToHttp());
-        group.MapGet("/{id:int}", async (int id, IAccountService s) => (await s.GetByIdAsync(id)).ToHttp());
+        group.MapGet("/", async (IAccountService s) => (await s.GetAccountsWithBalancesAsync()).ToHttp()).Produces<List<AccountDto>>();
+        group.MapGet("/basic", async (IAccountService s) => (await s.GetAllAsync()).ToHttp()).Produces<List<AccountDto>>();
+        group.MapGet("/{id:int}", async (int id, IAccountService s) => (await s.GetByIdAsync(id)).ToHttp()).Produces<AccountDto>();
         group.MapGet("/exists-by-type/{type}", async (AccountType type, IAccountService s) => (await s.HasAccountByType(type)).ToHttp());
         group.MapPost("/", async (AccountDto dto, IAccountService s) => (await s.CreateAsync(dto)).ToHttp());
         group.MapPost("/with-initial-balance", async (CreateAccountWithBalanceRequest r, IAccountService s) =>
@@ -27,7 +27,7 @@ public static class AccountEndpoints
         group.MapPost("/{id:int}/adjust-balance", async (int id, AdjustBalanceRequest r, IAccountService s) =>
             (await s.AdjustBalanceAsync(id, r.NewBalance, r.Reason ?? string.Empty)).ToHttp());
         group.MapPost("/{id:int}/sync-balance", async (int id, IAccountService s) => (await s.SyncBalanceAsync(id)).ToHttp());
-        group.MapPost("/sync-balances", async (IAccountService s) => (await s.SyncAllBalancesAsync()).ToHttp());
+        group.MapPost("/sync-balances", async (IAccountService s) => (await s.SyncAllBalancesAsync()).ToHttp()).Produces<int>();
         group.MapPost("/{id:int}/toggle-net-worth", async (int id, IAccountService s) => (await s.ToggleNetWorthAsync(id)).ToHttp());
 
         return app;

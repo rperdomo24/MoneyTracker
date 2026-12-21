@@ -1,5 +1,6 @@
-import { Stub } from '@/components/shell/stub'
+import { Suspense } from 'react'
+import { Movimientos } from '@/components/tx/movimientos'
 
 export default function Page() {
-  return <Stub name="Movimientos" />
+  return <Suspense><Movimientos /></Suspense>
 }

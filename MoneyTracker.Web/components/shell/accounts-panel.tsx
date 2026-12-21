@@ -1,16 +1,7 @@
 'use client'
-import { PanelRight, PanelRightClose, Wallet } from 'lucide-react'
+import { PanelRight, PanelRightClose } from 'lucide-react'
+import { AccountsList } from '@/components/accounts/accounts-list'
 import { Btn, IconBtn, Sheet } from '@/components/ui'
-
-// The account list itself arrives with the Movimientos phase (/accounts); the frame is final.
-function Content() {
-  return (
-    <div className="text-center text-mute py-12">
-      <Wallet className="mx-auto mb-3" />
-      Aquí verás tus cuentas y tarjetas.
-    </div>
-  )
-}
 
 export function AccountsDock({ onUnpin }: { onUnpin: () => void }) {
   return (
@@ -19,7 +10,7 @@ export function AccountsDock({ onUnpin }: { onUnpin: () => void }) {
         <h2 className="text-[18px] font-bold tracking-tight">Mis cuentas</h2>
         <IconBtn label="Desfijar panel" onClick={onUnpin}><PanelRightClose size={19} /></IconBtn>
       </div>
-      <div className="flex-1 overflow-y-auto px-5 pb-8"><Content /></div>
+      <div className="flex-1 overflow-y-auto px-3 pb-8"><AccountsList /></div>
     </aside>
   )
 }
@@ -30,7 +21,7 @@ export function AccountsDrawer({ open, onOpenChange, onPin }: { open: boolean; o
       <div className="hidden xl:flex justify-end -mt-2 mb-3">
         <Btn size="sm" onClick={() => { onOpenChange(false); onPin() }}><PanelRight size={15} />Fijar al lado</Btn>
       </div>
-      <Content />
+      <AccountsList onNavigate={() => onOpenChange(false)} />
     </Sheet>
   )
 }

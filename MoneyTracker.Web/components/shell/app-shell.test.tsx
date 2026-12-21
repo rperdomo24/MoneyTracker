@@ -8,6 +8,7 @@ let pathname = '/movimientos'
 vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push, back: vi.fn() }) }))
 vi.mock('@/lib/api/use-profile', () => ({ useProfile: () => ({ data: { displayName: 'Ana Pérez', email: 'ana@example.com' } }) }))
 vi.mock('sonner', () => ({ Toaster: () => null, toast: vi.fn() }))
+vi.mock('@/components/accounts/accounts-list', () => ({ AccountsList: () => <p>lista de cuentas</p> }))
 
 const renderShell = () => render(<AppShell><p>contenido</p></AppShell>)
 

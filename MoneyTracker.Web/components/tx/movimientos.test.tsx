@@ -1,0 +1,49 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Movimientos } from './movimientos'
+
+const replace = vi.fn()
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), usePathname: () => '/movimientos', useSearchParams: () => new URLSearchParams('kind=expense') }))
+
+const search = vi.fn()
+vi.mock('@/lib/api/client', () => ({
+  api: {
+    GET: (path: string) => Promise.resolve({ response: new Response(null, { status: 200 }), data: path.endsWith('accounts') ? [{ id: 1, name: 'Banco' }] : [{ id: 9, name: 'Comida', type: 'Expense' }] }),
+    POST: (...a: unknown[]) => search(...a),
+  },
+}))
+
+const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Movimientos /></QueryClientProvider>)
+const ok = (data: unknown) => Promise.resolve({ response: new Response(null, { status: 200 }), data })
+
+beforeEach(() => { search.mockReset(); replace.mockReset() })
+
+describe('Movimientos', () => {
+  it('sends URL filters to the API and shows API totals and grouped rows', async () => {
+    search.mockReturnValue(ok({
+      totalIncome: 100, totalExpense: -40.5, balance: 59.5, totalCount: 1,
+      transactions: [{ id: 1, name: 'Almuerzo', merchantName: 'Pupusería', date: '2026-12-20T13:00:00', amount: -8.25, category: { name: 'Comida', type: 'Expense' }, account: { name: 'Banco' } }],
+    }))
+    wrap()
+    expect(await screen.findByText('Pupusería')).toBeInTheDocument()
+    expect(search).toHaveBeenCalledWith('/api/v1/transactions/search', { body: expect.objectContaining({ timePeriod: 'ThisMonth', types: ['Expense'] }) })
+    const text = (el: HTMLElement) => el.textContent?.replace(/ /g, ' ')
+    expect(text(screen.getByText('Ingresos', { selector: 'div' }).parentElement!)).toContain('$100.00')
+    expect(text(screen.getByText('Gastos', { selector: 'div' }).parentElement!)).toContain('−$40.50')
+    expect(within(screen.getByRole('region', { name: /./ })).getByText(/−\$8\.25/)).toBeInTheDocument()
+  })
+
+  it('shows an empty state', async () => {
+    search.mockReturnValue(ok({ transactions: [], totalCount: 0 }))
+    wrap()
+    expect(await screen.findByText('No hay movimientos con estos filtros.')).toBeInTheDocument()
+  })
+
+  it('shows the API error with a retry button', async () => {
+    search.mockReturnValue(Promise.resolve({ response: Response.json({ detail: 'Falló la búsqueda' }, { status: 400 }) }))
+    wrap()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falló la búsqueda')
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+  })
+})
