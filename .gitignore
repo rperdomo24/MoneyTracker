@@ -394,3 +394,15 @@ terraform/terraform.tfstate
 # Local secrets
 appsettings.Development.json
 appsettings.*.json
+
+# UI prototype (reference)
+design/moneytracker-ui/node_modules/
+design/moneytracker-ui/dist/
+
+# MoneyTracker.Web (Next.js)
+MoneyTracker.Web/.next/
+MoneyTracker.Web/out/
+MoneyTracker.Web/coverage/
+MoneyTracker.Web/next-env.d.ts
+MoneyTracker.Web/*.tsbuildinfo
+MoneyTracker.Web/test-results/

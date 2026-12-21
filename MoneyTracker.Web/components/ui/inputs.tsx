@@ -1,0 +1,35 @@
+'use client'
+import { AlertTriangle } from 'lucide-react'
+import type { ComponentProps, ReactNode } from 'react'
+import { cx } from '@/lib/cx'
+
+type InputProps = ComponentProps<'input'> & { invalid?: boolean }
+
+export const Input = ({ className = '', invalid, ...p }: InputProps) => (
+  <input className={cx(className.includes('w-auto') ? '' : 'w-full', 'h-12 px-4 rounded-2xl bg-card shadow-card outline-none text-[15px] placeholder:text-mute', invalid && 'ring-2 ring-neg', className)} {...p} />
+)
+
+export const Select = ({ className = '', ...p }: ComponentProps<'select'>) => (
+  <select className={cx(className.includes('w-auto') ? '' : 'w-full', 'h-12 px-4 rounded-2xl bg-card shadow-card outline-none text-[15px] appearance-none', className)} {...p} />
+)
+
+export const Err = ({ children }: { children?: ReactNode }) =>
+  children ? <p role="alert" className="text-neg text-[13px] font-semibold mt-1.5 flex items-center gap-1"><AlertTriangle size={14} />{children}</p> : null
+
+type TextChange = Omit<InputProps, 'value' | 'onChange'> & { value: string; onChange: (v: string) => void }
+
+// Emits the raw text; validate with parseMoney() before sending.
+export const MoneyIn = ({ value, onChange, placeholder = '0.00', invalid, ...p }: TextChange) => (
+  <div className="relative">
+    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-mute">$</span>
+    <Input inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} invalid={invalid} className="pl-8 num text-right font-semibold" {...p} />
+  </div>
+)
+
+// Emits the raw text; validate with parsePct().
+export const PctIn = ({ value, onChange, invalid }: { value: string; onChange: (v: string) => void; invalid?: boolean }) => (
+  <div className="relative">
+    <Input inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} placeholder="5" invalid={invalid} className="pr-10 num text-right font-semibold" />
+    <span className="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-mute">%</span>
+  </div>
+)
