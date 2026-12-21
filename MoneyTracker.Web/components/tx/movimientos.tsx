@@ -5,7 +5,9 @@ import { Btn, Card } from '@/components/ui'
 import { useAccounts, useCategories, useTransactions } from '@/lib/api/queries'
 import { filtersToParams, parseFilters, toApiFilter, type Filters } from '@/lib/filters'
 import { money } from '@/lib/money'
+import { kindOf } from '@/lib/transactions'
 import { FiltersBar } from './filters-bar'
+import { useTxForm } from './tx-form-context'
 import { TxRows } from './tx-rows'
 
 export function Movimientos() {
@@ -28,6 +30,7 @@ export function Movimientos() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q])
 
+  const { openEdit } = useTxForm()
   const accounts = useAccounts()
   const categories = useCategories()
   const txs = useTransactions(useMemo(() => toApiFilter(filters), [filters]))
@@ -55,7 +58,7 @@ export function Movimientos() {
         <p className="text-mute text-center py-12" role="status">Cargando…</p>
       ) : s?.transactions?.length ? (
         <div className={txs.isPlaceholderData ? 'opacity-60 transition' : 'transition'}>
-          <TxRows txs={s.transactions} />
+          <TxRows txs={s.transactions} onOpen={t => kindOf(t) !== 'adjustment' && openEdit(t)} />
         </div>
       ) : (
         <Card className="p-8 text-center text-mute">No hay movimientos con estos filtros.</Card>

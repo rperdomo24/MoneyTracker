@@ -37,3 +37,10 @@ export const useTransactions = (filter: TransactionFilter) =>
     queryFn: () => unwrap(api.POST('/api/v1/transactions/search', { body: filter })),
     placeholderData: keepPreviousData,
   })
+
+// Runs a write call; HTTP errors become thrown Errors carrying the API's own message.
+export async function send(p: Promise<{ response: Response }>): Promise<Response> {
+  const { response } = await p
+  if (!response.ok) throw new Error(await problemMessage(response.clone()))
+  return response
+}

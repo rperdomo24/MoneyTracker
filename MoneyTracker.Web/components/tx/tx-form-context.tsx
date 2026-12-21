@@ -1,0 +1,30 @@
+'use client'
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import type { Transaction } from '@/lib/api/types'
+import type { TxType } from '@/lib/tx-form'
+import { TxFormSheet, type FormRequest } from './tx-form-sheet'
+
+type Ctx = { openNew: (type?: TxType) => void; openEdit: (tx: Transaction) => void }
+const TxFormContext = createContext<Ctx | null>(null)
+
+export function useTxForm(): Ctx {
+  const c = useContext(TxFormContext)
+  if (!c) throw new Error('useTxForm must be used inside <TxFormProvider>')
+  return c
+}
+
+// One form instance for the whole app: FAB, sidebar, ⌘K and list rows all open it from here.
+export function TxFormProvider({ children }: { children: ReactNode }) {
+  const [req, setReq] = useState<(FormRequest & { n: number }) | null>(null)
+  const value = useMemo<Ctx>(() => ({
+    openNew: type => setReq(r => ({ type, n: (r?.n ?? 0) + 1 })),
+    openEdit: tx => setReq(r => ({ tx, n: (r?.n ?? 0) + 1 })),
+  }), [])
+  return (
+    <TxFormContext.Provider value={value}>
+      {children}
+      {/* key: every open starts from a fresh form state */}
+      {req && <TxFormSheet key={req.n} request={req} close={() => setReq(null)} />}
+    </TxFormContext.Provider>
+  )
+}

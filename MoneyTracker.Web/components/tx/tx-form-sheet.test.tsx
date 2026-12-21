@@ -1,0 +1,142 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { TxFormSheet, type FormRequest } from './tx-form-sheet'
+
+const toastSuccess = vi.fn()
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: (...a: unknown[]) => toastSuccess(...a), error: vi.fn() }) }))
+
+const post = vi.fn()
+const put = vi.fn()
+const getMerchants = vi.fn()
+const ok = (data?: unknown) => Promise.resolve({ response: new Response(null, { status: 200 }), data })
+const fail = (detail: string) => Promise.resolve({ response: Response.json({ detail }, { status: 400 }) })
+
+const accounts = [{ id: 1, name: 'Banco', currentBalance: 100 }, { id: 2, name: 'Efectivo', currentBalance: 20 }]
+const categories = [
+  { id: 5, name: 'Comida', type: 'Expense', icon: 'Restaurant' },
+  { id: 9, name: 'Salario', type: 'Income', icon: 'WorkOutline' },
+  { id: 99, name: 'Sistema', type: 'Expense', isSystem: true },
+]
+vi.mock('@/lib/api/client', () => ({
+  api: {
+    GET: (path: string) => (path.includes('accounts') ? ok(accounts) : path.includes('categories') ? ok(categories) : getMerchants()),
+    POST: (...a: unknown[]) => post(...a),
+    PUT: (...a: unknown[]) => put(...a),
+  },
+}))
+
+const close = vi.fn()
+const renderForm = (request: FormRequest = { type: 'expense' }) =>
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TxFormSheet request={request} close={close} /></QueryClientProvider>)
+
+beforeEach(() => { post.mockReset(); put.mockReset(); close.mockReset(); toastSuccess.mockReset(); getMerchants.mockReset(); getMerchants.mockReturnValue(ok([{ id: 1, name: 'Super' }])); localStorage.clear() })
+
+const fillExpense = async (amount = '9.9') => {
+  await userEvent.type(screen.getByLabelText('Monto'), amount)
+  await userEvent.click(await screen.findByRole('button', { name: 'Comida' }))
+}
+
+describe('TxFormSheet', () => {
+  it('shows validation messages and does not call the API', async () => {
+    renderForm()
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText('Escribe un monto')).toBeInTheDocument()
+    expect(screen.getByText('Elige una categoría')).toBeInTheDocument()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('creates an expense with the first account by default and closes', async () => {
+    post.mockReturnValue(ok())
+    renderForm()
+    await fillExpense()
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(close).toHaveBeenCalled())
+    expect(post).toHaveBeenCalledWith('/api/v1/transactions', { body: expect.objectContaining({ amount: 9.9, accountId: 1, categoryId: 5, name: 'Comida', merchantId: null }) })
+    expect(toastSuccess).toHaveBeenCalledWith(expect.stringMatching(/Gasto de \$9\.90 guardado/))
+  })
+
+  it('reuses an existing merchant and creates a new one by name', async () => {
+    post.mockReturnValue(ok())
+    renderForm()
+    await fillExpense()
+    await userEvent.type(screen.getByLabelText('Comercio'), 'super')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    expect(post.mock.calls[0]![1].body).toMatchObject({ merchantId: 1 })
+  })
+
+  it('creates a missing merchant first, then looks it up for the transaction', async () => {
+    post.mockReturnValue(ok())
+    renderForm()
+    await fillExpense()
+    await userEvent.type(screen.getByLabelText('Comercio'), 'Nuevo Lugar')
+    expect(screen.getByText(/Se creará el comercio/)).toBeInTheDocument()
+    getMerchants.mockReturnValue(ok([{ id: 1, name: 'Super' }, { id: 8, name: 'Nuevo Lugar' }]))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    expect(post.mock.calls[0]![0]).toBe('/api/v1/merchants')
+    expect(post.mock.calls[0]![1]).toEqual({ body: { name: 'Nuevo Lugar' } })
+    expect(post.mock.calls[1]![1].body).toMatchObject({ merchantId: 8, name: 'Nuevo Lugar' })
+  })
+
+  it('hides system categories and switches the list for income', async () => {
+    renderForm()
+    expect(await screen.findByRole('button', { name: 'Comida' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sistema' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Ingreso' }))
+    expect(screen.getByRole('button', { name: 'Salario' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Comida' })).not.toBeInTheDocument()
+  })
+
+  it('creates a transfer between two accounts', async () => {
+    post.mockReturnValue(ok())
+    renderForm({ type: 'transfer' })
+    await userEvent.type(screen.getByLabelText('Monto'), '50')
+    // "Efectivo" shows under Desde and Hacia: the last one is the destination.
+    await userEvent.click((await screen.findAllByRole('button', { name: /Efectivo/ })).at(-1)!)
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(close).toHaveBeenCalled())
+    expect(post).toHaveBeenCalledWith('/api/v1/transactions/transfers', { body: expect.objectContaining({ fromAccountId: 1, toAccountId: 2, amount: 50 }) })
+  })
+
+  it('shows the API error and stays open', async () => {
+    post.mockReturnValue(fail('The amount must be greater than zero.'))
+    renderForm()
+    await fillExpense()
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The amount must be greater than zero.')
+    expect(close).not.toHaveBeenCalled()
+  })
+
+  it('asks before discarding changes, but closes straight away when untouched', async () => {
+    const { unmount } = renderForm()
+    await userEvent.keyboard('{Escape}')
+    expect(close).toHaveBeenCalledTimes(1)
+    unmount()
+    close.mockReset()
+    renderForm()
+    await userEvent.type(screen.getByLabelText('Monto'), '5')
+    await userEvent.keyboard('{Escape}')
+    expect(close).not.toHaveBeenCalled()
+    await userEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
+    expect(close).toHaveBeenCalled()
+  })
+
+  it('editing sends the category and an undo action restores the original', async () => {
+    put.mockReturnValue(ok())
+    const tx = { id: 42, name: 'Salario', date: '2026-12-21T08:00:00', amount: 1500, accountId: 1, categoryId: 9, description: '', category: { id: 9, type: 'Income' as const, systemCategoryCode: null }, transactionType: 'Income' as const }
+    renderForm({ tx })
+    const amount = await screen.findByLabelText('Monto')
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '1600')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(close).toHaveBeenCalled())
+    expect(put).toHaveBeenCalledWith('/api/v1/transactions/{id}', expect.objectContaining({ params: { path: { id: 42 } }, body: expect.objectContaining({ id: 42, amount: 1600, category: expect.objectContaining({ type: 'Income' }) }) }))
+    const undo = toastSuccess.mock.calls[0]![1].action.onClick as () => void
+    undo()
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+    expect(put.mock.calls[1]![1].body).toMatchObject({ id: 42, amount: 1500 })
+  })
+})

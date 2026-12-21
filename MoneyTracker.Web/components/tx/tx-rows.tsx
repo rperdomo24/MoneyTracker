@@ -21,7 +21,7 @@ export function TxRows({ txs, onOpen }: { txs: Transaction[]; onOpen?: (t: Trans
                 <TxIcon t={t} />
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-[15px] truncate">{txTitle(t)}</div>
-                  <div className="text-mute text-[13px] truncate">{[t.category?.name, t.account?.name, txTime(t)].filter(Boolean).join(' · ')}</div>
+                  <div className="text-mute text-[13px] truncate">{[t.category?.name, t.account?.name, txTime(t) === '00:00' ? '' : txTime(t)].filter(Boolean).join(' · ')}</div>
                 </div>
                 <Amount value={t.amount ?? 0} type={kindOf(t)} className="text-[15px]" />
               </button>

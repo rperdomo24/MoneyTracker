@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Movimientos } from './movimientos'
 
+vi.mock('./tx-form-context', () => ({ useTxForm: () => ({ openEdit: vi.fn(), openNew: vi.fn() }) }))
 const replace = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), usePathname: () => '/movimientos', useSearchParams: () => new URLSearchParams('kind=expense') }))
 

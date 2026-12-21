@@ -10,13 +10,18 @@ import { CommandMenu } from './command-menu'
 import { Fab } from './fab'
 import { MoreSheet } from './more-sheet'
 import { NotificationsSheet } from './notifications-sheet'
-import { QUICK_ACTIONS } from './quick-actions'
+import { useTxForm, TxFormProvider } from '@/components/tx/tx-form-context'
+import { QUICK_ACTIONS, type QuickAction } from './quick-actions'
 import { ShellContext } from './shell-context'
 import { Sidebar } from './sidebar'
 import { TabBar } from './tab-bar'
 import { TopBar } from './top-bar'
 
 export function AppShell({ children }: { children: ReactNode }) {
+  return <TxFormProvider><ShellBody>{children}</ShellBody></TxFormProvider>
+}
+
+function ShellBody({ children }: { children: ReactNode }) {
   const router = useRouter()
   const [theme] = useTheme()
   const [pinnedRaw, setPinnedRaw] = useLocalPref('mt:pinned', '1')
@@ -26,8 +31,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [search, setSearch] = useState(false)
   const [more, setMore] = useState(false)
   const [fab, setFab] = useState(false)
+  const { openNew } = useTxForm()
   const go = (href: string) => router.push(href)
-  const newMovement = () => QUICK_ACTIONS[0]!.run(go)
+  const run = (a: QuickAction) => a.run({ go, openForm: openNew })
+  const newMovement = () => run(QUICK_ACTIONS[0]!)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -48,11 +55,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <TabBar onNew={newMovement} onMore={() => setMore(true)} />
-      <Fab pinned={pinned} open={fab} setOpen={setFab} go={go} />
+      <Fab pinned={pinned} open={fab} setOpen={setFab} run={run} />
       <AccountsDrawer open={drawer} onOpenChange={setDrawer} onPin={() => setPinnedRaw('1')} />
       <NotificationsSheet open={notif} onOpenChange={setNotif} />
       <MoreSheet open={more} onOpenChange={setMore} />
-      <CommandMenu open={search} onOpenChange={setSearch} go={go} />
+      <CommandMenu open={search} onOpenChange={setSearch} go={go} run={run} />
       <Toaster theme={theme} position="bottom-center" toastOptions={{ classNames: { toast: '!bg-card !text-ink !rounded-2xl !shadow-pop !border-0 !font-sans' } }} />
     </ShellContext.Provider>
   )
