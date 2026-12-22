@@ -254,6 +254,22 @@ namespace MoneyTracker.Application.Services
             }
         }
 
+        // Undo of DeletePaymentAsync.
+        public async Task<OperationResult> RestorePaymentAsync(int paymentId)
+        {
+            try
+            {
+                return await _repo.RestorePaymentAsync(paymentId)
+                    ? OperationResult.Ok(OperationMessages.Restored)
+                    : OperationResult.Fail(OperationMessages.NotFound);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, OperationMessages.UnexpectedError);
+                return OperationResult.Fail(OperationMessages.UnexpectedError);
+            }
+        }
+
         public async Task<OperationResult<LoanPaymentDto?>> GetPaymentByTransactionIdAsync(int transactionId)
         {
             try

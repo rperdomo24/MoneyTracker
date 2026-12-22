@@ -76,6 +76,7 @@ public class ApiLoanService(ApiHttpClient api) : ILoanService
     public Task<OperationResult> AddPaymentAsync(AddLoanPaymentDto dto) => api.SendAsync(HttpMethod.Post, "loans/payments", dto);
     public Task<OperationResult> UpdatePaymentAsync(UpdateLoanPaymentDto dto) => api.SendAsync(HttpMethod.Put, "loans/payments", dto);
     public Task<OperationResult> DeletePaymentAsync(int paymentId) => api.SendAsync(HttpMethod.Delete, $"loans/payments/{paymentId}");
+    public Task<OperationResult> RestorePaymentAsync(int paymentId) => api.SendAsync(HttpMethod.Post, $"loans/payments/{paymentId}/restore");
     public Task<OperationResult<LoanPaymentDto?>> GetPaymentByTransactionIdAsync(int transactionId) =>
         api.GetAsync<LoanPaymentDto?>($"loans/payments/by-transaction/{transactionId}");
     public Task<OperationResult> MarkPaidOffAsync(int id) => api.SendAsync(HttpMethod.Post, $"loans/{id}/mark-paid-off");

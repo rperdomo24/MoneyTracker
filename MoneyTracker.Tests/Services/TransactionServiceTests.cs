@@ -228,6 +228,7 @@ namespace MoneyTracker.Tests.Services
             result.Success.Should().BeFalse();
             result.Message.Should().Be(OperationMessages.NotFound);
             _accountRepo.Verify(x => x.UpdateAsync(It.IsAny<Account>()), Times.Never);
+            _loanRepo.Verify(x => x.RestorePaymentsByTransactionIdAsync(It.IsAny<int>()), Times.Never);
         }
 
         [Fact]
@@ -252,6 +253,7 @@ namespace MoneyTracker.Tests.Services
             result.Success.Should().BeTrue();
             from.Balance.Should().Be(50m);
             to.Balance.Should().Be(50m);
+            _loanRepo.Verify(x => x.RestorePaymentsByTransactionIdAsync(5), Times.Once);
         }
 
         [Fact]

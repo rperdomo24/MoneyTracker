@@ -452,6 +452,30 @@ namespace MoneyTracker.Tests.Services
             _repo.Verify(r => r.AddPaymentAsync(It.IsAny<LoanPayment>()), Times.Never);
         }
 
+        // ── RestorePaymentAsync ────────────────────────────────────────────────
+
+        [Fact]
+        public async Task RestorePaymentAsync_WhenDeletedPaymentExists_RestoresIt()
+        {
+            _repo.Setup(r => r.RestorePaymentAsync(10)).ReturnsAsync(true);
+
+            var result = await CreateService().RestorePaymentAsync(10);
+
+            result.Success.Should().BeTrue();
+            result.Message.Should().Be(OperationMessages.Restored);
+        }
+
+        [Fact]
+        public async Task RestorePaymentAsync_WhenNothingToRestore_ReturnsNotFound()
+        {
+            _repo.Setup(r => r.RestorePaymentAsync(99)).ReturnsAsync(false);
+
+            var result = await CreateService().RestorePaymentAsync(99);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(OperationMessages.NotFound);
+        }
+
         // ── DeletePaymentAsync ─────────────────────────────────────────────────
 
         [Fact]

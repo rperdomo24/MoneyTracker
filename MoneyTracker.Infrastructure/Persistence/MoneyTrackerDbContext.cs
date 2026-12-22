@@ -472,6 +472,10 @@ namespace MoneyTracker.Infrastructure.Persistence
                 .HasForeignKey(p => p.TransactionId)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            // Payments have no TenantId of their own: they follow their loan's tenant.
+            modelBuilder.Entity<LoanPayment>()
+                .HasQueryFilter(p => CurrentTenantId.HasValue && p.Loan.TenantId == CurrentTenantId.Value && !p.IsDeleted);
+
             modelBuilder.Entity<LoanPayment>()
                 .Property(p => p.Amount)
                 .HasColumnType("numeric(12,2)");

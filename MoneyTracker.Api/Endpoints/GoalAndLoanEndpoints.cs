@@ -51,6 +51,7 @@ public static class GoalLoanEndpoints
         g.MapPost("/payments", async (AddLoanPaymentDto dto, ILoanService s) => (await s.AddPaymentAsync(dto)).ToHttp());
         g.MapPut("/payments", async (UpdateLoanPaymentDto dto, ILoanService s) => (await s.UpdatePaymentAsync(dto)).ToHttp());
         g.MapDelete("/payments/{paymentId:int}", async (int paymentId, ILoanService s) => (await s.DeletePaymentAsync(paymentId)).ToHttp());
+        g.MapPost("/payments/{paymentId:int}/restore", async (int paymentId, ILoanService s) => (await s.RestorePaymentAsync(paymentId)).ToHttp());
         g.MapGet("/payments/by-transaction/{transactionId:int}", async (int transactionId, ILoanService s) => (await s.GetPaymentByTransactionIdAsync(transactionId)).ToHttp());
         return app;
     }
