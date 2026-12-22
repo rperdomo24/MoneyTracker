@@ -32,7 +32,7 @@ export function PaymentForm({ loan, close }: { loan: Loan; close: () => void }) 
       const amount = Number(parseMoney(f.amount))
       await addPayment({ loanId: loan.id, amount, date: toDateTime(f.date), notes: f.notes.trim() || null })
       toast.success(`${money(amount)} cobrados a ${loan.contactName}`)
-      await qc.invalidateQueries({ queryKey: keys.loans })
+      await Promise.all([qc.invalidateQueries({ queryKey: keys.loans }), qc.invalidateQueries({ queryKey: keys.calendar })])
       close()
     } catch (e) {
       setServerError(e instanceof Error ? e.message : 'No se pudo guardar. Inténtalo de nuevo.')

@@ -5,13 +5,23 @@ import { defaultOperator, describeRule, fromRule, moved, operatorsFor, toActions
 const names = { categories: new Map([[5, 'Comida']]), merchants: new Map([[2, 'Walmart']]) }
 const rule: Rule = {
   id: 1, name: 'Super', isEnabled: true, applyToHistorical: true, applyFromDate: null, order: 0,
-  conditions: [{ field: 'Name', operator: 'Contains', value: 'wal' }, { field: 'Amount', operator: 'LessThan', value: '-10' }, { field: 'Merchant', operator: 'Equals', value: '2' }],
+  conditions: [{ field: 'Name', operator: 'Contains', value: 'wal' }, { field: 'Amount', operator: 'LessThan', value: '-10.00' }, { field: 'Merchant', operator: 'Equals', value: '2' }],
   actions: [{ actionType: 'SetCategory', categoryId: 5, merchantId: null, stringValue: null }, { actionType: 'SetName', categoryId: null, merchantId: null, stringValue: 'Compra' }],
 }
 
+describe('toConditions amounts', () => {
+  it('sends a plain invariant decimal and keeps the sign', () => {
+    const c = (value: string) => toConditions([{ field: 'Amount', operator: 'GreaterThan', value }])[0]!.value
+    expect(c('1,50')).toBe('1.50')
+    expect(c('1.234')).toBe('1234.00')
+    expect(c(' -12,5 ')).toBe('-12.50')
+    expect(toConditions([{ field: 'Name', operator: 'Contains', value: ' Café ' }])[0]!.value).toBe('Café')
+  })
+})
+
 describe('rules', () => {
   it('describes a rule in Spanish with names for category and merchant', () => {
-    expect(describeRule(rule, names)).toBe('Si Nombre contiene “wal” y Monto menor que -10 y Comercio es igual a Walmart → categoría Comida, nombre “Compra”')
+    expect(describeRule(rule, names)).toBe('Si Nombre contiene “wal” y Monto menor que -10.00 y Comercio es igual a Walmart → categoría Comida, nombre “Compra”')
   })
   it('offers operators by field', () => {
     expect(operatorsFor('Category').map(o => o[0])).toEqual(['Equals'])

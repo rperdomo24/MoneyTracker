@@ -77,10 +77,13 @@ describe('Reglas', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith('/api/v1/rules/{id}', { params: { path: { id: 2 } }, body: expect.objectContaining({ id: 2, name: 'Café', isEnabled: false, order: 1, applyToHistorical: false }) }))
   })
 
-  it('applies one rule and reports how many movements changed', async () => {
+  it('asks, then applies one rule and reports how many movements changed', async () => {
     post.mockReturnValue(ok(3))
     wrap()
     await userEvent.click(await screen.findByRole('button', { name: 'Aplicar Super ahora' }))
+    expect(post).not.toHaveBeenCalled()
+    const dialog = (await screen.findByText('¿Aplicar “Super” ahora?')).closest('[role="dialog"]') as HTMLElement
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/rules/{id}/apply', { params: { path: { id: 1 } } }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('3 movimientos actualizados'))
   })

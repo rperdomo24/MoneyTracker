@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Installment, Loan } from './api/loans'
-import { filterLoans, loanDay, nextInstallment, owedToYou, toDateTime, validateLoan, validatePayment, type LoanForm } from './loans'
+import { filterLoans, interestOf, loanDay, nextInstallment, owedToYou, toDateTime, validateLoan, validatePayment, type LoanForm } from './loans'
 
 const inst = (n: number, over: Partial<Installment> = {}): Installment => ({ id: n, installmentNumber: n, dueDate: '2026-12-25T00:00:00', expectedAmount: 50, paidAmount: 0, pendingAmount: 50, isPaid: false, isOverdue: false, isPartiallyPaid: false, ...over })
 const loan = (over: Partial<Loan> = {}): Loan => ({
@@ -39,9 +39,21 @@ describe('validateLoan', () => {
     expect(validateLoan({ ...ok, amount: '0' }).amount).toMatch(/mayor que cero/)
     expect(validateLoan({ ...ok, rate: '-1' }).rate).toBeDefined()
   })
+  it('rejects a first installment before the loan date', () => {
+    expect(validateLoan({ ...ok, plan: true, count: '6', first: '2026-11-30' }).first).toMatch(/antes del préstamo/)
+  })
   it('needs count and first date only when paying in installments', () => {
     expect(validateLoan({ ...ok, plan: true })).toEqual({ count: 'Escribe cuántas cuotas son', first: 'Elige la fecha de la primera cuota' })
     expect(validateLoan({ ...ok, plan: true, count: '6', first: '2027-01-01' })).toEqual({})
+  })
+})
+
+describe('interestOf', () => {
+  it('rounds to cents half to even like the server', () => {
+    expect(interestOf(10, 1.25)).toBe(0.12)
+    expect(interestOf(10, 1.35)).toBe(0.14)
+    expect(interestOf(100, 5)).toBe(5)
+    expect(interestOf(100, 0)).toBe(0)
   })
 })
 

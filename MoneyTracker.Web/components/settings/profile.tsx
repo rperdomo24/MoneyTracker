@@ -57,7 +57,7 @@ function SecurityCard({ profile }: { profile: Profile }) {
   return (
     <Card className="p-6 flex items-center justify-between gap-4">
       <div><h3 className="font-bold">Verificación en dos pasos</h3><p className="text-mute text-[14px]">Al iniciar sesión te pedimos un código que llega a tu correo.</p></div>
-      <span className={busy ? 'opacity-50 pointer-events-none' : ''}><Switch checked={!!profile.twoFactorEnabled} onChange={() => void toggle()} label="Verificación en dos pasos" /></span>
+      <Switch checked={!!profile.twoFactorEnabled} onChange={() => void toggle()} label="Verificación en dos pasos" disabled={busy} />
     </Card>
   )
 }

@@ -18,7 +18,7 @@ export function Reglas() {
   const categories = useCategories()
   const merchants = useMerchants()
   const [open, setOpen] = useState<Open>(null)
-  const [applying, setApplying] = useState<'all' | null>(null)
+  const [applying, setApplying] = useState<'all' | { id: number; name: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const refresh = () => qc.invalidateQueries({ queryKey: keys.rules })
   const names = { categories: new Map((categories.data ?? []).map(c => [c.id!, c.name ?? ''])), merchants: new Map((merchants.data ?? []).map(m => [m.id!, m.name ?? ''])) }
@@ -65,7 +65,7 @@ export function Reglas() {
                         <div className="font-semibold truncate">{r.name}</div>
                         <div className="text-mute text-[13px]">{describeRule(r, names)}</div>
                       </button>
-                      <IconBtn label={`Aplicar ${r.name} ahora`} disabled={busy} onClick={() => void act(() => applyRule(r.id), n => changed(Number(n)), 'No se pudo aplicar la regla.')}><Play size={16} /></IconBtn>
+                      <IconBtn label={`Aplicar ${r.name} ahora`} disabled={busy} onClick={() => setApplying({ id: r.id, name: r.name })}><Play size={16} /></IconBtn>
                       <Switch checked={r.isEnabled} onChange={() => void act(() => setRuleEnabled(r.id, !r.isEnabled), () => (r.isEnabled ? 'Regla desactivada' : 'Regla activada'), 'No se pudo cambiar la regla.')} label={`Activar ${r.name}`} />
                     </div>
                   ))}
@@ -76,6 +76,7 @@ export function Reglas() {
           )
         }}
       </Async>
+      <Confirm open={typeof applying === 'object' && applying !== null} onOpenChange={o => !o && setApplying(null)} title={`¿Aplicar “${typeof applying === 'object' && applying ? applying.name : ''}” ahora?`} body="Cambia categoría, comercio o nombre de tus movimientos existentes que cumplan la regla. No se puede deshacer desde aquí." ok="Aplicar" cancel="Cancelar" onOk={() => { if (typeof applying === 'object' && applying) void act(() => applyRule(applying.id), n => changed(Number(n)), 'No se pudo aplicar la regla.') }} />
       <Confirm open={applying === 'all'} onOpenChange={o => !o && setApplying(null)} title="¿Aplicar todas las reglas activas?" body="Cambia categoría, comercio o nombre de tus movimientos existentes. No se puede deshacer desde aquí." ok="Aplicar" cancel="Cancelar" onOk={() => void act(() => applyAllRules(), n => changed(Number(n)), 'No se pudieron aplicar las reglas.')} />
     </div>
   )

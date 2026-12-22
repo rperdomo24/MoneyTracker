@@ -28,7 +28,7 @@ export function ContributionForm({ goal, contribution, close }: { goal: Goal; co
     setBusy(true)
     try {
       const amount = Number(parseMoney(f.amount))
-      const body = { goalId: goal.id, amount, date: `${f.date}T00:00:00`, notes: f.notes.trim() || null }
+      const body = { goalId: goal.id, amount, date: `${f.date}T00:00:00`, notes: f.notes.trim() || null, ...(contribution ? { linkedTransactionId: contribution.linkedTransactionId ?? null } : {}) }
       if (contribution) await updateContribution(contribution.id, body)
       else await addContribution(body)
       toast.success(contribution ? 'Aporte actualizado' : `${money(amount)} aportados a ${goal.name}`)

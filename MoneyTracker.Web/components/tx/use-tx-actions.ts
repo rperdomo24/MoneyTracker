@@ -16,7 +16,7 @@ const restore = (id: number) => send(api.POST('/api/v1/transactions/{id}/restore
 // Delete / duplicate with an undo toast. Deleting is a soft delete on the API, so Deshacer restores the very same rows.
 export function useTxActions() {
   const qc = useQueryClient()
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: keys.transactions }), qc.invalidateQueries({ queryKey: keys.accounts }), qc.invalidateQueries({ queryKey: keys.dashboard })])
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: keys.transactions }), qc.invalidateQueries({ queryKey: keys.accounts }), qc.invalidateQueries({ queryKey: keys.dashboard }), qc.invalidateQueries({ queryKey: keys.loans })])
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : 'No se pudo completar la acción.')
 
   // Resolves true when at least one movement was deleted.

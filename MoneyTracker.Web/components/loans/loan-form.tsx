@@ -7,7 +7,7 @@ import { useDirtyClose } from '@/components/tx/use-dirty-close'
 import { createLoan } from '@/lib/api/loans'
 import { keys } from '@/lib/api/queries'
 import { today } from '@/lib/dates'
-import { FREQUENCIES, toDateTime, validateLoan, type LoanErrors, type LoanForm as Form } from '@/lib/loans'
+import { FREQUENCIES, interestOf, toDateTime, validateLoan, type LoanErrors, type LoanForm as Form } from '@/lib/loans'
 import { money, parseMoney } from '@/lib/money'
 
 // Creates a loan you made to someone. Editing is not offered: changing the amount or the plan makes the API rebuild the installments.
@@ -24,7 +24,7 @@ export function LoanForm({ close }: { close: () => void }) {
 
   const principal = Number(parseMoney(f.amount) ?? 0)
   const rate = Number(f.rate) || 0
-  const total = principal + Math.round(principal * rate) / 100
+  const total = principal + interestOf(principal, rate)
 
   async function save() {
     const found = validateLoan(f)
@@ -37,7 +37,7 @@ export function LoanForm({ close }: { close: () => void }) {
         startDate: toDateTime(f.start), notes: f.notes.trim() || null,
       })
       toast.success('Préstamo creado')
-      await qc.invalidateQueries({ queryKey: keys.loans })
+      await Promise.all([qc.invalidateQueries({ queryKey: keys.loans }), qc.invalidateQueries({ queryKey: keys.calendar })])
       close()
     } catch (e) {
       setServerError(e instanceof Error ? e.message : 'No se pudo guardar. Inténtalo de nuevo.')

@@ -50,7 +50,7 @@ describe('Categorias', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ícono Movie' }))
     await userEvent.click(screen.getByRole('button', { name: 'Color #db2777' }))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/categories', { body: { name: 'Cine', parentId: 2, type: 'Expense', icon: 'Movie', color: '#db2777' } }))
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/categories', { body: { name: 'Cine', parentId: 2, type: 'Expense', icon: 'Movie', color: '#db2777', isHidden: false } }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Categoría creada'))
   })
 
@@ -75,6 +75,16 @@ describe('Categorias', () => {
     await userEvent.type(name, 'Entretenimiento')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(put).toHaveBeenCalledWith('/api/v1/categories/{id}', { params: { path: { id: 2 } }, body: expect.objectContaining({ id: 2, name: 'Entretenimiento', type: 'Expense', parentId: null }) }))
+  })
+
+  it('keeps a hidden category hidden when it is edited', async () => {
+    put.mockReturnValue(ok())
+    wrap()
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Super' }))
+    const name = await screen.findByLabelText('Nombre')
+    await userEvent.type(name, ' 2')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/v1/categories/{id}', { params: { path: { id: 4 } }, body: expect.objectContaining({ id: 4, name: 'Super 2', isHidden: true }) }))
   })
 
   it('hides and shows a category', async () => {

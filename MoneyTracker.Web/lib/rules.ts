@@ -41,7 +41,13 @@ export function validateRule(d: RuleDraft): RuleErrors {
   return e
 }
 
-export const toConditions = (list: ConditionDraft[]): RuleCondition[] => list.map(c => ({ field: c.field, operator: c.operator, value: c.value.trim() }))
+// The server parses with its own culture: send a plain invariant decimal ("-1234.50"), never what was typed.
+const amountValue = (raw: string): string => {
+  const t = raw.trim()
+  const neg = t.startsWith('-')
+  return (neg ? '-' : '') + (parseMoney(neg ? t.slice(1) : t) ?? t)
+}
+export const toConditions = (list: ConditionDraft[]): RuleCondition[] => list.map(c => ({ field: c.field, operator: c.operator, value: c.field === 'Amount' ? amountValue(c.value) : c.value.trim() }))
 export const toActions = (list: ActionDraft[]): RuleAction[] => list.map(a => ({
   actionType: a.actionType,
   categoryId: a.actionType === 'SetCategory' ? Number(a.categoryId) : null,

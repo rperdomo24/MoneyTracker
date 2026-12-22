@@ -31,8 +31,17 @@ export function validateLoan(f: LoanForm): LoanErrors {
   if (f.plan) {
     if (!(Number.isInteger(Number(f.count)) && Number(f.count) >= 1)) e.count = 'Escribe cuántas cuotas son'
     if (!DAY.test(f.first)) e.first = 'Elige la fecha de la primera cuota'
+    else if (DAY.test(f.start) && f.first < f.start) e.first = 'La primera cuota no puede ser antes del préstamo'
   }
   return e
+}
+
+// Flat interest like the server (Math.Round to cents, half to even): 10.00 at 1.25% is 0.12, not 0.13.
+export function interestOf(principal: number, rate: number): number {
+  const x = principal * rate
+  const fl = Math.floor(x)
+  const half = Math.abs(x - fl - 0.5) < 1e-9
+  return (half ? (fl % 2 === 0 ? fl : fl + 1) : Math.round(x)) / 100
 }
 
 export function validatePayment(amount: string, date: string, balance: number): { amount?: string; date?: string } {

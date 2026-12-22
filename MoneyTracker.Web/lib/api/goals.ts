@@ -6,10 +6,10 @@ import type { components } from './schema'
 
 type S = components['schemas']
 export type GoalBody = Pick<S['SavingsGoalDto'], 'name' | 'targetAmount' | 'targetDate' | 'color' | 'notes' | 'contributionReminderDay' | 'contributionReminderAmount'>
-export type ContributionBody = { goalId: number; amount: number; date: string; notes: string | null }
+export type ContributionBody = { goalId: number; amount: number; date: string; notes: string | null; linkedTransactionId?: number | null }
 
 // /goals has no OpenAPI response schema: this mirrors SavingsGoalDto / SavingsContributionDto.
-export type Contribution = { id: number; goalId: number; amount: number; date: string; notes: string | null }
+export type Contribution = { id: number; goalId: number; amount: number; date: string; notes: string | null; linkedTransactionId?: number | null }
 export type Goal = {
   id: number; name: string; targetAmount: number; currentAmount: number; targetDate: string | null; color: string; notes: string | null
   contributionReminderDay: number | null; contributionReminderAmount: number | null

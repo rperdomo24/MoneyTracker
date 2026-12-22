@@ -24,7 +24,7 @@ export function LoanDetail({ loan, close, onCollect }: { loan: Loan; close: () =
   const qc = useQueryClient()
   const [ask, setAsk] = useState<Ask>(null)
   const [busy, setBusy] = useState(false)
-  const refresh = () => qc.invalidateQueries({ queryKey: keys.loans })
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: keys.loans }), qc.invalidateQueries({ queryKey: keys.calendar })])
   const payments = [...loan.payments].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
   const active = loan.status === 'Active'
 

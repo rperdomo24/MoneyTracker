@@ -5,7 +5,7 @@ import { keys, send, unwrapAs } from './queries'
 import type { Category } from './types'
 
 export type CategoryNode = Category & { children?: CategoryNode[] }
-export type CategoryBody = Pick<Category, 'name' | 'parentId' | 'type' | 'icon' | 'color'>
+export type CategoryBody = Pick<Category, 'name' | 'parentId' | 'type' | 'icon' | 'color' | 'isHidden'>
 
 // Tree with children and usage counts. System categories come too: they can be hidden but not edited or deleted.
 export const useCategoryTree = () =>

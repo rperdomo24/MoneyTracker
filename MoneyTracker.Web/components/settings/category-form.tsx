@@ -46,7 +46,7 @@ export function CategoryForm({ item, kind, tops, close }: { item?: CategoryNode;
   function save() {
     const error = validateCategory(f.name)
     if (error) return setNameError(error)
-    const body = { name: f.name.trim(), parentId: f.parentId ? Number(f.parentId) : null, type: item?.type ?? (f.kind === 'income' ? 'Income' as const : 'Expense' as const), icon: f.icon, color: f.color }
+    const body = { name: f.name.trim(), parentId: f.parentId ? Number(f.parentId) : null, type: item?.type ?? (f.kind === 'income' ? 'Income' as const : 'Expense' as const), icon: f.icon, color: f.color, isHidden: item?.isHidden ?? false }
     return run(() => (item ? updateCategory(item.id!, body) : createCategory(body)), item ? 'Categoría actualizada' : 'Categoría creada')
   }
 
