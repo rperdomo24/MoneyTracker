@@ -9,6 +9,7 @@ import { dayKey, eventColor, eventHref, eventSubtitle, monthGrid, EVENT_META } f
 import { cx } from '@/lib/cx'
 import { fdate, today } from '@/lib/dates'
 import { money } from '@/lib/money'
+import { EVENT_ICONS } from './event-icons'
 import { ReminderFormSheet } from './reminder-form'
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -114,7 +115,7 @@ function DayEvents({ list, reminders, onEdit }: { list: CalendarEvent[]; reminde
         const href = eventHref(e)
         const body = (
           <>
-            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: eventColor(e) }} aria-hidden="true" />
+            <span className="shrink-0" style={{ color: eventColor(e) }} aria-hidden="true">{(() => { const Icon = EVENT_ICONS[e.type]; return <Icon size={18} /> })()}</span>
             <span className="flex-1 min-w-0">
               <span className="block font-semibold text-[15px] truncate">{e.title}</span>
               <span className="block text-mute text-[12px] truncate">{[EVENT_META[e.type]?.label, eventSubtitle(e)].filter(Boolean).join(' · ')}</span>

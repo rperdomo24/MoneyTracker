@@ -13,8 +13,9 @@ export type RolloverMode = S['RolloverMode']
 export type Budget = { id: number; categoryId: number; year: number; month: number; amount: number; includeChildren: boolean; rolloverEnabled: boolean; rolloverMode: RolloverMode; paycheckPeriod: PaycheckPeriod }
 export type BudgetUsage = { budget: Budget; category: Category; used: number; directUsed: number; remaining: number; progressPercent: number; hasChildren: boolean }
 
-export const useBudgets = (year: number, month: number, half: 0 | 1 | 2) =>
+export const useBudgets = (year: number, month: number, half: 0 | 1 | 2, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: [...keys.budgets, year, month, half],
     queryFn: () => unwrapAs<BudgetUsage[]>(api.GET('/api/v1/budgets/monthly', { params: { query: { year, month, halfMonth: half } } })),
   })

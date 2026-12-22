@@ -114,3 +114,21 @@ describe('Home budget card over budget', () => {
     expect(screen.getByText('$50 / $0')).toHaveClass('text-neg')
   })
 })
+
+describe('Home budget card fortnight view', () => {
+  it('switches to the fortnight budgets and remembers the choice', async () => {
+    localStorage.clear()
+    route()
+    const base = get.getMockImplementation()!
+    const usage = (id: number, name: string, amount: number, used: number, paycheckPeriod: string) =>
+      ({ budget: { id, categoryId: id, amount, paycheckPeriod, includeChildren: false }, category: { id, name, type: 'Expense', parentId: null, color: '#222' }, used })
+    // Both fortnights are covered so the test does not depend on today's date.
+    get.mockImplementation((path: string, ...rest: unknown[]) => (path.endsWith('/budgets/monthly') ? ok([usage(1, 'Mercado', 200, 50, 'FirstOnly'), usage(2, 'Gasolina', 120, 30, 'SecondOnly')]) : base(path, ...rest)))
+    wrap()
+    await userEvent.click(await screen.findByRole('radio', { name: 'Quincena' }))
+    expect(await screen.findByText(/quincena$/)).toBeInTheDocument()
+    expect(screen.getByText(/Mercado|Gasolina/)).toBeInTheDocument()
+    expect(localStorage.getItem('mt:budget-view')).toBe('fortnight')
+    localStorage.clear()
+  })
+})

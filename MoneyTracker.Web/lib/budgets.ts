@@ -68,3 +68,19 @@ export function unbudgeted(spent: readonly { categoryName: string; totalSpent: n
   const covered = new Set(rows.filter(r => r.budget.id > 0 && r.budget.includeChildren).flatMap(r => rows.filter(c => c.category.parentId === r.category.id).map(c => c.category.name)))
   return spent.filter(s => s.totalSpent !== 0 && !names.has(s.categoryName) && !covered.has(s.categoryName)).sort((a, b) => Math.abs(b.totalSpent) - Math.abs(a.totalSpent))
 }
+
+export type CardRow = { name: string; color: string | null; used: number; budget: number }
+export type CardView = { budgeted: number; used: number; left: number; time: number; daysLeft: number; rows: CardRow[] }
+
+// The current fortnight's budgets as the Inicio card shows them; null when none was made for this fortnight.
+export function fortnightView(all: BudgetUsage[], h: 1 | 2, now: DateKey): CardView | null {
+  const [y, m] = now.split('-').map(Number) as [number, number]
+  const range = periodRange(y, m, h)
+  const rows = countedExpenses(visibleBudgets(all, h))
+  if (!rows.length) return null
+  const s = summarize(rows)
+  return {
+    budgeted: s.budgeted, used: s.used, left: s.remaining, time: timeElapsed(range, now), daysLeft: Math.max(0, daysBetween(now, range[1]) + 1),
+    rows: [...rows].sort((a, b) => b.used - a.used).map(r => ({ name: r.category.name ?? '', color: r.category.color ?? null, used: r.used, budget: r.budget.amount })),
+  }
+}
