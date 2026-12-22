@@ -547,7 +547,7 @@ namespace MoneyTracker.Application.Services
             return expenses
                 // By id, not by reference: queries are AsNoTracking, so every row carries its own Account instance.
                 .GroupBy(t => t.AccountId)
-                .Where(g => g.First().Account != null)
+                .Where(g => g.First().Account?.Type == MoneyTracker.Domain.Enums.Account.AccountType.Credit)
                 .Select(g =>
                 {
                     var account = g.First().Account!;

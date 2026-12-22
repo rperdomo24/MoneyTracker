@@ -51,7 +51,7 @@ namespace MoneyTracker.Tests.Services
             => new() { Id = id, Name = name, Type = CategoryTypeEnum.Income };
 
         private static Account MakeAccount(int id = 1, string name = "Visa", string? bank = "BankX")
-            => new() { Id = id, Name = name, BankName = bank };
+            => new() { Id = id, Name = name, BankName = bank, Type = MoneyTracker.Domain.Enums.Account.AccountType.Credit };
 
         [Fact]
         public async Task GetMonthlyReportAsync_EmptyMonth_ReturnsSummaryWithZeros()
@@ -159,6 +159,33 @@ namespace MoneyTracker.Tests.Services
             card.TransactionCount.Should().Be(2);
             card.TotalSpent.Should().Be(200m);
             card.EstimatedBenefit.Should().Be(8m);
+        }
+
+        [Fact]
+        public async Task GetMonthlyReportAsync_CashAndBankAccounts_AreNotListedAsCards()
+        {
+            SetupTimeZone();
+            var cat = ExpenseCategory(id: 5, name: "Groceries");
+            var cash = MakeAccount(id: 2, name: "Cash");
+            cash.Type = MoneyTracker.Domain.Enums.Account.AccountType.Cash;
+            var bank = MakeAccount(id: 3, name: "Checking");
+            bank.Type = MoneyTracker.Domain.Enums.Account.AccountType.Bank;
+            var transactions = new List<Transaction>
+            {
+                new() { Id = 1, Name = "A", Amount = -10m, Date = new DateTime(2026, 5, 1), Category = cat, CategoryId = cat.Id, Account = MakeAccount(id: 1), AccountId = 1, PaymentMethod = PaymentMethodEnum.CreditCard },
+                new() { Id = 2, Name = "B", Amount = -30m, Date = new DateTime(2026, 5, 2), Category = cat, CategoryId = cat.Id, Account = cash, AccountId = 2, PaymentMethod = PaymentMethodEnum.Cash },
+                new() { Id = 3, Name = "C", Amount = -5m, Date = new DateTime(2026, 5, 3), Category = cat, CategoryId = cat.Id, Account = bank, AccountId = 3, PaymentMethod = PaymentMethodEnum.DebitCard }
+            };
+            _transactionRepo.Setup(x => x.GetFilteredAsync(
+                It.IsAny<DateTime?>(), It.IsAny<DateTime?>(),
+                It.IsAny<List<int>>(), It.IsAny<List<int>>(), It.IsAny<bool>()))
+                .ReturnsAsync(transactions);
+            _cardBenefitRepo.Setup(x => x.GetAllAsync()).ReturnsAsync(new List<CardBenefit>());
+
+            var result = await CreateService().GetMonthlyReportAsync(new MonthlyReportFilterDto { Year = 2026, Month = 5 });
+
+            result.Data!.CardSummary.Select(c => c.AccountId).Should().Equal(1);
+            result.Data.Summary.TotalExpenses.Should().Be(45m);
         }
 
         [Fact]
