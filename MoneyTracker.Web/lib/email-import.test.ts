@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { prefillFromSuggestion } from './email-import'
+import { emptyRule, prefillFromSuggestion, ruleBody, validateRule } from './email-import'
 
 const base = { amount: -12.5, dateLocal: '2026-12-20T14:30:00', merchant: 'Super Selectos', description: 'Compra', suggestedAccountId: 3, suggestedCategoryId: 8, provider: 'BAC' }
 
@@ -18,5 +18,21 @@ describe('prefillFromSuggestion', () => {
   })
   it('never prefills a category on a transfer', () => {
     expect(prefillFromSuggestion({ ...base, type: 'TransferCandidate' }).prefill).not.toHaveProperty('categoryId')
+  })
+})
+
+describe('validateRule', () => {
+  it('requires bank and sender and limits lengths', () => {
+    expect(Object.keys(validateRule(emptyRule))).toEqual(['bank', 'sender'])
+    expect(validateRule({ ...emptyRule, bank: 'BAC', sender: 'avisos@bac.com' })).toEqual({})
+    expect(validateRule({ ...emptyRule, bank: 'x'.repeat(101), sender: 'a', include: 'y'.repeat(501) })).toEqual({ bank: 'Máximo 100 caracteres.', include: 'Máximo 500 caracteres.' })
+  })
+})
+
+describe('ruleBody', () => {
+  it('trims, nulls empty keywords and parses the account', () => {
+    expect(ruleBody({ bank: ' BAC ', sender: ' a@b.com ', include: '', exclude: ' otp ', accountId: '4', active: false }, 9)).toEqual({
+      id: 9, bankLabel: 'BAC', senderPattern: 'a@b.com', subjectIncludeKeywords: null, subjectExcludeKeywords: 'otp', defaultAccountId: 4, isActive: false,
+    })
   })
 })

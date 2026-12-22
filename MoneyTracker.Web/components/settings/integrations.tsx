@@ -1,15 +1,16 @@
 'use client'
 import { useQueryClient } from '@tanstack/react-query'
-import { Mail } from 'lucide-react'
+import { Mail, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Async, Btn, Card, Confirm, Select, Switch } from '@/components/ui'
 import { useTxForm } from '@/components/tx/tx-form-context'
-import { authorizationUrl, disconnectGmail, dismissEmail, emailKeys, markEmailImported, reviewSuggestions, setAutoSync, syncNow, useGmailConnection, usePendingEmails, type EmailItem, type GmailConnection } from '@/lib/api/email-import'
+import { authorizationUrl, disconnectGmail, dismissEmail, emailKeys, markEmailImported, reviewSuggestions, setAutoSync, syncNow, useGmailConnection, useImportRules, usePendingEmails, type EmailItem, type GmailConnection, type ImportRule } from '@/lib/api/email-import'
 import { keys } from '@/lib/api/queries'
 import { fdate } from '@/lib/dates'
 import { money } from '@/lib/money'
 import { prefillFromSuggestion } from '@/lib/email-import'
+import { ImportRuleForm } from './import-rule-form'
 
 const INTERVALS = [[15, 'Cada 15 minutos'], [30, 'Cada 30 minutos'], [60, 'Cada hora'], [180, 'Cada 3 horas'], [360, 'Cada 6 horas']] as const
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
@@ -58,6 +59,30 @@ function Pending({ items }: { items: EmailItem[] }) {
   )
 }
 
+function Senders() {
+  const rules = useImportRules(true)
+  const [open, setOpen] = useState<{ rule?: ImportRule } | null>(null)
+  return (
+    <>
+      <div className="flex items-center justify-between">
+        <h2 className="font-bold text-[17px]">Bancos que se revisan</h2>
+        <Btn size="sm" onClick={() => setOpen({})}><Plus size={15} />Remitente</Btn>
+      </div>
+      <Async query={rules}>
+        {list => (list.length
+          ? <Card className="p-1.5"><ul>{list.map(r => (
+              <li key={r.id}><button type="button" onClick={() => setOpen({ rule: r })} aria-label={`Editar ${r.bankLabel}`} className={`w-full text-left p-3 rounded-2xl hover:bg-soft/60 ${r.isActive ? '' : 'opacity-60'}`}>
+                <div className="font-semibold">{r.bankLabel}{!r.isActive && <span className="text-mute font-medium"> · inactivo</span>}</div>
+                <div className="text-mute text-[13px] truncate">{r.senderPattern}</div>
+              </button></li>
+            ))}</ul></Card>
+          : <Card className="p-6 text-center text-mute">Agrega el correo de tu banco para que se revisen sus avisos.</Card>)}
+      </Async>
+      {open && <ImportRuleForm key={open.rule?.id ?? 'new'} rule={open.rule} close={() => setOpen(null)} />}
+    </>
+  )
+}
+
 function Connected({ c }: { c: GmailConnection }) {
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
@@ -89,6 +114,7 @@ function Connected({ c }: { c: GmailConnection }) {
         </div>
         <div><Btn size="sm" v="danger" disabled={busy} onClick={() => setAsk(true)}>Desconectar</Btn></div>
       </Card>
+      <Senders />
       <h2 className="font-bold text-[17px]">Correos por revisar</h2>
       <Async query={pending}>{items => <Pending items={items} />}</Async>
       <Confirm open={ask} onOpenChange={setAsk} title="¿Desconectar Gmail?" body="Dejarás de recibir movimientos desde tu correo. Los que ya importaste se quedan." ok="Desconectar" cancel="Cancelar" danger onOk={() => { setAsk(false); void run(disconnectGmail, () => 'Gmail desconectado') }} />

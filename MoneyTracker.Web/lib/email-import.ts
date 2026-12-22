@@ -13,3 +13,23 @@ export function prefillFromSuggestion(s: EmailSuggestion): { type: TxType; prefi
     },
   }
 }
+
+export type RuleDraft = { bank: string; sender: string; include: string; exclude: string; accountId: string; active: boolean }
+export type RuleErrors = Partial<Record<'bank' | 'sender' | 'include' | 'exclude', string>>
+export const emptyRule: RuleDraft = { bank: '', sender: '', include: '', exclude: '', accountId: '', active: true }
+
+export function validateRule(d: RuleDraft): RuleErrors {
+  const e: RuleErrors = {}
+  if (!d.bank.trim()) e.bank = 'Escribe el nombre del banco.'
+  else if (d.bank.trim().length > 100) e.bank = 'Máximo 100 caracteres.'
+  if (!d.sender.trim()) e.sender = 'Escribe el correo o dominio del remitente.'
+  else if (d.sender.trim().length > 500) e.sender = 'Máximo 500 caracteres.'
+  if (d.include.trim().length > 500) e.include = 'Máximo 500 caracteres.'
+  if (d.exclude.trim().length > 500) e.exclude = 'Máximo 500 caracteres.'
+  return e
+}
+
+export const ruleBody = (d: RuleDraft, id?: number) => ({
+  id, bankLabel: d.bank.trim(), senderPattern: d.sender.trim(), subjectIncludeKeywords: d.include.trim() || null, subjectExcludeKeywords: d.exclude.trim() || null,
+  defaultAccountId: d.accountId ? Number(d.accountId) : null, isActive: d.active,
+})

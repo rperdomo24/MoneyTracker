@@ -12,7 +12,7 @@ export type EmailSuggestion = {
 }
 export type EmailReview = { emailImportItemId: number; items: EmailSuggestion[] }
 
-export const emailKeys = { connection: [...keys.emailImport, 'connection'], pending: [...keys.emailImport, 'pending'] }
+export const emailKeys = { rules: [...keys.emailImport, 'rules'], connection: [...keys.emailImport, 'connection'], pending: [...keys.emailImport, 'pending'] }
 
 // Not connected is a 200 with an empty body, which `unwrap` would treat as an error.
 async function connection(): Promise<GmailConnection | null> {
@@ -31,3 +31,9 @@ export const syncNow = () => unwrapAs<number>(api.POST('/api/v1/email-import/syn
 export const dismissEmail = (id: number) => send(api.POST('/api/v1/email-import/items/{id}/dismiss', { params: { path: { id } } }))
 export const markEmailImported = (id: number) => send(api.POST('/api/v1/email-import/items/{id}/imported', { params: { path: { id } } }))
 export const reviewSuggestions = (ids: number[]) => unwrapAs<EmailReview[]>(api.POST('/api/v1/email-import/review-suggestions', { body: ids }))
+
+export type ImportRule = { id: number; senderPattern: string; bankLabel: string; subjectIncludeKeywords: string | null; subjectExcludeKeywords: string | null; defaultAccountId: number | null; isActive: boolean }
+export const useImportRules = (enabled: boolean) =>
+  useQuery({ queryKey: emailKeys.rules, enabled, queryFn: () => unwrapAs<ImportRule[]>(api.GET('/api/v1/email-import/rules')) })
+export const saveImportRule = (r: Omit<ImportRule, 'id'> & { id?: number }) => send(api.PUT('/api/v1/email-import/rules', { body: { ...r, id: r.id ?? 0 } }))
+export const deleteImportRule = (id: number) => send(api.DELETE('/api/v1/email-import/rules/{id}', { params: { path: { id } } }))

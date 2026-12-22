@@ -75,3 +75,32 @@ describe('Integraciones', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/email-import/items/{id}/dismiss', { params: { path: { id: 5 } } }))
   })
 })
+
+describe('Integraciones remitentes', () => {
+  const rules = [{ id: 3, senderPattern: 'avisos@banco.com', bankLabel: 'Banco Azul', subjectIncludeKeywords: null, subjectExcludeKeywords: null, defaultAccountId: null, isActive: true }]
+  const routeWithRules = () => get.mockImplementation((path: string) => (path.endsWith('/connection') ? res(connection) : path.endsWith('/pending') ? res([]) : path.endsWith('/rules') ? res(rules) : path.endsWith('/accounts') ? res([]) : res({})))
+
+  it('lists the watched banks and saves a new sender', async () => {
+    routeWithRules()
+    put.mockReturnValue(Promise.resolve({ response: new Response(null, { status: 204 }) }))
+    wrap()
+    expect(await screen.findByText('Banco Azul')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Remitente/ }))
+    await userEvent.type(await screen.findByLabelText('Banco'), 'BAC')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText('Escribe el correo o dominio del remitente.')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Remitente'), 'avisos@bac.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/v1/email-import/rules', { body: expect.objectContaining({ id: 0, bankLabel: 'BAC', senderPattern: 'avisos@bac.com', isActive: true }) }))
+  })
+
+  it('deletes a sender after confirming', async () => {
+    routeWithRules()
+    del.mockReturnValue(Promise.resolve({ response: new Response(null, { status: 204 }) }))
+    wrap()
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Banco Azul' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Eliminar', hidden: false }))
+    await waitFor(() => expect(del).toHaveBeenCalledWith('/api/v1/email-import/rules/{id}', { params: { path: { id: 3 } } }))
+  })
+})
