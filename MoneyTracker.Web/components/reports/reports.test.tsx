@@ -65,3 +65,11 @@ describe('Reportes', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar')
   })
 })
+
+describe('Reportes extras', () => {
+  it('shows the savings rate and offers a CSV download', async () => {
+    wrap()
+    expect(await screen.findByText('67%', { selector: '.num' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'CSV' })).toBeInTheDocument()
+  })
+})
