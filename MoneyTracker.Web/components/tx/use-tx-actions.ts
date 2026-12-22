@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/lib/api/client'
 import { keys, send, unwrap } from '@/lib/api/queries'
-import type { Transaction } from '@/lib/api/types'
+import type { Category, Transaction } from '@/lib/api/types'
+import { formFromTransaction, toTransactionBody } from '@/lib/tx-form'
 import { kindOf } from '@/lib/transactions'
 
 const UNDO_MS = 8000
@@ -64,5 +65,47 @@ export function useTxActions() {
     }
   }
 
-  return { deleteTxs, duplicateTx }
+  // Re-save each income/expense with another category or account. Transfers and adjustments keep both, so they are skipped,
+  // and so is a movement whose kind does not fit the new category (an expense cannot become income without flipping its sign).
+  async function retarget(txs: Transaction[], patch: { category?: Category; accountId?: number }): Promise<boolean> {
+    const fits = (t: Transaction) => {
+      const k = kindOf(t)
+      if (k !== 'income' && k !== 'expense') return false
+      return !patch.category || (patch.category.type === 'Income') === (k === 'income')
+    }
+    const todo = txs.filter(fits)
+    const skipped = txs.length - todo.length
+    const body = (t: Transaction, change?: typeof patch) => {
+      const state = formFromTransaction(t, kindOf(t) as 'income' | 'expense')
+      if (change?.accountId) state.accountId = String(change.accountId)
+      if (change?.category) state.categoryId = String(change.category.id)
+      return toTransactionBody(state, { merchantId: t.merchantId ?? null, category: (change?.category ?? t.category) as Category, original: t })
+    }
+    const put = (t: Transaction, b: ReturnType<typeof body>) => send(api.PUT('/api/v1/transactions/{id}', { params: { path: { id: t.id! } }, body: b }))
+    const done: Transaction[] = []
+    let error: unknown
+    for (const t of todo) {
+      try { await put(t, body(t, patch)); done.push(t) } catch (e) { error = e; break }
+    }
+    await refresh()
+    if (error) fail(error)
+    if (!done.length) {
+      if (!error) toast.info('Las transferencias y los ajustes no se pueden mover así.')
+      return false
+    }
+    const what = patch.category ? 'recategorizado' : 'movido'
+    toast.success(`${plural(done.length)} ${what}${done.length === 1 ? '' : 's'}${patch.category ? '' : ' de cuenta'}${skipped ? ` · ${skipped} sin cambios` : ''}`, {
+      duration: UNDO_MS,
+      action: {
+        label: 'Deshacer',
+        onClick: () => void (async () => {
+          try { for (const t of done) await put(t, body(t)) } catch (e) { fail(e) }
+          await refresh()
+        })(),
+      },
+    })
+    return true
+  }
+
+  return { deleteTxs, duplicateTx, retarget }
 }

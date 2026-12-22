@@ -10,18 +10,20 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), usePathname:
 
 const search = vi.fn()
 const del = vi.fn()
+const put = vi.fn()
 vi.mock('@/lib/api/client', () => ({
   api: {
     GET: (path: string) => Promise.resolve({ response: new Response(null, { status: 200 }), data: path.endsWith('accounts') ? [{ id: 1, name: 'Banco' }] : [{ id: 9, name: 'Comida', type: 'Expense' }] }),
     POST: (...a: unknown[]) => search(...a),
     DELETE: (...a: unknown[]) => del(...a),
+    PUT: (...a: unknown[]) => put(...a),
   },
 }))
 
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Movimientos /></QueryClientProvider>)
 const ok = (data: unknown) => Promise.resolve({ response: new Response(null, { status: 200 }), data })
 
-beforeEach(() => { search.mockReset(); del.mockReset(); replace.mockReset() })
+beforeEach(() => { search.mockReset(); del.mockReset(); put.mockReset(); replace.mockReset() })
 
 describe('Movimientos', () => {
   it('sends URL filters to the API and shows API totals and grouped rows', async () => {
@@ -79,6 +81,32 @@ describe('Movimientos', () => {
       expect(del).toHaveBeenCalledWith('/api/v1/transactions/{id}', { params: { path: { id: 1 } } })
       expect(del).toHaveBeenCalledWith('/api/v1/transactions/{id}', { params: { path: { id: 3 } } })
       await waitFor(() => expect(screen.getByRole('button', { name: 'Seleccionar' })).toBeInTheDocument())
+    })
+
+    it('recategorizes the selected movements and leaves transfers alone', async () => {
+      search.mockReturnValue(ok({ transactions: [exp(1, 'Uno'), leg(10, 11, -50)] }))
+      put.mockReturnValue(ok(undefined))
+      wrap()
+      await userEvent.click(await screen.findByRole('button', { name: 'Seleccionar' }))
+      await userEvent.click(screen.getByRole('button', { name: /Uno/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Traspaso/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Recategorizar/ }))
+      await userEvent.click(await screen.findByRole('option', { name: /Comida/ }))
+      await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+      expect(put).toHaveBeenCalledWith('/api/v1/transactions/{id}', { params: { path: { id: 1 } }, body: expect.objectContaining({ categoryId: 9 }) })
+    })
+
+    it('says so and sends nothing when only transfers are selected', async () => {
+      search.mockReturnValue(ok({ transactions: [leg(10, 11, -50), leg(11, 10, 50)] }))
+      wrap()
+      await userEvent.click(await screen.findByRole('button', { name: 'Seleccionar' }))
+      await userEvent.click(screen.getAllByRole('button', { name: /Traspaso/ })[0]!)
+      await userEvent.click(screen.getByRole('button', { name: /Mover a cuenta/ }))
+      await userEvent.click(await screen.findByRole('option', { name: /Banco/ }))
+      // The selection stays (nothing was moved) and no request goes out.
+      await waitFor(() => expect(screen.getByRole('button', { name: /Mover a cuenta/ })).toBeEnabled())
+      expect(screen.getByText('1 seleccionado')).toBeInTheDocument()
+      expect(put).not.toHaveBeenCalled()
     })
 
     it('deletes a transfer once even when both legs are selected', async () => {
