@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Categorias } from '@/components/settings/categories'
 
 export default function Page() {
-  return <Stub name="Categorías" />
+  return <Categorias />
 }
