@@ -230,3 +230,13 @@ UI reads `result.IsSuccess`, `result.Message`, `result.Data`. Services never sur
 - EF Core schema migrations that drop or rename columns.
 - Changes to `Program.cs` middleware pipeline order.
 - Cross-feature changes that touch more than one domain module.
+
+---
+
+## UI redesign 2026 (Next.js frontend)
+
+- Owner decision: the redesign is a **new Next.js + React + TypeScript frontend** in `MoneyTracker.Web/` that consumes `MoneyTracker.Api` (JWT, OpenAPI). `MoneyTracker.UI` (Blazor) keeps running until parity, then is retired. The Blazor rules above still apply to `MoneyTracker.UI` and the .NET projects.
+- Plan, auth (BFF with httpOnly cookies), routes, data rules and phases: `docs/UI_REDESIGN.md`. Read it before any frontend work.
+- Visual/behavior reference: `design/moneytracker-ui/` (React prototype, reference only; never ship it). Port its tokens and primitives; never copy its mock `store.js`.
+- Money and dates: format with Intl only, send exact decimal strings, never do timezone math in the client, never `new Date('YYYY-MM-DD')`/`toISOString()` for date-only values. Totals come from the API (single source of truth).
+- Ask before adding packages beyond those listed in the plan, before adding endpoints, and before changing any .NET project.
