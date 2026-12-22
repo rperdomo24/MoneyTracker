@@ -7,6 +7,7 @@ import type { Transaction } from '@/lib/api/types'
 import { useAccounts, useCategories, useTransactions } from '@/lib/api/queries'
 import { filtersToParams, parseFilters, toApiFilter, type Filters } from '@/lib/filters'
 import { money } from '@/lib/money'
+import { ImportTray } from './import-tray'
 import { FiltersBar } from './filters-bar'
 import { useTxForm } from './tx-form-context'
 import { useTxActions } from './use-tx-actions'
@@ -58,6 +59,7 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
 
   return (
     <div>
+      {!accountId && <div className="mb-5"><ImportTray /></div>}
       <FiltersBar value={{ ...filters, q }} onChange={f => (f.q !== q ? setQ(f.q) : apply(f))} accounts={accounts.data ?? []} hideAccount={!!accountId} onClear={filtered ? clear : undefined} categories={categories.data ?? []} />
       {s && (
         <div className="grid grid-cols-3 gap-3 mb-5">

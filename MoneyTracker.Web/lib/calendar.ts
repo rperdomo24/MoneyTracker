@@ -47,7 +47,7 @@ export function blazorHref(u?: string | null): string | null {
   if (!u) return null
   const account = u.match(/^\/accounts\/(\d+)$/)
   if (account) return `/cuentas/${account[1]}`
-  return ({ '/recurring': '/planear/recurrentes', '/loans': '/prestamos', '/goals': '/planear/metas' } as Record<string, string>)[u] ?? null
+  return ({ '/recurring': '/planear/recurrentes', '/loans': '/prestamos', '/goals': '/planear/metas', '/settings#email-import': '/movimientos' } as Record<string, string>)[u] ?? null
 }
 export const eventHref = (e: CalendarEvent): string | null => blazorHref(e.navigationUrl)
 
