@@ -73,8 +73,8 @@ services:
       ApplicationSettings__DateFormat: yyyy-MM-dd
       ApplicationSettings__DateTimeFormat: yyyy-MM-dd HH:mm:ss
       EmailSettings__Host: ${EMAIL_HOST}
-      EmailSettings__Port: ${EMAIL_PORT}
-      EmailSettings__EnableSsl: ${EMAIL_SSL}
+      EmailSettings__Port: ${EMAIL_PORT:-587}
+      EmailSettings__EnableSsl: ${EMAIL_SSL:-true}
       EmailSettings__SenderEmail: ${EMAIL_SENDER}
       EmailSettings__SenderName: ${EMAIL_SENDER_NAME}
       EmailSettings__Username: ${EMAIL_USER}
