@@ -1,5 +1,6 @@
-import { Stub } from '@/components/shell/stub'
+import { redirect } from 'next/navigation'
 
+// The loan detail opens as a sheet over the list.
 export default function Page() {
-  return <Stub name="El préstamo" />
+  redirect('/prestamos')
 }
