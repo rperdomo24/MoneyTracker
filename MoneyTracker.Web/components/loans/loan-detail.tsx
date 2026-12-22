@@ -62,6 +62,11 @@ export function LoanDetail({ loan, close, onCollect }: { loan: Loan; close: () =
         {loan.installments.length > 0 && (
           <section aria-label="Cuotas">
             <h3 className="font-bold mb-2">Cuotas</h3>
+            <div className="flex gap-1.5 mb-3 overflow-x-auto pb-1" aria-hidden="true">
+              {[...loan.installments].sort((a, b) => a.installmentNumber - b.installmentNumber).map(i => (
+                <span key={i.id} className={`w-8 h-8 shrink-0 rounded-xl grid place-items-center text-[12px] font-bold ${i.isPaid ? 'bg-pos text-white' : i.isOverdue ? 'bg-neg text-white' : i.isPartiallyPaid ? 'bg-warn text-white' : 'bg-soft text-mute'}`}>{i.installmentNumber}</span>
+              ))}
+            </div>
             <ul className="bg-card rounded-2xl divide-y divide-line">
               {[...loan.installments].sort((a, b) => a.installmentNumber - b.installmentNumber).map(i => {
                 const s = installmentState(i)
