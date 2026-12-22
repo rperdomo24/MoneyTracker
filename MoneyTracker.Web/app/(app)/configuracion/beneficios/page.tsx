@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Beneficios } from '@/components/settings/benefits'
 
 export default function Page() {
-  return <Stub name="Beneficios" />
+  return <Beneficios />
 }
