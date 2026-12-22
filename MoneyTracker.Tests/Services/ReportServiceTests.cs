@@ -189,6 +189,30 @@ namespace MoneyTracker.Tests.Services
         }
 
         [Fact]
+        public async Task GetMonthlyReportAsync_Transactions_OrderByLocalDayThenNewestNotByTimeOfDay()
+        {
+            SetupTimeZone();
+            var cat = ExpenseCategory(id: 5, name: "Groceries");
+            Transaction Tx(int id, DateTime date) => new() { Id = id, Name = $"T{id}", Amount = -1m, Date = date, Category = cat, CategoryId = cat.Id, Account = MakeAccount(id: 1), AccountId = 1 };
+            // Imported rows keep their real time, manual ones sit at local midnight: the later-registered manual row must still lead its day.
+            var transactions = new List<Transaction>
+            {
+                Tx(1, new DateTime(2026, 5, 2, 16, 38, 45)),
+                Tx(2, new DateTime(2026, 5, 2)),
+                Tx(3, new DateTime(2026, 5, 1, 23, 0, 0))
+            };
+            _transactionRepo.Setup(x => x.GetFilteredAsync(
+                It.IsAny<DateTime?>(), It.IsAny<DateTime?>(),
+                It.IsAny<List<int>>(), It.IsAny<List<int>>(), It.IsAny<bool>()))
+                .ReturnsAsync(transactions);
+            _cardBenefitRepo.Setup(x => x.GetAllAsync()).ReturnsAsync(new List<CardBenefit>());
+
+            var result = await CreateService().GetMonthlyReportAsync(new MonthlyReportFilterDto { Year = 2026, Month = 5 });
+
+            result.Data!.Transactions.Select(t => t.Id).Should().Equal(2, 1, 3);
+        }
+
+        [Fact]
         public async Task GetMonthlyReportAsync_TwoCards_ReturnsOneRowPerCard()
         {
             SetupTimeZone();

@@ -412,6 +412,28 @@ namespace MoneyTracker.Tests.Services
         }
 
         [Fact]
+        public async Task GetFilteredAsync_SortsByLocalDayThenByRegistrationNotByTimeOfDay()
+        {
+            _timeRange.Setup(x => x.GetDateRangeUtc(TimePeriodFilter.ThisMonth, null, null)).Returns((null, null));
+            _tz.Setup(x => x.ConvertFromUtc(It.IsAny<DateTime>())).Returns((DateTime d) => d);
+            var expense = new Category { Id = 2, Name = "Food", Type = CategoryTypeEnum.Expense, Icon = "Restaurant" };
+            _txRepo.Setup(x => x.GetFilteredAsync(null, null, It.IsAny<List<int>>(), It.IsAny<List<int>>(), It.IsAny<bool>()))
+                .ReturnsAsync(new List<Transaction>
+                {
+                    // Imported: real time of day, registered first.
+                    new() { Id = 1, Name = "Imported", Amount = -5m, CategoryId = 2, Category = expense, Date = new DateTime(2026, 3, 2, 16, 38, 45), CreatedAt = new DateTime(2026, 3, 2, 16, 40, 0) },
+                    // Manual: local midnight, registered later the same day.
+                    new() { Id = 2, Name = "Manual", Amount = -7m, CategoryId = 2, Category = expense, Date = new DateTime(2026, 3, 2), CreatedAt = new DateTime(2026, 3, 2, 17, 0, 0) },
+                    new() { Id = 3, Name = "Yesterday", Amount = -9m, CategoryId = 2, Category = expense, Date = new DateTime(2026, 3, 1, 23, 0, 0), CreatedAt = new DateTime(2026, 3, 1, 23, 5, 0) }
+                });
+
+            var result = await CreateService().GetFilteredAsync(new TransactionFilterDto { TimePeriod = TimePeriodFilter.ThisMonth });
+
+            result.Success.Should().BeTrue();
+            result.Data!.Transactions.Select(t => t.Name).Should().Equal("Manual", "Imported", "Yesterday");
+        }
+
+        [Fact]
         public async Task GetAccountBalanceAsync_WhenRepositoryThrows_ReturnsUnexpectedError()
         {
             _txRepo.Setup(x => x.GetAccountBalanceAsync(3)).ThrowsAsync(new Exception("db down"));

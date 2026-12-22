@@ -602,8 +602,10 @@ namespace MoneyTracker.Application.Services
                 return filtered.ToList();
             }
 
+            // Newest local day first, then newest registered: manual entries are saved at local midnight but imports
+            // keep their real time, so sorting by the full Date would push every imported row above the day's others.
             return filtered
-                .OrderByDescending(t => t.Date)
+                .OrderByDescending(t => t.Date.Date)
                 .ThenByDescending(t => t.CreatedAt)
                 .ToList();
         }

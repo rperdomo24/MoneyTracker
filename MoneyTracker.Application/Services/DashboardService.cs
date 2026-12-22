@@ -909,10 +909,12 @@ namespace MoneyTracker.Application.Services
             if (count <= 0 || entries.Count == 0)
                 return new List<RecentTransactionDto>();
 
-            var latest = new PriorityQueue<DashboardTransactionEntry, DateTime>();
+            // Local day first, then newest id (a stand-in for "registered last"): manual entries are stored at local
+            // midnight but imports keep their real time, so the full timestamp alone would favour the imports.
+            var latest = new PriorityQueue<DashboardTransactionEntry, (DateTime Day, int Id)>();
             foreach (var entry in entries)
             {
-                latest.Enqueue(entry, entry.Date);
+                latest.Enqueue(entry, (_timeZoneService.ConvertFromUtc(entry.Date).Date, entry.Id));
                 if (latest.Count > count)
                 {
                     latest.Dequeue();
@@ -920,8 +922,10 @@ namespace MoneyTracker.Application.Services
             }
 
             return latest.UnorderedItems
-                .Select(x => x.Element)
-                .OrderByDescending(t => t.Date)
+                .Select(x => (Entry: x.Element, Local: _timeZoneService.ConvertFromUtc(x.Element.Date)))
+                .OrderByDescending(x => x.Local.Date)
+                .ThenByDescending(x => x.Entry.Id)
+                .Select(x => x.Entry)
                 .Select(t =>
                 {
                     var localDate = _timeZoneService.ConvertFromUtc(t.Date);

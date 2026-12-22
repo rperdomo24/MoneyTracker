@@ -91,6 +91,34 @@ namespace MoneyTracker.Tests.Services
         }
 
         [Fact]
+        public async Task GetOverviewWidgetsAsync_RecentTransactions_OrderByLocalDayThenNewestNotByTimeOfDay()
+        {
+            var svc = CreateService();
+            _timeZoneService.Setup(x => x.ConvertFromUtc(It.IsAny<DateTime>())).Returns((DateTime d) => d);
+            _timeZoneService.Setup(x => x.ConvertToUtc(It.IsAny<DateTime>())).Returns((DateTime d) => d);
+            DashboardTransactionEntry Entry(int id, string name, DateTime date) => new()
+            {
+                Id = id, Name = name, Amount = -1m, Date = date, AccountId = 1, AccountName = "Main",
+                CategoryId = 2, CategoryName = "Food", CategoryType = CategoryTypeEnum.Expense
+            };
+            _transactionRepository
+                .Setup(x => x.GetDashboardEntriesAsync(It.IsAny<DateTime?>(), It.IsAny<DateTime?>(), It.IsAny<List<int>>()))
+                .ReturnsAsync(new List<DashboardTransactionEntry>
+                {
+                    Entry(1, "Imported", new DateTime(2026, 3, 2, 16, 38, 45)), // real time of day
+                    Entry(2, "Manual", new DateTime(2026, 3, 2)),               // local midnight, registered later
+                    Entry(3, "Yesterday", new DateTime(2026, 3, 1, 23, 0, 0))
+                });
+            _budgetService
+                .Setup(x => x.GetMonthlyWithUsageAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>()))
+                .ReturnsAsync(OperationResult<List<BudgetWithUsageDto>>.Ok(new List<BudgetWithUsageDto>()));
+
+            var result = await svc.GetOverviewWidgetsAsync(new DashboardFilterDto { TimePeriod = TimePeriodFilter.ThisMonth }, recentTransactionsCount: 2);
+
+            result.Data!.RecentTransactions.Select(t => t.Name).Should().Equal("Manual", "Imported");
+        }
+
+        [Fact]
         public async Task GetOverviewWidgetsAsync_WhenSuccess_UsesSingleDashboardQueryAndBuildsWidgets()
         {
             var svc = CreateService();

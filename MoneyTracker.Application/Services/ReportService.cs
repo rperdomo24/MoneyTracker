@@ -93,7 +93,8 @@ namespace MoneyTracker.Application.Services
                     Transactions = transactions
                         .Where(t => t.TransferPairId == null && t.Category?.Type != CategoryTypeEnum.Transfer)
                         .Select(t => t.MapToReportDto(_timeZoneService))
-                        .OrderByDescending(t => t.Date)
+                        .OrderByDescending(t => t.Date.Date)
+                        .ThenByDescending(t => t.Id)
                         .ToList(),
                     CategorySummary = BuildCategorySummary(expenseTransactions),
                     IncomeCategorySummary = BuildIncomeSummary(incomeTransactions),
@@ -145,7 +146,8 @@ namespace MoneyTracker.Application.Services
                     Summary = BuildSummary(expenseTransactions, incomeTransactions),
                     Transactions = filtered
                         .Select(t => t.MapToReportDto(_timeZoneService))
-                        .OrderByDescending(t => t.Date)
+                        .OrderByDescending(t => t.Date.Date)
+                        .ThenByDescending(t => t.Id)
                         .ToList(),
                     CategorySummary = BuildCategorySummary(expenseTransactions),
                     IncomeCategorySummary = BuildIncomeSummary(incomeTransactions)
