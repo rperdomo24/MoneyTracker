@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Account } from './api/types'
-import { groupAccounts, initialBalance, toBody, typeName, validateAccount, type AccountForm } from './accounts'
+import { cardSkin, creditUse, defaultColor, groupAccounts, initialBalance, nextPayment, panelGroups, toBody, typeName, validateAccount, type AccountForm } from './accounts'
 
 const f = (over: Partial<AccountForm> = {}): AccountForm => ({ name: 'Banco', type: 'Checking', bank: '', cardName: '', balance: '', limit: '', cut: '', pay: '', rate: '', notes: '', ...over })
 const card = (over: Partial<AccountForm> = {}) => f({ type: 'Credit', limit: '1000', ...over })
@@ -46,4 +46,42 @@ describe('groups and names', () => {
     expect(g.hidden.map(a => a.id)).toEqual([3, 4])
   })
   it('names types in Spanish', () => expect(typeName('Savings')).toBe('Ahorros'))
+})
+
+describe('card visuals', () => {
+  it('builds a gradient from the account color and falls back to the brand', () => {
+    expect(cardSkin('#1d3fd1')).toBe('linear-gradient(135deg, #1d3fd1, color-mix(in srgb, #1d3fd1 70%, white))')
+    expect(cardSkin(null)).toContain('rgb(var(--brand))')
+    expect(defaultColor('Cash')).toBe('#0d9488')
+  })
+  it('finds the next payment day', () => {
+    expect(nextPayment({ cutDay: 15, paymentDay: 5 }, '2026-12-10')).toBe('2027-01-05')
+    expect(nextPayment({ cutDay: null, paymentDay: 18 }, '2026-12-10')).toBe('2026-12-18')
+    expect(nextPayment({ cutDay: null, paymentDay: 5 }, '2026-12-10')).toBe('2027-01-05')
+    expect(nextPayment({ cutDay: null, paymentDay: 31 }, '2026-02-10')).toBe('2026-02-28')
+    expect(nextPayment({ cutDay: 15, paymentDay: null }, '2026-12-10')).toBeNull()
+  })
+  it('measures credit use', () => {
+    expect(creditUse({ currentBalance: -250, creditLimit: 1000 })).toBe(0.25)
+    expect(creditUse({ currentBalance: 50, creditLimit: 1000 })).toBe(0)
+    expect(creditUse({ currentBalance: -50, creditLimit: 0 })).toBe(0)
+  })
+})
+
+describe('panelGroups', () => {
+  const list: Account[] = [
+    { id: 1, name: 'Visa', type: 'Credit', currentBalance: -300, includeInNetWorth: true },
+    { id: 2, name: 'Corriente', type: 'Checking', currentBalance: 1000, includeInNetWorth: true },
+    { id: 3, name: 'Efectivo', type: 'Cash', currentBalance: 50, includeInNetWorth: false },
+    { id: 4, name: 'Fondo', type: 'Investment', currentBalance: 500, includeInNetWorth: true },
+    { id: 5, name: 'Vieja', type: 'Bank', currentBalance: 9, includeInNetWorth: true, isHidden: true },
+  ]
+  it('groups banks and cash, investments and cards; subtotal counts only included accounts', () => {
+    const g = panelGroups(list, 'all')
+    expect(g.map(x => [x.title, x.list.map(a => a.id), x.subtotal])).toEqual([['Bancos y efectivo', [2, 3], 1000], ['Inversiones', [4], 500], ['Tarjetas', [1], -300]])
+  })
+  it('filters assets and debts', () => {
+    expect(panelGroups(list, 'owe').map(x => x.title)).toEqual(['Tarjetas'])
+    expect(panelGroups(list, 'have').flatMap(x => x.list.map(a => a.id))).toEqual([2, 3, 4])
+  })
 })

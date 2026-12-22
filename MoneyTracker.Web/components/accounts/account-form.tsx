@@ -8,9 +8,8 @@ import { createAccount, updateAccount } from '@/lib/api/accounts'
 import { ACCOUNT_ICONS } from '@/lib/api/icons'
 import { keys } from '@/lib/api/queries'
 import type { Account } from '@/lib/api/types'
-import { ACCOUNT_TYPES, initialBalance, toBody, validateAccount, type AccountErrors, type AccountForm as Form } from '@/lib/accounts'
+import { ACCOUNT_COLORS, ACCOUNT_TYPES, defaultColor, initialBalance, toBody, validateAccount, type AccountErrors, type AccountForm as Form } from '@/lib/accounts'
 import { cx } from '@/lib/cx'
-import { GOAL_COLORS } from '@/lib/goals'
 
 type Icon = NonNullable<Account['icon']>
 const ICONS = Object.keys(ACCOUNT_ICONS) as Icon[]
@@ -25,7 +24,7 @@ export function AccountFormSheet({ account, close }: { account?: Account; close:
   }
   const [start] = useState(initial)
   const [f, setF] = useState(initial)
-  const [color, setColor] = useState(account?.color ?? GOAL_COLORS[0] as string)
+  const [color, setColor] = useState(account?.color ?? defaultColor(initial.type))
   const [icon, setIcon] = useState<Icon>(account?.icon ?? (initial.type === 'Credit' ? 'CreditCard' : 'Wallet'))
   const [inNetWorth, setInNetWorth] = useState(account?.includeInNetWorth ?? true)
   const [hidden, setHidden] = useState(account?.isHidden ?? false)
@@ -33,7 +32,7 @@ export function AccountFormSheet({ account, close }: { account?: Account; close:
   const [serverError, setServerError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<Form>) => { setF(s => ({ ...s, ...patch })); setErrors({}); setServerError('') }
-  const dirty = JSON.stringify(f) !== JSON.stringify(start) || color !== (account?.color ?? GOAL_COLORS[0]) || icon !== (account?.icon ?? 'Wallet') || inNetWorth !== (account?.includeInNetWorth ?? true) || hidden !== (account?.isHidden ?? false)
+  const dirty = JSON.stringify(f) !== JSON.stringify(start) || color !== (account?.color ?? defaultColor(initial.type)) || icon !== (account?.icon ?? 'Wallet') || inNetWorth !== (account?.includeInNetWorth ?? true) || hidden !== (account?.isHidden ?? false)
   const [requestClose, discard] = useDirtyClose(dirty, close)
   const credit = f.type === 'Credit'
 
@@ -46,7 +45,7 @@ export function AccountFormSheet({ account, close }: { account?: Account; close:
       if (account) await updateAccount(account.id!, body)
       else await createAccount(body, initialBalance(f))
       toast.success(account ? 'Cuenta actualizada' : 'Cuenta creada')
-      await Promise.all([qc.invalidateQueries({ queryKey: keys.accounts }), qc.invalidateQueries({ queryKey: keys.dashboard })])
+      await Promise.all([qc.invalidateQueries({ queryKey: keys.accounts }), qc.invalidateQueries({ queryKey: keys.dashboard }), qc.invalidateQueries({ queryKey: keys.transactions })])
       close()
     } catch (e) {
       setServerError(e instanceof Error ? e.message : 'No se pudo guardar. Inténtalo de nuevo.')
@@ -62,7 +61,7 @@ export function AccountFormSheet({ account, close }: { account?: Account; close:
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save() }}>
         <Field label="Nombre"><Input aria-label="Nombre" autoFocus value={f.name} maxLength={100} onChange={e => set({ name: e.target.value })} invalid={!!errors.name} /><Err>{errors.name}</Err></Field>
         <Field label="Tipo">
-          <Select aria-label="Tipo" value={f.type} disabled={!creating} onChange={e => { const type = e.target.value as Form['type']; set({ type }); setIcon(type === 'Credit' ? 'CreditCard' : 'Wallet') }}>{ACCOUNT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
+          <Select aria-label="Tipo" value={f.type} disabled={!creating} onChange={e => { const type = e.target.value as Form['type']; set({ type }); setIcon(type === 'Credit' ? 'CreditCard' : 'Wallet'); if (!account) setColor(defaultColor(type)) }}>{ACCOUNT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
           {!creating && <p className="text-[12px] text-mute mt-1.5">El tipo no se puede cambiar después de crear la cuenta.</p>}
         </Field>
         <Field label="Banco (opcional)"><Input aria-label="Banco" value={f.bank} maxLength={100} onChange={e => set({ bank: e.target.value })} /></Field>
@@ -80,7 +79,7 @@ export function AccountFormSheet({ account, close }: { account?: Account; close:
         )}
         <Field label="Color">
           <div className="flex flex-wrap gap-2">
-            {GOAL_COLORS.map(c => <button key={c} type="button" aria-label={`Color ${c}`} aria-pressed={color === c} onClick={() => setColor(c)} style={{ background: c }} className={cx('w-9 h-9 rounded-full', color === c && 'ring-2 ring-offset-2 ring-ink ring-offset-bg')} />)}
+            {ACCOUNT_COLORS.map(c => <button key={c} type="button" aria-label={`Color ${c}`} aria-pressed={color === c} onClick={() => setColor(c)} style={{ background: c }} className={cx('w-9 h-9 rounded-full', color === c && 'ring-2 ring-offset-2 ring-ink ring-offset-bg')} />)}
           </div>
         </Field>
         <Field label="Ícono">

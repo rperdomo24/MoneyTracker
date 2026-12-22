@@ -1,4 +1,5 @@
 import type { Account } from './api/types'
+import { addMonths, cardCycle, mStart, today, type DateKey } from './dates'
 import { parseMoney } from './money'
 import { parsePct } from './pct'
 
@@ -48,3 +49,39 @@ export const groupAccounts = (list: Account[]) => ({
   accounts: list.filter(a => !a.isHidden && a.type !== 'Credit'),
   hidden: list.filter(a => a.isHidden),
 })
+
+// Card and account colors from the design (blue, graphite, cyan, teal) plus a few more. The API stores one color string.
+export const ACCOUNT_COLORS = ['#1d3fd1', '#141b2e', '#0891b2', '#0d9488', '#7c3aed', '#be185d', '#d97706', '#64748b'] as const
+export const defaultColor = (t?: AccountType): string => (t === 'Investment' ? '#0891b2' : t === 'Cash' ? '#0d9488' : '#1d3fd1')
+
+// Cards are drawn as a gradient from the account color to a lighter shade of it.
+export const cardSkin = (color?: string | null): string => {
+  const c = color || 'rgb(var(--brand))'
+  return `linear-gradient(135deg, ${c}, color-mix(in srgb, ${c} 70%, white))`
+}
+
+// Next payment day: after the next cut when both days are known, otherwise the next time the payment day comes around.
+export function nextPayment(a: Pick<Account, 'cutDay' | 'paymentDay'>, now: DateKey = today()): DateKey | null {
+  if (!a.paymentDay) return null
+  if (a.cutDay) return cardCycle(a.cutDay, a.paymentDay, now).pay
+  const thisMonth = addMonths(mStart(now), 0, a.paymentDay)
+  return thisMonth >= now ? thisMonth : addMonths(mStart(now), 1, a.paymentDay)
+}
+
+export const creditUse = (a: Pick<Account, 'currentBalance' | 'creditLimit'>): number =>
+  a.creditLimit ? Math.max(0, -(a.currentBalance ?? 0)) / a.creditLimit : 0
+
+type Panel = 'all' | 'have' | 'owe'
+export const PANEL_TABS: readonly (readonly [Panel, string])[] = [['all', 'Todo'], ['have', 'Activos'], ['owe', 'Deudas']]
+// Side panel groups: banks and cash, investments, cards. Hidden accounts never show.
+export function panelGroups(list: Account[], tab: Panel) {
+  const show = (a: Account) => !a.isHidden && (tab === 'all' || (tab === 'have' ? (a.currentBalance ?? 0) >= 0 : (a.currentBalance ?? 0) < 0))
+  const named = [...list].sort((a, b) => a.name.localeCompare(b.name, 'es')).filter(show)
+  const groups = [
+    ['Bancos y efectivo', named.filter(a => a.type !== 'Credit' && a.type !== 'Investment')],
+    ['Inversiones', named.filter(a => a.type === 'Investment')],
+    ['Tarjetas', named.filter(a => a.type === 'Credit')],
+  ] as const
+  // Subtotal counts only accounts included in the global balance, like the headline.
+  return groups.filter(([, l]) => l.length).map(([title, l]) => ({ title, list: l, subtotal: l.filter(a => a.includeInNetWorth).reduce((s, a) => s + (a.currentBalance ?? 0), 0) }))
+}
