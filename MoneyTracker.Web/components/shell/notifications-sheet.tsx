@@ -8,12 +8,13 @@ import { markAllRead, markRead, useNotifications, type AppNotification, type Not
 import { keys } from '@/lib/api/queries'
 import { blazorHref } from '@/lib/calendar'
 import { cx } from '@/lib/cx'
+import { notificationText } from '@/lib/notification-text'
 
-const META: Record<NotificationType, [LucideIcon, 'neg' | 'warn' | 'brand']> = {
-  BudgetAlert: [Target, 'warn'], LoanReminder: [Handshake, 'brand'], General: [Info, 'brand'], CreditCardCut: [CreditCard, 'brand'], CreditCardDue: [CreditCard, 'warn'],
-  CalendarReminder: [CalendarDays, 'brand'], GoalContributionReminder: [PiggyBank, 'brand'], EmailTransactionsFound: [Mail, 'brand'],
+const META: Record<NotificationType, [LucideIcon, 'neg' | 'warn' | 'brand' | 'pos']> = {
+  BudgetAlert: [Target, 'neg'], LoanReminder: [Handshake, 'warn'], General: [Info, 'brand'], CreditCardCut: [CreditCard, 'brand'], CreditCardDue: [CreditCard, 'neg'],
+  CalendarReminder: [CalendarDays, 'warn'], GoalContributionReminder: [PiggyBank, 'pos'], EmailTransactionsFound: [Mail, 'brand'],
 }
-const TONE = { neg: 'bg-neg/12 text-neg', warn: 'bg-warn/15 text-warn', brand: 'bg-brand2/12 text-brand2' }
+const TONE = { neg: 'bg-neg/12 text-neg', warn: 'bg-warn/15 text-warn', brand: 'bg-brand2/12 text-brand2', pos: 'bg-pos/12 text-pos' }
 
 export function NotificationsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient()
@@ -38,15 +39,16 @@ export function NotificationsSheet({ open, onOpenChange }: { open: boolean; onOp
           <ul className="flex flex-col gap-2">
             {items.map(n => {
               const [Icon, tone] = META[n.type] ?? META.General
+              const text = notificationText(n)
               return (
                 <li key={n.id}>
                   <Card className="flex items-center gap-3 p-3 pl-4">
                     <span className={cx('grid place-items-center w-10 h-10 rounded-xl shrink-0', TONE[tone])} aria-hidden="true"><Icon size={18} /></span>
                     <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-[14px] flex items-center gap-1.5">{!n.isRead && <i className="w-2 h-2 rounded-full bg-brand2 shrink-0" aria-label="Sin leer" />}<span className="truncate">{n.title}</span></div>
-                      <div className="text-mute text-[13px]">{n.message}</div>
+                      <div className="font-semibold text-[14px] flex items-center gap-1.5">{!n.isRead && <i className="w-2 h-2 rounded-full bg-brand2 shrink-0" aria-label="Sin leer" />}<span className="truncate">{text.title}</span></div>
+                      <div className="text-mute text-[13px] truncate">{text.detail}</div>
                     </div>
-                    {blazorHref(n.link) ? <Btn size="sm" onClick={() => open_(n)}>Ver</Btn> : !n.isRead ? <Btn size="sm" onClick={() => open_(n)}>Leída</Btn> : null}
+                    {blazorHref(n.link) ? <Btn size="sm" onClick={() => open_(n)}>{text.action}</Btn> : !n.isRead ? <Btn size="sm" onClick={() => open_(n)}>Leída</Btn> : null}
                   </Card>
                 </li>
               )

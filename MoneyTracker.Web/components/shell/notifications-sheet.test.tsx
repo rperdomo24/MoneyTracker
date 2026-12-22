@@ -34,7 +34,7 @@ describe('NotificationsSheet', () => {
     get.mockReturnValue(ok(items))
     post.mockReturnValue(ok())
     wrap()
-    await userEvent.click(await screen.findByRole('button', { name: 'Ver' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cobrar' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/notifications/{id}/read', { params: { path: { id: 1 } } }))
     expect(push).toHaveBeenCalledWith('/prestamos')
   })
@@ -52,5 +52,15 @@ describe('NotificationsSheet', () => {
     wrap()
     expect(await screen.findByText('Todo al día')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Marcar todas como leídas' })).not.toBeInTheDocument()
+  })
+})
+
+describe('NotificationsSheet translated texts', () => {
+  it('shows the job-written English notifications in Spanish with their own action', async () => {
+    get.mockReturnValue(ok([{ id: 7, title: 'Loan payment due in 1 day(s)', message: 'Installment #2 for Juan ($50.00) is due on Dec 22, 2026.', type: 'LoanReminder', isRead: false, link: '/loans', createdAt: '2026-12-21T10:00:00Z' }]))
+    wrap()
+    expect(await screen.findByText('Cuota de Juan · mañana')).toBeInTheDocument()
+    expect(screen.getByText('$50.00')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cobrar' })).toBeInTheDocument()
   })
 })
