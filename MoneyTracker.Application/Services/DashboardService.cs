@@ -252,7 +252,7 @@ namespace MoneyTracker.Application.Services
                     normalizedFilter.AccountIds ?? new List<int>(),
                     categoryType,
                     includeTransfers,
-                    count);
+                    count * RecentFetchFactor);
 
                 var recent = BuildRecentTransactions(recentEntries, count, now);
                 return OperationResult<List<RecentTransactionDto>>.Ok(recent, "Recent transactions retrieved successfully");
@@ -903,6 +903,11 @@ namespace MoneyTracker.Application.Services
                 .Select(t => t.MapToRecentTransaction(now, CalculateRelativeTime))
                 .ToList();
         }
+
+        // The repository can only cut by full timestamp, but the final order is by local day. Fetching extra rows lets
+        // BuildRecentTransactions pick the right ones. shortcut: a day with more than count * factor rows of mixed
+        // formats can still crowd some out; raise the factor or move the local-day cut into SQL if that shows up.
+        private const int RecentFetchFactor = 4;
 
         private List<RecentTransactionDto> BuildRecentTransactions(List<DashboardTransactionEntry> entries, int count, DateTime now)
         {

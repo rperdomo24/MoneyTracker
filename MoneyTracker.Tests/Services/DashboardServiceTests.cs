@@ -119,6 +119,35 @@ namespace MoneyTracker.Tests.Services
         }
 
         [Fact]
+        public async Task GetRecentTransactionsAsync_FetchesExtraRowsAndKeepsTheNewestByLocalDay()
+        {
+            var svc = CreateService();
+            _timeZoneService.Setup(x => x.ConvertFromUtc(It.IsAny<DateTime>())).Returns((DateTime d) => d);
+            _timeZoneService.Setup(x => x.ConvertToUtc(It.IsAny<DateTime>())).Returns((DateTime d) => d);
+            DashboardTransactionEntry Entry(int id, string name, DateTime date) => new()
+            {
+                Id = id, Name = name, Amount = -1m, Date = date, AccountId = 1, AccountName = "Main",
+                CategoryId = 2, CategoryName = "Food", CategoryType = CategoryTypeEnum.Expense
+            };
+            // The repository cuts by full timestamp, so it can hand back imports first and the day's midnight rows later.
+            _transactionRepository
+                .Setup(x => x.GetRecentDashboardEntriesAsync(
+                    It.IsAny<DateTime?>(), It.IsAny<DateTime?>(), It.IsAny<List<int>>(),
+                    It.IsAny<CategoryTypeEnum?>(), It.IsAny<bool>(), It.Is<int>(c => c > 2)))
+                .ReturnsAsync(new List<DashboardTransactionEntry>
+                {
+                    Entry(1, "Imported", new DateTime(2026, 3, 2, 16, 38, 45)),
+                    Entry(2, "Manual", new DateTime(2026, 3, 2)),
+                    Entry(3, "Yesterday", new DateTime(2026, 3, 1, 23, 0, 0))
+                });
+
+            var result = await svc.GetRecentTransactionsAsync(new DashboardFilterDto { TimePeriod = TimePeriodFilter.ThisMonth }, 2);
+
+            result.Success.Should().BeTrue();
+            result.Data!.Select(t => t.Name).Should().Equal("Manual", "Imported");
+        }
+
+        [Fact]
         public async Task GetOverviewWidgetsAsync_WhenSuccess_UsesSingleDashboardQueryAndBuildsWidgets()
         {
             var svc = CreateService();

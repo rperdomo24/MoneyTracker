@@ -64,6 +64,8 @@ namespace MoneyTracker.Tests.Services
             result.Data.Should().NotBeNull();
             result.Data!.Items.Should().ContainSingle();
             result.Data.Items[0].Amount.Should().Be(60.00m);
+            // The message said 12:13: only the day is kept, like entries typed by hand (local midnight).
+            result.Data.Items[0].DateLocal.Should().Be(new DateTime(2026, 5, 23));
             result.Data.Items[0].AccountHint.Should().Be("0488");
             result.Data.Items[0].Confidence.Should().BeGreaterThan(0);
         }
