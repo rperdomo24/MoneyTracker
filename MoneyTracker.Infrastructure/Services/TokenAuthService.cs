@@ -83,6 +83,15 @@ namespace MoneyTracker.Infrastructure.Services
                 return OperationResult<TokenLoginResultDto>.Fail(ServiceMessages.EmailNotConfirmed);
             }
 
+            // The user turned two-step verification off in their profile: the password alone completes the login.
+            if (!user.TwoFactorEnabled)
+            {
+                await _userManager.ResetAccessFailedCountAsync(user);
+                var tokens = (await IssueTokensAsync(user, context, cancellationToken))!;
+                await AuditAsync(context, AuthAuditConstants.LoginPasswordWithoutOtp, true, null, masked, user.Id, user.TenantId, cancellationToken);
+                return OperationResult<TokenLoginResultDto>.Ok(new TokenLoginResultDto { Tokens = tokens });
+            }
+
             return await IssueOtpAsync(user, masked, context, AuthAuditConstants.LoginPassword, cancellationToken);
         }
 

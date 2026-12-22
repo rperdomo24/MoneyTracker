@@ -31,10 +31,27 @@ describe('/api/auth', () => {
     expect(cookieStore.jar.size).toBe(0)
   })
 
-  it('login relays the challenge', async () => {
-    mockFetch().mockResolvedValue(jsonRes({ challengeToken: 'abc' }))
+  it('login relays the challenge and sets no cookies', async () => {
+    mockFetch().mockResolvedValue(jsonRes({ challengeToken: 'abc', otpExpiresAtUtc: '2026-12-22T18:30:00Z', tokens: null }))
     const res = await post('login', { email: 'a@b.c', password: 'x' })
-    expect(await res.json()).toEqual({ challengeToken: 'abc' })
+    expect(await res.json()).toEqual({ otpRequired: true, challengeToken: 'abc', otpExpiresAtUtc: '2026-12-22T18:30:00Z' })
+    expect(cookieStore.jar.size).toBe(0)
+  })
+
+  it('login without two-step verification stores the tokens in cookies and never returns them', async () => {
+    mockFetch().mockResolvedValue(jsonRes({ challengeToken: '', tokens: tokens('7') }))
+    const res = await post('login', { email: 'a@b.c', password: 'x' })
+    expect(await res.json()).toEqual({ otpRequired: false })
+    expect(cookieStore.jar.get('mt_rt')).toBe('rt7')
+    expect(cookieStore.jar.get('mt_at')).toBe('at7')
+  })
+
+  it('login failure relays the API detail and sets no cookies', async () => {
+    mockFetch().mockResolvedValue(jsonRes({ detail: 'Credenciales inválidas' }, 401))
+    const res = await post('login', { email: 'a@b.c', password: 'bad' })
+    expect(res.status).toBe(401)
+    expect((await res.json()).detail).toBe('Credenciales inválidas')
+    expect(cookieStore.jar.size).toBe(0)
   })
 
   it('logout revokes at the API and clears cookies even if the API fails', async () => {

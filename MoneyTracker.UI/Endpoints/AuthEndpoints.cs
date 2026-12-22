@@ -28,7 +28,8 @@ namespace MoneyTracker.UI.Endpoints
                 [FromForm] bool rememberMe,
                 [FromForm] string? returnUrl,
                 HttpContext http,
-                ApiAuthClient auth) =>
+                ApiAuthClient auth,
+                SessionTokenStore sessions) =>
             {
                 var result = await auth.LoginAsync(email, password);
                 if (!result.Success)
@@ -38,7 +39,11 @@ namespace MoneyTracker.UI.Endpoints
                     return Results.LocalRedirect(BuildLoginUrl(returnUrl, result.Message, null));
                 }
 
-                SetChallenge(http, result.Data!.ChallengeToken);
+                // Two-step verification is off for this user: the API already returned the tokens.
+                if (result.Data!.Tokens is { } tokens)
+                    return await SignInAsync(http, sessions, tokens, rememberMe, returnUrl);
+
+                SetChallenge(http, result.Data.ChallengeToken);
                 return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, null, InfoOtpSent, result.Data.OtpExpiresAtUtc));
             }).AllowAnonymous();
 
@@ -67,12 +72,7 @@ namespace MoneyTracker.UI.Endpoints
                 }
 
                 http.Response.Cookies.Delete(ChallengeCookie);
-                var sid = sessions.Create(result.Data!);
-                await http.SignInAsync(
-                    CookieAuthenticationDefaults.AuthenticationScheme,
-                    BuildPrincipal(result.Data!.AccessToken, sid),
-                    new AuthenticationProperties { IsPersistent = rememberMe });
-                return Results.LocalRedirect(SafeReturnUrl(returnUrl));
+                return await SignInAsync(http, sessions, result.Data!, rememberMe, returnUrl);
             }).AllowAnonymous();
 
             authGroup.MapPost("/login-otp/resend", async (
@@ -194,6 +194,16 @@ namespace MoneyTracker.UI.Endpoints
             });
 
         // The access token comes straight from the API over the private link, so its payload is read without re-validating.
+        private static async Task<IResult> SignInAsync(HttpContext http, SessionTokenStore sessions, MoneyTracker.Application.DTOs.Auth.AuthTokensDto tokens, bool rememberMe, string? returnUrl)
+        {
+            var sid = sessions.Create(tokens);
+            await http.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                BuildPrincipal(tokens.AccessToken, sid),
+                new AuthenticationProperties { IsPersistent = rememberMe });
+            return Results.LocalRedirect(SafeReturnUrl(returnUrl));
+        }
+
         private static ClaimsPrincipal BuildPrincipal(string accessToken, string sid)
         {
             var parts = accessToken.Split('.');

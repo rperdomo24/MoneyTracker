@@ -21,8 +21,9 @@ namespace MoneyTracker.Tests.Services
         private readonly Mock<IEmailSenderService> _email = new();
         private readonly Mock<IEmailTemplateRenderer> _templates = new();
         private readonly Mock<ITokenService> _tokens = new();
+        private readonly Mock<IAuthAuditService> _audit = new();
         private readonly FakeRefreshTokenRepository _refresh = new();
-        private readonly ApplicationUser _user = new() { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Email = "jane@example.com" };
+        private readonly ApplicationUser _user = new() { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Email = "jane@example.com", TwoFactorEnabled = true };
         private readonly TokenAuthService _sut;
 
         public TokenAuthServiceTests()
@@ -43,7 +44,7 @@ namespace MoneyTracker.Tests.Services
             _tokens.Setup(x => x.ValidateChallengeToken("challenge")).Returns(_user.Id);
 
             _sut = new TokenAuthService(_users.Object, _codes.Object, _email.Object, _templates.Object,
-                Mock.Of<IAuthAuditService>(), Mock.Of<IErrorLogService>(), _refresh, _tokens.Object);
+                _audit.Object, Mock.Of<IErrorLogService>(), _refresh, _tokens.Object);
         }
 
         [Fact]
@@ -82,6 +83,76 @@ namespace MoneyTracker.Tests.Services
 
             result.Success.Should().BeFalse();
             result.Message.Should().Contain("confirmation");
+        }
+
+        [Fact]
+        public async Task LoginAsync_WithTwoFactorOff_ReturnsTokensWithoutAskingForACode()
+        {
+            _user.TwoFactorEnabled = false;
+            _users.Setup(x => x.CheckPasswordAsync(_user, "pw")).ReturnsAsync(true);
+
+            var result = await _sut.LoginAsync("jane@example.com", "pw", Ctx);
+
+            result.Success.Should().BeTrue();
+            result.Data!.Tokens!.AccessToken.Should().Be("access");
+            result.Data.ChallengeToken.Should().BeEmpty();
+            _refresh.Items.Should().ContainSingle();
+            _refresh.Items[0].TokenHash.Should().NotBe(result.Data.Tokens.RefreshToken);
+            _users.Verify(x => x.ResetAccessFailedCountAsync(_user), Times.Once);
+            _codes.Verify(x => x.IssueCodeAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>()), Times.Never);
+            _email.Verify(x => x.SendAsync(It.IsAny<string>(), It.IsAny<RenderedEmail>(), It.IsAny<CancellationToken>()), Times.Never);
+            _audit.Verify(x => x.LogAsync(It.Is<AuthAuditEntryDto>(e => e.Action == "LoginPasswordWithoutOtp" && e.Outcome == "Success"), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task LoginAsync_WithTwoFactorOn_StillReturnsAChallengeAndNoTokens()
+        {
+            _users.Setup(x => x.CheckPasswordAsync(_user, "pw")).ReturnsAsync(true);
+
+            var result = await _sut.LoginAsync("jane@example.com", "pw", Ctx);
+
+            result.Data!.Tokens.Should().BeNull();
+            result.Data.ChallengeToken.Should().Be("challenge");
+            _refresh.Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task LoginAsync_WithTwoFactorOff_StillRejectsAWrongPassword()
+        {
+            _user.TwoFactorEnabled = false;
+            _users.Setup(x => x.CheckPasswordAsync(_user, "bad")).ReturnsAsync(false);
+
+            var result = await _sut.LoginAsync("jane@example.com", "bad", Ctx);
+
+            result.Success.Should().BeFalse();
+            result.Data.Should().BeNull();
+            _refresh.Items.Should().BeEmpty();
+            _users.Verify(x => x.AccessFailedAsync(_user), Times.Once);
+        }
+
+        [Fact]
+        public async Task LoginAsync_WithTwoFactorOff_StillRequiresAConfirmedEmail()
+        {
+            _user.TwoFactorEnabled = false;
+            _users.Setup(x => x.CheckPasswordAsync(_user, "pw")).ReturnsAsync(true);
+            _users.Setup(x => x.IsEmailConfirmedAsync(_user)).ReturnsAsync(false);
+
+            var result = await _sut.LoginAsync("jane@example.com", "pw", Ctx);
+
+            result.Success.Should().BeFalse();
+            _refresh.Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task LoginAsync_WithTwoFactorOff_StillRejectsALockedOutUser()
+        {
+            _user.TwoFactorEnabled = false;
+            _users.Setup(x => x.IsLockedOutAsync(_user)).ReturnsAsync(true);
+
+            var result = await _sut.LoginAsync("jane@example.com", "pw", Ctx);
+
+            result.Success.Should().BeFalse();
+            _refresh.Items.Should().BeEmpty();
         }
 
         [Fact]

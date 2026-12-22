@@ -21,8 +21,11 @@ export function LoginForm() {
     e.preventDefault()
     setInfo('')
     if (!challenge) {
-      const r = await run(() => authCall<{ challengeToken: string }>('login', { email, password }))
-      if (r.ok) setChallenge(r.data.challengeToken)
+      const r = await run(() => authCall<{ otpRequired?: boolean; challengeToken?: string }>('login', { email, password }))
+      if (!r.ok) return
+      // Two-step verification off in the profile: the session is already set, so go straight in.
+      if (r.data.otpRequired === false) window.location.assign(next)
+      else setChallenge(r.data.challengeToken ?? '')
       return
     }
     const r = await run(() => authCall('login-otp', { challengeToken: challenge, code }))

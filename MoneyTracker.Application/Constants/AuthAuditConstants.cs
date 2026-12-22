@@ -3,6 +3,7 @@ namespace MoneyTracker.Application.Constants
     public static class AuthAuditConstants
     {
         public const string LoginPassword = "LoginPassword";
+        public const string LoginPasswordWithoutOtp = "LoginPasswordWithoutOtp";
         public const string LoginOtpVerify = "LoginOtpVerify";
         public const string LoginOtpResend = "LoginOtpResend";
         public const string Logout = "Logout";

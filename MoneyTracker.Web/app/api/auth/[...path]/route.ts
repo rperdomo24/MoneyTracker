@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 type Ctx = { params: Promise<{ path: string[] }> }
 
-const PASSTHROUGH = new Set(['login', 'login-otp/resend', 'register', 'forgot-password', 'reset-password', 'confirm-email', 'resend-confirmation', 'invite-register'])
+const PASSTHROUGH = new Set(['login-otp/resend', 'register', 'forgot-password', 'reset-password', 'confirm-email', 'resend-confirmation', 'invite-register'])
 
 async function forward(req: Request, apiPath: string): Promise<Response> {
   const headers = clientHeaders(req)
@@ -29,6 +29,18 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<Response>
     if (!res.ok) return relay(res)
     await saveSession((await res.json()) as Tokens)
     return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
+  }
+
+  if (path === 'login') {
+    const res = await forward(req, 'login')
+    if (!res.ok) return relay(res)
+    const body = (await res.json()) as { challengeToken?: string; otpExpiresAtUtc?: string; tokens?: Tokens | null }
+    // Two-step verification off: the API already returned the tokens, which stay in httpOnly cookies and never reach the page.
+    if (body.tokens) {
+      await saveSession(body.tokens)
+      return Response.json({ otpRequired: false }, { headers: { 'cache-control': 'no-store' } })
+    }
+    return Response.json({ otpRequired: true, challengeToken: body.challengeToken, otpExpiresAtUtc: body.otpExpiresAtUtc }, { headers: { 'cache-control': 'no-store' } })
   }
 
   if (path === 'logout') {
