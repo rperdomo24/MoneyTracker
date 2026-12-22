@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Reglas } from '@/components/settings/rules'
 
 export default function Page() {
-  return <Stub name="Reglas" />
+  return <Reglas />
 }
