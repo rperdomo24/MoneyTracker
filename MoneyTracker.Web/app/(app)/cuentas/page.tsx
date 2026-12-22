@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Cuentas } from '@/components/accounts/accounts-screen'
 
 export default function Page() {
-  return <Stub name="Tarjetas y cuentas" />
+  return <Cuentas />
 }
