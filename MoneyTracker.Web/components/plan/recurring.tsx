@@ -1,11 +1,13 @@
 'use client'
 import { useQueryClient } from '@tanstack/react-query'
-import { Pause, Play, Plus, Repeat } from 'lucide-react'
+import { Pause, Play, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Async, Avatar, Btn, Card, IconBtn, Pill, Seg } from '@/components/ui'
 import { setRecurringStatus, useRecurring, type Recurring } from '@/lib/api/recurring'
-import { keys } from '@/lib/api/queries'
+import { CATEGORY_ICONS, FALLBACK_CATEGORY_ICON } from '@/lib/api/icons'
+import { keys, useCategories } from '@/lib/api/queries'
+import type { Category } from '@/lib/api/types'
 import { fdate } from '@/lib/dates'
 import { money } from '@/lib/money'
 import { filterRecurring, frequencyLabel, monthlyEstimate, recurringDay, type RecurringFilter } from '@/lib/recurring'
@@ -14,7 +16,8 @@ import { RecurringFormSheet } from './recurring-form'
 const FILTERS = [['all', 'Todos'], ['active', 'Activos'], ['count', 'En cuotas'], ['paused', 'Pausados']] as const
 type Open = { item?: Recurring } | null
 
-function Row({ r, onOpen, onToggle }: { r: Recurring; onOpen: () => void; onToggle: () => void }) {
+function Row({ r, cat, onOpen, onToggle }: { r: Recurring; cat?: Category; onOpen: () => void; onToggle: () => void }) {
+  const Icon = (cat?.icon && CATEGORY_ICONS[cat.icon]) || FALLBACK_CATEGORY_ICON
   const income = r.categoryType === 'Income'
   const paused = r.status === 'Paused'
   const day = recurringDay(r.nextDate)
@@ -22,7 +25,7 @@ function Row({ r, onOpen, onToggle }: { r: Recurring; onOpen: () => void; onTogg
   return (
     <div className={`flex items-center gap-1 pr-2 rounded-2xl hover:bg-soft/60 ${r.status !== 'Active' ? 'opacity-60' : ''}`}>
       <button type="button" onClick={onOpen} aria-label={`Editar ${r.name}`} className="flex-1 min-w-0 flex items-center gap-3 p-3 text-left">
-        <Avatar size={44} icon={<Repeat size={20} />} name={r.name} />
+        <Avatar size={44} color={cat?.color || undefined} icon={<Icon size={20} />} name={r.name} />
         <div className="flex-1 min-w-0">
           <div className="font-semibold flex items-center gap-2 flex-wrap truncate">{r.name}{paused && <Pill>Pausado</Pill>}{r.status === 'Completed' && <Pill>Terminado</Pill>}</div>
           <div className="text-mute text-[13px] truncate">{[r.accountName, r.categoryName].filter(Boolean).join(' · ')}</div>
@@ -38,6 +41,7 @@ function Row({ r, onOpen, onToggle }: { r: Recurring; onOpen: () => void; onTogg
 export function Recurrentes() {
   const qc = useQueryClient()
   const query = useRecurring()
+  const cats = useCategories().data
   const [filter, setFilter] = useState<RecurringFilter>('all')
   const [open, setOpen] = useState<Open>(null)
 
@@ -70,7 +74,7 @@ export function Recurrentes() {
                 <Btn size="sm" v="primary" onClick={() => setOpen({})}><Plus size={15} />Recurrente</Btn>
               </div>
               {list.length
-                ? <Card className="p-1.5">{list.map(r => <Row key={r.id} r={r} onOpen={() => setOpen({ item: r })} onToggle={() => void toggle(r)} />)}</Card>
+                ? <Card className="p-1.5">{list.map(r => <Row key={r.id} r={r} cat={cats?.find(c => c.id === r.categoryId)} onOpen={() => setOpen({ item: r })} onToggle={() => void toggle(r)} />)}</Card>
                 : <Card className="p-8 text-center text-mute">{all.length ? 'No hay recurrentes en esta lista.' : 'Aún no tienes cobros ni ingresos recurrentes. Crea uno para que se registre solo.'}</Card>}
             </>
           )
