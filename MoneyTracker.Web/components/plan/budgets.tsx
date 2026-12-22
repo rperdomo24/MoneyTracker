@@ -7,7 +7,7 @@ import { Async, Avatar, Bar, Btn, Card, IconBtn, Pill, Ring, Seg } from '@/compo
 import { copyBudgets, useBudgets, type BudgetUsage } from '@/lib/api/budgets'
 import { CATEGORY_ICONS, FALLBACK_CATEGORY_ICON } from '@/lib/api/icons'
 import { keys } from '@/lib/api/queries'
-import { monthLabel, periodRange, shiftMonth, stateOf, summarize, timeElapsed, visibleBudgets, type Half } from '@/lib/budgets'
+import { monthLabel, perDay, periodRange, shiftMonth, stateOf, summarize, timeElapsed, visibleBudgets, type Half } from '@/lib/budgets'
 import { today } from '@/lib/dates'
 import { money } from '@/lib/money'
 import { BudgetForm } from './budget-form'
@@ -17,7 +17,7 @@ const PAYCHECK_CHIP = { FirstOnly: '1ª quincena', SecondOnly: '2ª quincena' } 
 
 type FormState = { editing?: BudgetUsage } | null
 
-function BudgetCard({ r, elapsed, onOpen }: { r: BudgetUsage; elapsed: number; onOpen: () => void }) {
+function BudgetCard({ r, elapsed, daily, onOpen }: { r: BudgetUsage; elapsed: number; daily: number | null; onOpen: () => void }) {
   const st = stateOf(r)
   const income = r.category.type === 'Income'
   const Icon = (r.category.icon && CATEGORY_ICONS[r.category.icon]) || FALLBACK_CATEGORY_ICON
@@ -37,6 +37,7 @@ function BudgetCard({ r, elapsed, onOpen }: { r: BudgetUsage; elapsed: number; o
           </div>
           <Pill tone={st.tone === 'brand' ? 'soft' : st.tone}>{st.label}</Pill>
         </div>
+        {!income && daily !== null && <div className="mt-3"><Pill>{money(daily)} por día</Pill></div>}
         <Bar value={st.ratio} marker={elapsed} tone={st.tone} className="mt-4" label={`${pct}% ${income ? 'recibido' : 'gastado'}, ${Math.round(elapsed * 100)}% del período`} />
         <div className="flex justify-between mt-2 text-[13px] text-mute num"><span>{pct}%</span><span>{note}</span></div>
         {(r.budget.paycheckPeriod !== 'Both' || r.budget.includeChildren || r.budget.rolloverEnabled) && (
@@ -115,7 +116,7 @@ export function Presupuestos() {
                 </div>
               </Card>
               <div className="grid sm:grid-cols-2 gap-4">
-                {rows.map(r => <BudgetCard key={r.budget.id} r={r} elapsed={elapsed} onOpen={() => setForm({ editing: r })} />)}
+                {rows.map(r => <BudgetCard key={r.budget.id} r={r} elapsed={elapsed} daily={perDay(r.budget.amount - r.used, periodRange(ym.year, ym.month, half), now)} onOpen={() => setForm({ editing: r })} />)}
               </div>
             </>
           )

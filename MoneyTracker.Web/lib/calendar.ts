@@ -1,3 +1,4 @@
+import { addDays, type DateKey } from './dates'
 import type { CalendarEvent, EventType } from './api/calendar'
 import { frequencyLabel } from './recurring'
 import type { Frequency } from './api/recurring'
@@ -63,4 +64,17 @@ export function validateReminder(f: ReminderForm): ReminderErrors {
     else if (DAY.test(f.date) && f.until < f.date) e.until = 'Debe ser igual o posterior a la fecha'
   }
   return e
+}
+
+export type Upcoming = { date: DateKey; event: CalendarEvent }
+// Events from `from` through the next `days` days, in date order. `months` holds each month's events keyed by day of month.
+export function upcomingEvents(months: readonly { year: number; month: number; events?: Record<string, CalendarEvent[]> }[], from: DateKey, days: number): Upcoming[] {
+  const out: Upcoming[] = []
+  for (let i = 0; i <= days; i++) {
+    const date = addDays(from, i)
+    const [y, m, d] = date.split('-').map(Number)
+    const list = months.find(x => x.year === y && x.month === m)?.events?.[String(d)] ?? []
+    for (const event of list) out.push({ date, event })
+  }
+  return out
 }

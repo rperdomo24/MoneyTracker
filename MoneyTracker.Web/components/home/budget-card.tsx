@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { Bar, Card, Ring } from '@/components/ui'
+import { Avatar, Bar, Card, Ring } from '@/components/ui'
 import type { DashboardWidgets } from '@/lib/api/dashboard'
 import { money } from '@/lib/money'
 
@@ -30,7 +30,7 @@ export function BudgetCard({ w, hide, className }: { w: DashboardWidgets; hide: 
       <ul className="mt-5 space-y-3">
         {b.topCategories.slice(0, 3).map(c => (
           <li key={c.categoryName}>
-            <div className="flex justify-between text-[14px]"><span className="font-semibold truncate">{c.categoryName}</span><span className="num text-mute">{mask(hide, money(c.usedAmount))} de {mask(hide, money(c.budgetAmount))}</span></div>
+            <div className="flex items-center gap-2 text-[14px]"><Avatar size={24} name={c.categoryName} color={c.categoryColor || undefined} /><span className="font-semibold truncate flex-1">{c.categoryName}</span><span className="num text-mute">{mask(hide, money(c.usedAmount))} de {mask(hide, money(c.budgetAmount))}</span></div>
             <Bar value={c.progressPercent / 100} tone={c.isOverBudget ? 'neg' : c.isNearLimit ? 'warn' : 'brand'} className="mt-1.5" label={`${c.categoryName} ${c.progressPercent}%`} />
           </li>
         ))}

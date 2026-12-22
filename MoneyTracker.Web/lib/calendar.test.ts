@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from './api/calendar'
-import { dayKey, eventHref, eventSubtitle, monthGrid, validateReminder, type ReminderForm } from './calendar'
+import { dayKey, eventHref, eventSubtitle, monthGrid, upcomingEvents, validateReminder, type ReminderForm } from './calendar'
 
 const ev = (type: CalendarEvent['type'], subtitle: string | null, over: Partial<CalendarEvent> = {}): CalendarEvent => ({ type, title: 'X', subtitle, amount: null, color: null, entityId: 1, navigationUrl: null, ...over })
 
@@ -55,5 +55,19 @@ describe('dayKey and validateReminder', () => {
     expect(validateReminder({ ...ok, until: '2026-01-01' })).toEqual({})
     expect(validateReminder({ ...ok, repeat: true, until: '2026-01-01' }).until).toMatch(/posterior/)
     expect(validateReminder({ ...ok, repeat: true, until: '2027-01-01' })).toEqual({})
+  })
+})
+
+describe('upcomingEvents', () => {
+  const dec = { year: 2026, month: 12, events: { '30': [ev('CreditDue', null, { title: 'Visa' })], '31': [ev('Reminder', null, { title: 'Cierre' })] } }
+  const jan = { year: 2027, month: 1, events: { '2': [ev('Recurring', null, { title: 'Netflix' })], '20': [ev('Recurring', null, { title: 'Lejos' })] } }
+
+  it('walks across the month boundary in date order and stops after the window', () => {
+    const got = upcomingEvents([dec, jan], '2026-12-30', 14).map(u => [u.date, u.event.title])
+    expect(got).toEqual([['2026-12-30', 'Visa'], ['2026-12-31', 'Cierre'], ['2027-01-02', 'Netflix']])
+  })
+
+  it('returns nothing when the months have no events', () => {
+    expect(upcomingEvents([{ year: 2026, month: 12 }], '2026-12-30', 14)).toEqual([])
   })
 })

@@ -55,3 +55,9 @@ export function stateOf(r: BudgetUsage): BudgetState {
   if (ratio >= 0.8) return { label: 'Cerca del límite', tone: 'warn', ratio }
   return { label: 'En curso', tone: 'brand', ratio }
 }
+
+// What can still be spent per day until the period ends; null when the period is over/not started or nothing is left.
+export function perDay(remaining: number, range: readonly [DateKey, DateKey], now: DateKey): number | null {
+  if (remaining <= 0 || now < range[0] || now > range[1]) return null
+  return remaining / (daysBetween(now, range[1]) + 1)
+}

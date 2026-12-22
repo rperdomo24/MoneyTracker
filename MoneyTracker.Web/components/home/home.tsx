@@ -8,6 +8,7 @@ import { CardsStrip } from './cards-strip'
 import { Hero } from './hero'
 import { RecentCard } from './recent-card'
 import { SpendCard } from './spend-card'
+import { UpcomingCard } from './upcoming-card'
 
 export function Home() {
   // Hiding amounts only affects this page; it is remembered on this device.
@@ -28,7 +29,7 @@ export function Home() {
       </Async>
       <div className="grid lg:grid-cols-5 gap-6">
         <RecentCard className="lg:col-span-3" />
-        <div className="lg:col-span-2"><Alerts /></div>
+        <div className="lg:col-span-2 flex flex-col gap-6"><UpcomingCard hide={hide} /><Alerts /></div>
       </div>
     </div>
   )

@@ -33,7 +33,7 @@ const accounts = [
 const recent = { transactions: [{ id: 9, name: 'Almuerzo', date: '2026-12-20T13:00:00', amount: -8, category: { name: 'Comida', type: 'Expense' }, transactionType: 'Expense' }] }
 
 function route({ alerts = [] as unknown[], summaryResult = ok(summary), w = widgets as unknown } = {}) {
-  get.mockImplementation((path: string) => (path.endsWith('/summary') ? summaryResult : path.endsWith('/alerts') ? ok(alerts) : ok(accounts)))
+  get.mockImplementation((path: string) => (path.endsWith('/summary') ? summaryResult : path.endsWith('/alerts') ? ok(alerts) : path.includes('/calendar/') ? ok({}) : ok(accounts)))
   post.mockImplementation((path: string) => (path.endsWith('/widgets') ? ok(w) : ok(recent)))
 }
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Home /></QueryClientProvider>)

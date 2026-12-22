@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BudgetUsage } from './api/budgets'
-import { monthLabel, periodRange, shiftMonth, stateOf, summarize, timeElapsed, visibleBudgets } from './budgets'
+import { monthLabel, perDay, periodRange, shiftMonth, stateOf, summarize, timeElapsed, visibleBudgets } from './budgets'
 
 const row = (over: { id?: number; categoryId?: number; amount?: number; used?: number; type?: 'Expense' | 'Income'; parentId?: number | null; includeChildren?: boolean; paycheck?: 'Both' | 'FirstOnly' | 'SecondOnly' }): BudgetUsage => ({
   budget: { id: over.id ?? 1, categoryId: over.categoryId ?? 1, year: 2026, month: 12, amount: over.amount ?? 100, includeChildren: over.includeChildren ?? false, rolloverEnabled: false, rolloverMode: 'None', paycheckPeriod: over.paycheck ?? 'Both' },
@@ -66,5 +66,17 @@ describe('stateOf', () => {
   it('treats income as good when reached and spending on a zero budget as over', () => {
     expect(stateOf(row({ used: 120, type: 'Income' }))).toMatchObject({ label: 'Superado', tone: 'pos' })
     expect(stateOf(row({ amount: 0, used: 5 })).label).toBe('Excedido')
+  })
+})
+
+describe('perDay', () => {
+  const range = ['2026-12-01', '2026-12-31'] as const
+  it('divides what is left over the days remaining, counting today', () => {
+    expect(perDay(310, range, '2026-12-22')).toBe(310 / 10)
+  })
+  it('is null when nothing is left or the period is not running', () => {
+    expect(perDay(0, range, '2026-12-22')).toBeNull()
+    expect(perDay(50, range, '2027-01-02')).toBeNull()
+    expect(perDay(50, range, '2026-11-30')).toBeNull()
   })
 })
