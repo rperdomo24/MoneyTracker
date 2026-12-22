@@ -122,3 +122,17 @@ describe('Categorias', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar')
   })
 })
+
+describe('Categorias with the real API shape', () => {
+  it('lists a child once even though the API also returns it as a top-level row (no duplicate React keys)', async () => {
+    const child = { id: 4, name: 'Super', type: 'Expense', parentId: 1, icon: 'Restaurant', color: null, transactionCount: 1, isSystem: false, isHidden: false, children: [] }
+    const parent = { id: 1, name: 'Comida', type: 'Expense', icon: 'Restaurant', color: null, transactionCount: 4, isSystem: false, isHidden: false, children: [child] }
+    get.mockImplementation(() => ok([parent, child]))
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    wrap()
+    await screen.findByRole('button', { name: 'Editar Comida' })
+    expect(screen.getAllByRole('button', { name: 'Editar Super' })).toHaveLength(1)
+    expect(errors.mock.calls.filter(c => String(c[0]).includes('same key'))).toHaveLength(0)
+    errors.mockRestore()
+  })
+})
