@@ -2,7 +2,7 @@
 import { LogOut, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Btn, IconBtn } from '@/components/ui'
+import { Btn, IconBtn, UserAvatar } from '@/components/ui'
 import { BrandMark } from '@/components/ui/brand-mark'
 import { signOut } from '@/lib/api/auth-client'
 import { useProfile } from '@/lib/api/use-profile'
@@ -30,7 +30,8 @@ export function Sidebar({ onNew }: { onNew: () => void }) {
           )
         })}
       </nav>
-      <div className="mt-auto flex items-center gap-2 px-2">
+      <div className="mt-auto flex items-center gap-2.5 px-2">
+        <UserAvatar name={profile?.displayName || profile?.email} src={profile?.avatarDataUrl} />
         <div className="min-w-0 flex-1">
           <div className="text-[14px] font-semibold truncate">{profile?.displayName}</div>
           <div className="text-[12px] text-mute truncate">{profile?.email}</div>

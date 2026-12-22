@@ -10,3 +10,10 @@ export const Avatar = ({ name = '?', color, size = 44, icon }: { name?: string; 
     </div>
   )
 }
+
+// The person: their stored photo (a data URL from the API) or, without one, a round initial.
+export const UserAvatar = ({ name, src, size = 40 }: { name?: string | null; src?: string | null; size?: number }) =>
+  src
+    // eslint-disable-next-line @next/next/no-img-element -- a data URL from our own API; next/image has nothing to optimize
+    ? <img src={src} alt="" width={size} height={size} className="rounded-full object-cover shrink-0" style={{ width: size, height: size }} />
+    : <div className="grid place-items-center rounded-full shrink-0 font-bold text-white bg-brand" style={{ width: size, height: size, fontSize: size * 0.4 }} aria-hidden="true">{name?.trim()[0]?.toUpperCase() ?? '?'}</div>

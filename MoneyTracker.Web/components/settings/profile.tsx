@@ -2,7 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Async, Btn, Card, Err, Field, Input, Switch } from '@/components/ui'
+import { Async, Btn, Card, Err, Field, Input, Switch, UserAvatar } from '@/components/ui'
 import { api } from '@/lib/api/client'
 import { send } from '@/lib/api/queries'
 import { useProfile, type Profile } from '@/lib/api/use-profile'
@@ -30,7 +30,7 @@ function NameCard({ profile }: { profile: Profile }) {
   }
   return (
     <Card className="p-6 flex flex-col gap-5">
-      <h3 className="font-bold">Tu cuenta</h3>
+      <div className="flex items-center gap-3"><UserAvatar name={profile.displayName || profile.email} src={profile.avatarDataUrl} size={56} /><h3 className="font-bold">Tu cuenta</h3></div>
       <Field label="Correo"><Input aria-label="Correo" value={profile.email ?? ''} readOnly disabled /></Field>
       <Field label="Nombre"><Input aria-label="Nombre" value={name} maxLength={100} onChange={e => { setName(e.target.value); setError('') }} /></Field>
       <Err>{error}</Err>

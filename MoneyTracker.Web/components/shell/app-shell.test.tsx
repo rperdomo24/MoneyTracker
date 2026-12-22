@@ -7,7 +7,7 @@ import { AppShell } from './app-shell'
 const push = vi.fn()
 let pathname = '/movimientos'
 vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push, back: vi.fn() }) }))
-vi.mock('@/lib/api/use-profile', () => ({ useProfile: () => ({ data: { displayName: 'Ana Pérez', email: 'ana@example.com' } }) }))
+vi.mock('@/lib/api/use-profile', () => ({ useProfile: () => ({ data: { displayName: 'Ana Pérez', email: 'ana@example.com', avatarDataUrl: 'data:image/png;base64,AAAA' } }) }))
 vi.mock('@/lib/api/dashboard', () => ({ useDashboardSummary: () => ({ data: { netWorth: 1234.5, totalAssets: 1234.5, totalLiabilities: 0 } }) }))
 vi.mock('@/lib/api/notifications', () => ({ useUnreadCount: () => ({ data: 3 }), useNotifications: () => ({ data: [], isPending: false, isError: false }) }))
 vi.mock('sonner', () => ({ Toaster: () => null, toast: vi.fn() }))
@@ -20,6 +20,7 @@ beforeEach(() => { push.mockClear(); pathname = '/movimientos'; localStorage.cle
 describe('AppShell', () => {
   it('marks the current route in both navs and shows the user', () => {
     renderShell()
+    expect(document.querySelector('aside img[src^="data:"]')).toHaveAttribute('src', 'data:image/png;base64,AAAA')
     for (const nav of screen.getAllByRole('navigation', { name: 'Principal' })) {
       expect(within(nav).getByRole('link', { name: /Movimientos/ })).toHaveAttribute('aria-current', 'page')
       expect(within(nav).getByRole('link', { name: /Inicio/ })).not.toHaveAttribute('aria-current')
