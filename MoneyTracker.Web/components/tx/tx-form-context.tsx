@@ -5,7 +5,7 @@ import type { TxType } from '@/lib/tx-form'
 import { TxDetailSheet } from './tx-detail'
 import { TxFormSheet, type FormRequest } from './tx-form-sheet'
 
-type Preset = { toAccountId?: number; amount?: string }
+type Preset = Pick<FormRequest, 'toAccountId' | 'amount' | 'prefill' | 'onSaved'>
 type Ctx = { openNew: (type?: TxType, accountId?: number, preset?: Preset) => void; openEdit: (tx: Transaction) => void; openDetail: (tx: Transaction) => void }
 const TxFormContext = createContext<Ctx | null>(null)
 

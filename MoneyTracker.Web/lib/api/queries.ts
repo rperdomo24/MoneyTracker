@@ -22,6 +22,7 @@ export const keys = {
   dashboard: ['dashboard'] as const,
   budgets: ['budgets'] as const,
   notifications: ['notifications'] as const,
+  emailImport: ['email-import'] as const,
   goals: ['goals'] as const,
   recurring: ['recurring'] as const,
   loans: ['loans'] as const,

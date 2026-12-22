@@ -122,6 +122,16 @@ describe('TxFormSheet', () => {
     expect(screen.getAllByRole('button', { name: 'Comida' })[0]).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('opens prefilled (imported email) and tells the caller once it is saved', async () => {
+    post.mockReturnValue(ok())
+    const onSaved = vi.fn()
+    renderForm({ type: 'expense', prefill: { amount: '12.5', accountId: '2', categoryId: '5', merchant: '', notes: 'Compra', date: '2026-12-20' }, onSaved })
+    expect(screen.getByLabelText('Monto')).toHaveValue('12.5')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(post).toHaveBeenCalledWith('/api/v1/transactions', { body: expect.objectContaining({ amount: 12.5, accountId: 2, categoryId: 5, description: 'Compra' }) })
+  })
+
   it('shows the API error and stays open', async () => {
     post.mockReturnValue(fail('The amount must be greater than zero.'))
     renderForm()

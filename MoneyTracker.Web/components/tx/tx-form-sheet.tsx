@@ -20,7 +20,8 @@ import { MerchantInput } from './merchant-input'
 import { useDirtyClose } from './use-dirty-close'
 import { useTxActions } from './use-tx-actions'
 
-export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number; toAccountId?: number; amount?: string }
+// `prefill` fills fields of a new movement (e.g. from an imported email); `onSaved` runs once it has been created.
+export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number; toAccountId?: number; amount?: string; prefill?: Partial<FormState>; onSaved?: () => void }
 
 const LAST_ACCOUNT = 'mt:lastAccount'
 const lastAccount = () => { try { return localStorage.getItem(LAST_ACCOUNT) ?? '' } catch { return '' } }
@@ -45,7 +46,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
   })
 
   const initial = (): FormState => {
-    if (!editing) return { ...emptyForm(request.type ?? 'expense'), accountId: request.accountId ? String(request.accountId) : '', toAccountId: request.toAccountId ? String(request.toAccountId) : '', amount: request.amount ?? '' }
+    if (!editing) return { ...emptyForm(request.type ?? 'expense'), accountId: request.accountId ? String(request.accountId) : '', toAccountId: request.toAccountId ? String(request.toAccountId) : '', amount: request.amount ?? '', ...request.prefill }
     return formFromTransaction(editing, editingKind === 'transfer' ? 'transfer' : editingKind === 'income' ? 'income' : 'expense')
   }
   const [start, setStart] = useState(initial)
@@ -123,6 +124,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
       }
       try { localStorage.setItem(LAST_ACCOUNT, shown.accountId) } catch { /* not persisted in private mode */ }
       await refresh()
+      if (!editing) request.onSaved?.()
       if (another && !editing) { const next = { ...eff, amount: '', merchant: '', notes: '' }; setState(next); setStart(next); setErrors({}) } else close()
     } catch (e) {
       setServerError(e instanceof Error ? e.message : 'No se pudo guardar. Inténtalo de nuevo.')
