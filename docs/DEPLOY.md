@@ -17,10 +17,24 @@
 - Las migraciones no se aplican solas: `dotnet ef database update --project MoneyTracker.Infrastructure --startup-project MoneyTracker.Api` (este cambio no agrega ninguna).
 - El panel de Hangfire y `/openapi` solo existen en Development.
 
-## Web en Cloudflare Workers (pendiente)
-Falta el adaptador `@opennextjs/cloudflare` + `wrangler` (paquetes nuevos, requieren aprobación). Puntos a comprobar:
-- `proxy.ts` de Next 16 tiene soporte experimental en OpenNext.
-- Límite de tamaño y CPU del plan gratuito.
-- Variables: `MT_API_BASE_URL=https://api.tudominio.com` (siempre https) y el secreto `MT_PROXY_KEY`.
-- Cabeceras de seguridad para archivos estáticos: `public/_headers`.
+## API con Portainer
+Stacks → Add stack → Git repository: referencia `refs/heads/master`, compose path `docker-compose.portainer.yml`. Construye la API y la publica en el Traefik existente.
+Variables del stack: las de la base (`DB_*`), correo, IA y Gmail, más `TRAEFIK_HOST`, `JWT_SIGNING_KEY`, `MT_PROXY_KEY`, `APP_INVITATION_ADMINS` y `APP_PUBLIC_BASE_URL`. Opcionales: `TRAEFIK_NETWORK` (web) y `TRAEFIK_CERTRESOLVER` (production).
+
+## Web en Cloudflare Workers
+Adaptador `@opennextjs/cloudflare` (config en `MoneyTracker.Web/wrangler.jsonc`). El API debe estar publicada por **https** antes.
+
+```bash
+cd MoneyTracker.Web
+npx wrangler login
+npm run cf:deploy
+npx wrangler secret put MT_API_BASE_URL   # https://api.tudominio.com
+npx wrangler secret put MT_PROXY_KEY      # la misma del VPS
+```
+
+Después, en el VPS: `APP_PUBLIC_BASE_URL` = URL de la Web (enlaces de los correos) y, para Gmail, `GMAIL_API_REDIRECT_URI` = `<web>/integrations/gmail/callback` (también en Google Cloud).
+
+- `npm run cf:preview` la prueba en local (variables en `.dev.vars`, sin commitear).
+- El soporte de `proxy.ts` (middleware Node) en OpenNext es experimental: revisar la guardia de rutas tras actualizar Next u OpenNext.
 - El refresco de sesión compartido no cruza instancias; probar peticiones simultáneas con la cookie de acceso vencida.
+- Plan gratuito: 100.000 peticiones/día y 10 ms de CPU por petición.

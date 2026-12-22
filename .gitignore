@@ -412,3 +412,8 @@ design/
 Claude outputs/
 _to_delete/
 MoneyTracker.Web/AGENTS.md
+
+# Cloudflare build output and local secrets
+.open-next/
+.wrangler/
+.dev.vars
