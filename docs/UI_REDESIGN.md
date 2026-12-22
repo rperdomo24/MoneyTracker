@@ -15,7 +15,7 @@
 | Proyecto | `MoneyTracker.Web/` en la raíz del repo (fuera de `MoneyTracker.sln`) |
 | Framework | Next.js (App Router) + React 18 + **TypeScript estricto** |
 | Estilos | Tailwind con los tokens de `design/moneytracker-ui/src/index.css` y `tailwind.config.js` (copiar tal cual) |
-| Componentes | Los de la demo: Radix Dialog (sheets), cmdk (⌘K), sonner (toasts con Deshacer), lucide-react (iconos), Recharts (gráficas) |
+| Componentes | Los de la demo: Radix Dialog (sheets), Radix Popover (combobox), cmdk (⌘K), sonner (toasts con Deshacer), lucide-react (iconos), Recharts (gráficas) |
 | Datos | Cliente tipado generado desde `/openapi/v1.json` (`openapi-typescript` + `openapi-fetch`) y TanStack Query para caché, mutaciones y Deshacer |
 | Estado de UI | Solo lo local (filtros, panel fijado, tema) — **no** copiar `store.js`: los datos vienen de la API |
 | Fuente | Plus Jakarta Sans vía `next/font/google` |
@@ -79,6 +79,7 @@ Con decenas de cuentas o categorías, las fichas horizontales y la cuadrícula d
 - **Cuenta**: un botón con la cuenta elegida (icono, nombre + últimos 4, saldo, "Cambiar") y debajo 3 accesos rápidos a las más usadas. Al tocarlo se abre un selector con **buscador con foco inmediato** (nombre, banco o últimos 4, sin importar acentos), "Más usadas" (top 4 de los últimos 90 días) y el resto agrupado por tipo (Bancos, Tarjetas, Efectivo, Inversiones) con su saldo. Las cuentas ocultas solo aparecen al buscar.
 - **Categoría**: solo **8** en cuadrícula de 2 columnas con nombre completo (las más usadas del tipo; primero la **sugerida** por el comercio y siempre la seleccionada) + botón "Todas las categorías (N)" que abre una lista con buscador, jerarquía padre → hijas, nombres completos y número de usos.
 - El conteo de uso sale de los movimientos (idealmente endpoints de uso en `/categories` y `/accounts`; si no existen, proponerlos antes de calcular en el cliente).
+- **Filtros y acciones en lote** (Movimientos y página de cuenta): nada de `<select>` nativo. Usar chips-combobox (`CatFilter`, `AccFilter`, `CatAction`, `AccAction` sobre `OptionList` + `ComboShell` en `App.jsx`): popover anclado en escritorio (Radix Popover, alto limitado al espacio disponible) y sheet desde abajo en móvil; buscador con foco inmediato, navegación con ↑ ↓ y Enter, multi-selección con casillas y chips quitables, grupos (Gastos/Ingresos, Bancos/Tarjetas/Efectivo/Inversiones), jerarquía padre → hijas, conteo de movimientos por opción según los demás filtros, saldo por cuenta, "Aplicar (N)" y "Quitar todo". El chip muestra el valor elegido ("Café", "2 categorías") y tiene × para limpiar. Requiere `@radix-ui/react-popover`.
 - Mismo patrón para cualquier selector con más de ~8 opciones (comercio, meta, préstamo).
 
 ## 8. Prompt inicial para Claude Code
