@@ -55,7 +55,7 @@ public class TransactionAttachmentService : ITransactionAttachmentService
             if (content.Length > MaxFileSizeBytes)
                 return OperationResult<TransactionAttachmentDto>.Fail("File exceeds maximum size of 10 MB");
 
-            if (contentType != null && !AllowedContentTypes.Contains(contentType))
+            if (contentType == null || !AllowedContentTypes.Contains(contentType))
                 return OperationResult<TransactionAttachmentDto>.Fail("File type not allowed. Use images or PDF.");
 
             var existing = await _repository.GetByTransactionIdAsync(transactionId);

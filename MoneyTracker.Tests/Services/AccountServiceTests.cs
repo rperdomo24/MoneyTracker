@@ -29,6 +29,35 @@ namespace MoneyTracker.Tests.Services
                 _systemCategoryResolver.Object);
 
         [Fact]
+        public async Task GetUsageAsync_AsksTheRepositoryForTheLastNinetyDaysAndReturnsTheCounts()
+        {
+            var now = new DateTime(2026, 12, 21, 12, 0, 0, DateTimeKind.Utc);
+            _timeZoneService.Setup(x => x.GetNowInUtc()).Returns(now);
+            _accountRepo.Setup(x => x.GetUsageCountsAsync(now.AddDays(-90))).ReturnsAsync(new Dictionary<int, int> { [4] = 7 });
+
+            var result = await CreateService().GetUsageAsync();
+
+            result.Success.Should().BeTrue();
+            result.Data.Should().BeEquivalentTo(new Dictionary<int, int> { [4] = 7 });
+        }
+
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(-5, 1)]
+        [InlineData(9999, 365)]
+        public async Task GetUsageAsync_ClampsTheWindowBetweenOneDayAndOneYear(int asked, int used)
+        {
+            var now = new DateTime(2026, 12, 21, 12, 0, 0, DateTimeKind.Utc);
+            _timeZoneService.Setup(x => x.GetNowInUtc()).Returns(now);
+            _accountRepo.Setup(x => x.GetUsageCountsAsync(now.AddDays(-used))).ReturnsAsync(new Dictionary<int, int>());
+
+            var result = await CreateService().GetUsageAsync(asked);
+
+            result.Success.Should().BeTrue();
+            _accountRepo.Verify(x => x.GetUsageCountsAsync(now.AddDays(-used)), Times.Once);
+        }
+
+        [Fact]
         public async Task GetAllAsync_ReturnsAccountsOrderedByType()
         {
             _accountRepo.Setup(x => x.GetAllAsync())
@@ -70,6 +99,43 @@ namespace MoneyTracker.Tests.Services
 
             result.Success.Should().BeFalse();
             result.Message.Should().Be(OperationMessages.NotFound);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_PersistsIsHiddenFlag()
+        {
+            _accountRepo.Setup(x => x.GetByIdAsync(1))
+                .ReturnsAsync(new Account { Id = 1, Name = "Old", Icon = "Wallet", Type = AccountType.Cash, IsHidden = false });
+            _accountRepo.Setup(x => x.UpdateAsync(It.IsAny<Account>())).ReturnsAsync(true);
+            var service = CreateService();
+
+            var result = await service.UpdateAsync(new AccountDto
+            {
+                Id = 1,
+                Name = "Old",
+                Icon = AccountIcon.Wallet,
+                Type = AccountType.Cash,
+                IsHidden = true
+            });
+
+            result.Success.Should().BeTrue();
+            _accountRepo.Verify(x => x.UpdateAsync(It.Is<Account>(a => a.Id == 1 && a.IsHidden)), Times.Once);
+        }
+
+        [Fact]
+        public async Task GetAllAsync_MapsIsHiddenToDto()
+        {
+            _accountRepo.Setup(x => x.GetAllAsync())
+                .ReturnsAsync(new List<Account>
+                {
+                    new() { Id = 1, Name = "Cash", Type = AccountType.Cash, Icon = "Wallet", IsHidden = true }
+                });
+            var service = CreateService();
+
+            var result = await service.GetAllAsync();
+
+            result.Success.Should().BeTrue();
+            result.Data!.Single().IsHidden.Should().BeTrue();
         }
 
         [Fact]

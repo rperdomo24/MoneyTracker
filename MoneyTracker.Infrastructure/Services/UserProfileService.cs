@@ -5,10 +5,8 @@ using MoneyTracker.Application.Common;
 using MoneyTracker.Application.DTOs;
 using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Domain.Entities;
+using MoneyTracker.Domain.Interfaces;
 using MoneyTracker.Infrastructure.Persistence;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Processing;
 
 namespace MoneyTracker.Infrastructure.Services
 {
@@ -141,6 +139,7 @@ namespace MoneyTracker.Infrastructure.Services
                     return OperationResult.Fail(string.Join(" ", result.Errors.Select(e => e.Description)));
                 }
 
+                await scope.ServiceProvider.GetRequiredService<IRefreshTokenRepository>().RevokeAllForUserAsync(user.Id);
                 return OperationResult.Ok("Password updated.");
             }
             finally
@@ -163,7 +162,12 @@ namespace MoneyTracker.Infrastructure.Services
 
                 await using var scope = _scopeFactory.CreateAsyncScope();
                 var dbContext = scope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
-                var normalizedAvatar = await NormalizeAvatarAsync(contentType, content);
+                // The image is never decoded here (no image parser to attack): the browser resizes, we check what arrived.
+                var imageType = DetectImageType(content);
+                if (imageType is null)
+                    return OperationResult<string?>.Fail("The file is not a supported image.");
+                if (content.Length > MaxStoredAvatarBytes)
+                    return OperationResult<string?>.Fail("The image is too large (200 KB at most).");
 
                 var avatar = await dbContext.UserAvatars.SingleOrDefaultAsync(a => a.UserId == userId.Value);
                 if (avatar is null)
@@ -176,9 +180,9 @@ namespace MoneyTracker.Infrastructure.Services
                     dbContext.UserAvatars.Add(avatar);
                 }
 
-                avatar.ContentType = normalizedAvatar.contentType;
-                avatar.SizeBytes = normalizedAvatar.content.Length;
-                avatar.Content = normalizedAvatar.content;
+                avatar.ContentType = imageType;
+                avatar.SizeBytes = content.Length;
+                avatar.Content = content;
                 avatar.UpdatedAt = DateTime.UtcNow;
 
                 await dbContext.SaveChangesAsync();
@@ -244,24 +248,14 @@ namespace MoneyTracker.Infrastructure.Services
             return await query.SingleOrDefaultAsync(u => u.Id == userId.Value);
         }
 
-        private static async Task<(string contentType, byte[] content)> NormalizeAvatarAsync(string contentType, byte[] content)
+        // By the file's own signature, never by the type the client claims.
+        private static string? DetectImageType(byte[] content)
         {
-            if (content.Length <= MaxStoredAvatarBytes)
-            {
-                return (contentType.ToLowerInvariant(), content);
-            }
-
-            await using var input = new MemoryStream(content);
-            using var image = await Image.LoadAsync(input);
-            image.Mutate(x => x.Resize(new ResizeOptions
-            {
-                Mode = ResizeMode.Max,
-                Size = new Size(512, 512)
-            }));
-
-            await using var ms = new MemoryStream();
-            await image.SaveAsync(ms, new JpegEncoder { Quality = 75 });
-            return ("image/jpeg", ms.ToArray());
+            ReadOnlySpan<byte> data = content;
+            if (data.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF])) return "image/jpeg";
+            if (data.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47])) return "image/png";
+            if (data.Length >= 12 && data.StartsWith("RIFF"u8) && data[8..12].SequenceEqual("WEBP"u8)) return "image/webp";
+            return null;
         }
     }
 }

@@ -51,7 +51,7 @@ namespace MoneyTracker.Tests.Services
             => new() { Id = id, Name = name, Type = CategoryTypeEnum.Income };
 
         private static Account MakeAccount(int id = 1, string name = "Visa", string? bank = "BankX")
-            => new() { Id = id, Name = name, BankName = bank };
+            => new() { Id = id, Name = name, BankName = bank, Type = MoneyTracker.Domain.Enums.Account.AccountType.Credit };
 
         [Fact]
         public async Task GetMonthlyReportAsync_EmptyMonth_ReturnsSummaryWithZeros()
@@ -132,6 +132,105 @@ namespace MoneyTracker.Tests.Services
             result.Success.Should().BeTrue();
             var cardSummary = result.Data!.CardSummary.First();
             cardSummary.EstimatedBenefit.Should().Be(5m);
+        }
+
+        [Fact]
+        public async Task GetMonthlyReportAsync_SameCardOnSeveralTransactions_ReturnsOneRowAndAppliesCapOnce()
+        {
+            SetupTimeZone();
+            var cat = ExpenseCategory(id: 5, name: "Groceries");
+            // AsNoTracking gives each transaction its own Account instance for the same card.
+            Transaction Buy(int id, decimal amount) => new() { Id = id, Name = "Super", Amount = amount, Date = new DateTime(2026, 5, id), Category = cat, CategoryId = cat.Id, Account = MakeAccount(id: 1), AccountId = 1, PaymentMethod = PaymentMethodEnum.CreditCard };
+            var transactions = new List<Transaction> { Buy(1, -100m), Buy(2, -100m) };
+            var benefits = new List<CardBenefit>
+            {
+                new() { Id = 1, AccountId = 1, Account = MakeAccount(id: 1), Name = "5% Groceries", BenefitType = BenefitType.Cashback, BenefitRate = 0.05m, CategoryId = cat.Id, MaxMonthlyCap = 8m, IsActive = true }
+            };
+            _transactionRepo.Setup(x => x.GetFilteredAsync(
+                It.IsAny<DateTime?>(), It.IsAny<DateTime?>(),
+                It.IsAny<List<int>>(), It.IsAny<List<int>>(), It.IsAny<bool>()))
+                .ReturnsAsync(transactions);
+            _cardBenefitRepo.Setup(x => x.GetAllAsync()).ReturnsAsync(benefits);
+
+            var result = await CreateService().GetMonthlyReportAsync(new MonthlyReportFilterDto { Year = 2026, Month = 5 });
+
+            result.Success.Should().BeTrue();
+            var card = result.Data!.CardSummary.Should().ContainSingle().Subject;
+            card.TransactionCount.Should().Be(2);
+            card.TotalSpent.Should().Be(200m);
+            card.EstimatedBenefit.Should().Be(8m);
+        }
+
+        [Fact]
+        public async Task GetMonthlyReportAsync_CashAndBankAccounts_AreNotListedAsCards()
+        {
+            SetupTimeZone();
+            var cat = ExpenseCategory(id: 5, name: "Groceries");
+            var cash = MakeAccount(id: 2, name: "Cash");
+            cash.Type = MoneyTracker.Domain.Enums.Account.AccountType.Cash;
+            var bank = MakeAccount(id: 3, name: "Checking");
+            bank.Type = MoneyTracker.Domain.Enums.Account.AccountType.Bank;
+            var transactions = new List<Transaction>
+            {
+                new() { Id = 1, Name = "A", Amount = -10m, Date = new DateTime(2026, 5, 1), Category = cat, CategoryId = cat.Id, Account = MakeAccount(id: 1), AccountId = 1, PaymentMethod = PaymentMethodEnum.CreditCard },
+                new() { Id = 2, Name = "B", Amount = -30m, Date = new DateTime(2026, 5, 2), Category = cat, CategoryId = cat.Id, Account = cash, AccountId = 2, PaymentMethod = PaymentMethodEnum.Cash },
+                new() { Id = 3, Name = "C", Amount = -5m, Date = new DateTime(2026, 5, 3), Category = cat, CategoryId = cat.Id, Account = bank, AccountId = 3, PaymentMethod = PaymentMethodEnum.DebitCard }
+            };
+            _transactionRepo.Setup(x => x.GetFilteredAsync(
+                It.IsAny<DateTime?>(), It.IsAny<DateTime?>(),
+                It.IsAny<List<int>>(), It.IsAny<List<int>>(), It.IsAny<bool>()))
+                .ReturnsAsync(transactions);
+            _cardBenefitRepo.Setup(x => x.GetAllAsync()).ReturnsAsync(new List<CardBenefit>());
+
+            var result = await CreateService().GetMonthlyReportAsync(new MonthlyReportFilterDto { Year = 2026, Month = 5 });
+
+            result.Data!.CardSummary.Select(c => c.AccountId).Should().Equal(1);
+            result.Data.Summary.TotalExpenses.Should().Be(45m);
+        }
+
+        [Fact]
+        public async Task GetMonthlyReportAsync_Transactions_OrderByLocalDayThenNewestNotByTimeOfDay()
+        {
+            SetupTimeZone();
+            var cat = ExpenseCategory(id: 5, name: "Groceries");
+            Transaction Tx(int id, DateTime date) => new() { Id = id, Name = $"T{id}", Amount = -1m, Date = date, Category = cat, CategoryId = cat.Id, Account = MakeAccount(id: 1), AccountId = 1 };
+            // Imported rows keep their real time, manual ones sit at local midnight: the later-registered manual row must still lead its day.
+            var transactions = new List<Transaction>
+            {
+                Tx(1, new DateTime(2026, 5, 2, 16, 38, 45)),
+                Tx(2, new DateTime(2026, 5, 2)),
+                Tx(3, new DateTime(2026, 5, 1, 23, 0, 0))
+            };
+            _transactionRepo.Setup(x => x.GetFilteredAsync(
+                It.IsAny<DateTime?>(), It.IsAny<DateTime?>(),
+                It.IsAny<List<int>>(), It.IsAny<List<int>>(), It.IsAny<bool>()))
+                .ReturnsAsync(transactions);
+            _cardBenefitRepo.Setup(x => x.GetAllAsync()).ReturnsAsync(new List<CardBenefit>());
+
+            var result = await CreateService().GetMonthlyReportAsync(new MonthlyReportFilterDto { Year = 2026, Month = 5 });
+
+            result.Data!.Transactions.Select(t => t.Id).Should().Equal(2, 1, 3);
+        }
+
+        [Fact]
+        public async Task GetMonthlyReportAsync_TwoCards_ReturnsOneRowPerCard()
+        {
+            SetupTimeZone();
+            var cat = ExpenseCategory(id: 5, name: "Groceries");
+            var transactions = new List<Transaction>
+            {
+                new() { Id = 1, Name = "A", Amount = -10m, Date = new DateTime(2026, 5, 1), Category = cat, CategoryId = cat.Id, Account = MakeAccount(id: 1, name: "Visa"), AccountId = 1, PaymentMethod = PaymentMethodEnum.CreditCard },
+                new() { Id = 2, Name = "B", Amount = -30m, Date = new DateTime(2026, 5, 2), Category = cat, CategoryId = cat.Id, Account = MakeAccount(id: 2, name: "Master"), AccountId = 2, PaymentMethod = PaymentMethodEnum.CreditCard }
+            };
+            _transactionRepo.Setup(x => x.GetFilteredAsync(
+                It.IsAny<DateTime?>(), It.IsAny<DateTime?>(),
+                It.IsAny<List<int>>(), It.IsAny<List<int>>(), It.IsAny<bool>()))
+                .ReturnsAsync(transactions);
+            _cardBenefitRepo.Setup(x => x.GetAllAsync()).ReturnsAsync(new List<CardBenefit>());
+
+            var result = await CreateService().GetMonthlyReportAsync(new MonthlyReportFilterDto { Year = 2026, Month = 5 });
+
+            result.Data!.CardSummary.Select(c => c.AccountId).Should().Equal(2, 1);
         }
 
         [Fact]

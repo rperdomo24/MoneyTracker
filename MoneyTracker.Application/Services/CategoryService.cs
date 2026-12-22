@@ -17,12 +17,21 @@ namespace MoneyTracker.Application.Services
         private readonly ICategoryRepository _repository;
         private readonly IValidator<CategoryDto> _validator;
         private readonly ILogger<CategoryService> _logger;
+        private readonly ITimeZoneService _timeZoneService;
 
-        public CategoryService(ICategoryRepository repository, IValidator<CategoryDto> validator, ILogger<CategoryService> logger)
+        public CategoryService(ICategoryRepository repository, IValidator<CategoryDto> validator, ILogger<CategoryService> logger, ITimeZoneService timeZoneService)
         {
             _repository = repository;
             _validator = validator;
             _logger = logger;
+            _timeZoneService = timeZoneService;
+        }
+
+        public async Task<OperationResult<Dictionary<int, int>>> GetUsageAsync(int days = 90)
+        {
+            var since = _timeZoneService.GetNowInUtc().AddDays(-Math.Clamp(days, 1, 365));
+            var counts = await _repository.GetUsageCountsAsync(since);
+            return OperationResult<Dictionary<int, int>>.Ok(counts, OperationMessages.DataRetrieved);
         }
 
         public async Task<OperationResult<List<CategoryDto>>> GetAllAsync()
@@ -169,6 +178,28 @@ namespace MoneyTracker.Application.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating category");
+                return OperationResult<bool>.Fail(OperationMessages.UnexpectedError);
+            }
+        }
+
+        public async Task<OperationResult<bool>> SetHiddenAsync(int id, bool isHidden)
+        {
+            try
+            {
+                var existing = await _repository.GetByIdAsync(id);
+                if (existing is null)
+                    return OperationResult<bool>.Fail(OperationMessages.NotFound);
+
+                if (isHidden && existing.Children.Any())
+                    return OperationResult<bool>.Fail(OperationMessages.CategoryHideParent);
+
+                existing.IsHidden = isHidden;
+                await _repository.UpdateAsync(existing);
+                return OperationResult<bool>.Ok(true, isHidden ? OperationMessages.CategoryHidden : OperationMessages.CategoryVisible);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error changing category visibility");
                 return OperationResult<bool>.Fail(OperationMessages.UnexpectedError);
             }
         }

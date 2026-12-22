@@ -1,5 +1,6 @@
 ---
 name: mudblazor-ui-reviewer
+model: sonnet
 description: Use when reviewing Blazor/MudBlazor UI changes — dialog structure, auth form postbacks, branding, snackbar usage, nullable handling, MudBlazor parameter correctness, and Razor markup quality. Invoke before committing any .razor or .razor.cs change.
 ---
 

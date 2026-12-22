@@ -1,0 +1,9 @@
+Nuevo inicio de sesión
+
+Alguien entró a tu cuenta desde un dispositivo que no habíamos visto:
+Dispositivo: {{Device}}
+Ubicación aproximada: {{Location}}
+Fecha: {{SignedInAt}}
+
+Si fuiste tú, no tienes que hacer nada.
+¿No reconoces este acceso? Protege tu cuenta: {{SecurityUrl}}

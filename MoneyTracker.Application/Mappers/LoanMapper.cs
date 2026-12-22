@@ -6,8 +6,10 @@ namespace MoneyTracker.Application.Mappers
 {
     public static class LoanMapper
     {
-        public static LoanDto MapToDto(this Loan loan)
+        // `today` is the user's local day; without it the UTC day is used, which can be a day ahead in the evening.
+        public static LoanDto MapToDto(this Loan loan, DateTime? today = null)
         {
+            var day = (today ?? DateTime.UtcNow).Date;
             var interestAmount = Math.Round(loan.PrincipalAmount * loan.InterestRate / 100, 2);
             var totalOwed = loan.PrincipalAmount + interestAmount;
             var totalPaid = loan.Payments.Sum(p => p.Amount);
@@ -18,12 +20,12 @@ namespace MoneyTracker.Application.Mappers
                 : 100m;
             var isOverdue = loan.Status == LoanStatus.Active
                 && loan.DueDate.HasValue
-                && loan.DueDate.Value.Date < DateTime.UtcNow.Date;
+                && loan.DueDate.Value.Date < day;
             var installmentQuota = loan.NumberOfInstallments is > 0
                 ? Math.Round(totalOwed / loan.NumberOfInstallments.Value, 2)
                 : 0m;
 
-            var installmentDtos = BuildInstallmentDtos(loan, totalPaid);
+            var installmentDtos = BuildInstallmentDtos(loan, totalPaid, day);
 
             return new LoanDto
             {
@@ -55,7 +57,7 @@ namespace MoneyTracker.Application.Mappers
             };
         }
 
-        private static List<LoanInstallmentDto> BuildInstallmentDtos(Loan loan, decimal totalPaid)
+        private static List<LoanInstallmentDto> BuildInstallmentDtos(Loan loan, decimal totalPaid, DateTime day)
         {
             if (!loan.Installments.Any())
                 return new List<LoanInstallmentDto>();
@@ -64,7 +66,7 @@ namespace MoneyTracker.Application.Mappers
                 .OrderBy(i => i.InstallmentNumber)
                 .ToList();
 
-            var today = DateTime.UtcNow.Date;
+            var today = day;
             var result = new List<LoanInstallmentDto>();
 
             // Allocate total paid cumulatively across installments in order.
@@ -100,6 +102,7 @@ namespace MoneyTracker.Application.Mappers
         {
             Id = payment.Id,
             LoanId = payment.LoanId,
+            LoanContactName = payment.Loan?.ContactName,
             TransactionId = payment.TransactionId,
             TransactionName = payment.Transaction?.Name,
             TransactionDescription = payment.Transaction?.Description,

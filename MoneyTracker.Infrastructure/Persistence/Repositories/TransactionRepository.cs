@@ -106,16 +106,70 @@ public class TransactionRepository : ITransactionRepository
             await using var scope = _scopeFactory.CreateAsyncScope();
             var context = scope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
 
-            var entity = await context.Transaction.FindAsync(id);
-            if (entity is not null)
+            // Soft delete: the row and its attachments stay so the delete can be undone (RestoreAsync).
+            var entity = await context.Transaction.Include(t => t.Attachments).FirstOrDefaultAsync(t => t.Id == id);
+            if (entity is null) return;
+
+            var nowUtc = DateTime.UtcNow;
+            entity.IsDeleted = true;
+            entity.DeletedAt = nowUtc;
+            entity.UpdatedAt = nowUtc;
+            foreach (var attachment in entity.Attachments.Where(a => !a.IsDeleted))
             {
-                context.Transaction.Remove(entity);
-                await context.SaveChangesAsync();
+                attachment.IsDeleted = true;
+                attachment.DeletedAt = nowUtc;
             }
+            await context.SaveChangesAsync();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deleting transaction with ID: {Id}", id);
+            throw;
+        }
+    }
+
+    public async Task<List<Transaction>> RestoreAsync(int id)
+    {
+        try
+        {
+            var tenantId = _tenantContext.TenantId;
+            if (!tenantId.HasValue) return new List<Transaction>();
+
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var context = scope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
+
+            // The global filter hides deleted rows, so it is bypassed here and the tenant is checked by hand.
+            Task<Transaction?> FindDeleted(int txId) => context.Transaction
+                .IgnoreQueryFilters()
+                .Include(t => t.Attachments)
+                .FirstOrDefaultAsync(t => t.Id == txId && t.TenantId == tenantId.Value && t.IsDeleted);
+
+            var restored = new List<Transaction>();
+            var root = await FindDeleted(id);
+            if (root is null) return restored;
+            restored.Add(root);
+            if (root.TransferPairId.HasValue && await FindDeleted(root.TransferPairId.Value) is { } pair)
+                restored.Add(pair);
+
+            var nowUtc = DateTime.UtcNow;
+            foreach (var tx in restored)
+            {
+                // Only attachments removed together with the transaction come back.
+                foreach (var attachment in tx.Attachments.Where(a => a.IsDeleted && a.DeletedAt == tx.DeletedAt))
+                {
+                    attachment.IsDeleted = false;
+                    attachment.DeletedAt = null;
+                }
+                tx.IsDeleted = false;
+                tx.DeletedAt = null;
+                tx.UpdatedAt = nowUtc;
+            }
+            await context.SaveChangesAsync();
+            return restored;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error restoring transaction with ID: {Id}", id);
             throw;
         }
     }

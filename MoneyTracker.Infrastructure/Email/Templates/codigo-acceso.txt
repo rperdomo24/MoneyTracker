@@ -1,0 +1,6 @@
+Tu código de acceso: {{Code}}
+
+Escribe este código para terminar de iniciar sesión. Vence {{ExpiresAt}} ({{MinutesValid}} min).
+
+¿No fuiste tú? Alguien tiene tu contraseña. Cámbiala aquí: {{ResetUrl}}
+Nunca te pediremos este código por teléfono o chat.

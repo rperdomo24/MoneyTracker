@@ -7,7 +7,6 @@
 @using MoneyTracker.UI.Components.Shared.Navigation
 @using MoneyTracker.UI.Components.Shared.Selection
 @using MoneyTracker.UI.Helpers
-@using MoneyTracker.UI.Services.Print
 @inject ITransactionService TransactionService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -315,7 +314,13 @@
         if (selected.Count == 0) return;
         try
         {
-            var bytes = PrintService.GenerateReport(selected, "Selected Transactions");
+            var pdf = await PrintService.GenerateReportAsync(selected, "Selected Transactions");
+            if (!pdf.Success)
+            {
+                Snackbar.Add(pdf.Message, Severity.Error);
+                return;
+            }
+            var bytes = pdf.Data!;
             await JS.InvokeVoidAsync("downloadBinaryFile", $"transactions_{DateTime.Today:yyyy-MM-dd}.pdf", bytes);
         }
         catch

@@ -6,8 +6,6 @@ using MoneyTracker.Domain.Entities;
 using MoneyTracker.Infrastructure.Persistence;
 using MoneyTracker.Infrastructure.Services;
 using Moq;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Bmp;
 
 namespace MoneyTracker.Tests.Services
 {
@@ -131,17 +129,22 @@ namespace MoneyTracker.Tests.Services
                 currentUser.Object,
                 tenantContext.Object);
 
-            var result = await service.UpdateAvatarAsync("image/png", new byte[] { 10, 20, 30 });
+            var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
+
+            var result = await service.UpdateAvatarAsync("image/png", png);
 
             result.Success.Should().BeTrue();
             result.Data.Should().StartWith("data:image/png;base64,");
+
+            var junk = await service.UpdateAvatarAsync("image/png", new byte[] { 10, 20, 30 });
+            junk.Success.Should().BeFalse();
 
             await using var verificationScope = services.CreateAsyncScope();
             var db = verificationScope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
             var avatar = await db.UserAvatars.AsNoTracking().SingleOrDefaultAsync(a => a.UserId == userId);
             avatar.Should().NotBeNull();
             avatar!.ContentType.Should().Be("image/png");
-            avatar.Content.Should().Equal(new byte[] { 10, 20, 30 });
+            avatar.Content.Should().Equal(png);
         }
 
         [Fact]
@@ -169,7 +172,7 @@ namespace MoneyTracker.Tests.Services
         }
 
         [Fact]
-        public async Task UpdateAvatarAsync_WhenImageExceedsLimit_StoresCompressedJpeg()
+        public async Task UpdateAvatarAsync_WhenImageExceedsLimit_Fails()
         {
             var userId = Guid.NewGuid();
             var tenantId = Guid.NewGuid();
@@ -194,14 +197,8 @@ namespace MoneyTracker.Tests.Services
 
             var result = await service.UpdateAvatarAsync("image/png", largePng);
 
-            result.Success.Should().BeTrue();
-            result.Data.Should().StartWith("data:image/jpeg;base64,");
-
-            await using var verificationScope = services.CreateAsyncScope();
-            var db = verificationScope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
-            var avatar = await db.UserAvatars.AsNoTracking().SingleAsync(a => a.UserId == userId);
-            avatar.ContentType.Should().Be("image/jpeg");
-            avatar.SizeBytes.Should().BeLessThan(largePng.Length);
+            result.Success.Should().BeFalse();
+            result.Message.Should().Contain("too large");
         }
 
         private static ServiceProvider BuildServices(Guid tenantId, string dbName)
@@ -267,11 +264,9 @@ namespace MoneyTracker.Tests.Services
 
         private static byte[] CreateLargePngBytes()
         {
-            using var image = new Image<SixLabors.ImageSharp.PixelFormats.Rgba32>(1200, 1200);
-
-            using var ms = new MemoryStream();
-            image.Save(ms, new BmpEncoder());
-            return ms.ToArray();
+            var bytes = new byte[201 * 1024];
+            new byte[] { 0x89, 0x50, 0x4E, 0x47 }.CopyTo(bytes, 0);
+            return bytes;
         }
     }
 }

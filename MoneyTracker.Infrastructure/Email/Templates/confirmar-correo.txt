@@ -1,0 +1,6 @@
+Confirma tu correo
+
+Hola {{DisplayName}}, confirma que este correo es tuyo para activar tu cuenta:
+{{ConfirmUrl}}
+
+Si no creaste una cuenta en MoneyTracker, ignora este mensaje.

@@ -15,9 +15,27 @@ namespace MoneyTracker.Tests.Services
         private readonly Mock<ILoanRepository> _repo = new();
         private readonly Mock<ILogger<LoanService>> _logger = new();
 
-        private LoanService CreateService() => new(_repo.Object, _logger.Object);
+        private readonly Mock<MoneyTracker.Application.Interfaces.ITimeZoneService> _timeZone = new();
+
+        private LoanService CreateService() => new(_repo.Object, _logger.Object, _timeZone.Object);
 
         // ── GetAllAsync ────────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task GetAllAsync_FlagsOverdueByTheUsersLocalDay_NotTheUtcDay()
+        {
+            // 23:30 on Dec 20 local is already Dec 21 in UTC: a loan due Dec 20 is not overdue yet for the user.
+            _timeZone.Setup(t => t.GetLocalTimeInConfiguredTimeZone()).Returns(new DateTime(2026, 12, 20, 23, 30, 0));
+            var loan = new Loan { Id = 1, ContactName = "Ana", PrincipalAmount = 100m, StartDate = new DateTime(2026, 12, 1), DueDate = new DateTime(2026, 12, 20), Status = LoanStatus.Active, Payments = new List<LoanPayment>() };
+            _repo.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Loan> { loan });
+
+            var onTheDay = await CreateService().GetAllAsync();
+            onTheDay.Data!.Single().IsOverdue.Should().BeFalse();
+
+            _timeZone.Setup(t => t.GetLocalTimeInConfiguredTimeZone()).Returns(new DateTime(2026, 12, 21, 0, 5, 0));
+            var nextDay = await CreateService().GetAllAsync();
+            nextDay.Data!.Single().IsOverdue.Should().BeTrue();
+        }
 
         [Fact]
         public async Task GetAllAsync_ReturnsMappedLoans()
@@ -134,6 +152,84 @@ namespace MoneyTracker.Tests.Services
             result.Success.Should().BeFalse();
         }
 
+        [Fact]
+        public async Task CreateAsync_WithInstallments_SetsDueDateToLastInstallment()
+        {
+            var dto = new CreateLoanDto
+            {
+                ContactName = "Pedro",
+                PrincipalAmount = 600m,
+                StartDate = new DateTime(2026, 1, 1),
+                NumberOfInstallments = 6,
+                FirstPaymentDate = new DateTime(2026, 1, 15),
+                PaymentFrequency = PaymentFrequency.Monthly,
+                DueDate = new DateTime(2026, 12, 31)
+            };
+
+            var result = await CreateService().CreateAsync(dto);
+
+            result.Success.Should().BeTrue();
+            _repo.Verify(r => r.AddAsync(It.Is<Loan>(l => l.DueDate == new DateTime(2026, 6, 15))), Times.Once);
+        }
+
+        [Fact]
+        public async Task CreateAsync_WithoutInstallments_ClearsInstallmentFieldsAndKeepsDueDate()
+        {
+            var dto = new CreateLoanDto
+            {
+                ContactName = "Pedro",
+                PrincipalAmount = 600m,
+                StartDate = new DateTime(2026, 1, 1),
+                FirstPaymentDate = new DateTime(2026, 1, 15),
+                PaymentFrequency = PaymentFrequency.Weekly,
+                DueDate = new DateTime(2026, 4, 1)
+            };
+
+            var result = await CreateService().CreateAsync(dto);
+
+            result.Success.Should().BeTrue();
+            _repo.Verify(r => r.AddAsync(It.Is<Loan>(l =>
+                l.NumberOfInstallments == null &&
+                l.FirstPaymentDate == null &&
+                l.PaymentFrequency == null &&
+                l.DueDate == new DateTime(2026, 4, 1))), Times.Once);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_SwitchingToInstallments_DerivesDueDateFromLastInstallment()
+        {
+            var loan = new Loan
+            {
+                Id = 20,
+                ContactName = "Marta",
+                PrincipalAmount = 400m,
+                StartDate = new DateTime(2026, 1, 1),
+                DueDate = new DateTime(2026, 3, 1),
+                Status = LoanStatus.Active,
+                Payments = new List<LoanPayment>()
+            };
+            _repo.Setup(r => r.GetByIdAsync(20)).ReturnsAsync(loan);
+
+            var dto = new LoanDto
+            {
+                Id = 20,
+                ContactName = "Marta",
+                PrincipalAmount = 400m,
+                StartDate = new DateTime(2026, 1, 1),
+                NumberOfInstallments = 4,
+                FirstPaymentDate = new DateTime(2026, 2, 1),
+                PaymentFrequency = PaymentFrequency.Biweekly,
+                Status = LoanStatus.Active
+            };
+
+            var result = await CreateService().UpdateAsync(dto);
+
+            result.Success.Should().BeTrue();
+            // 4 biweekly installments starting Feb 1 → last on Feb 1 + 42 days
+            _repo.Verify(r => r.UpdateAsync(It.Is<Loan>(l => l.DueDate == new DateTime(2026, 3, 15))), Times.Once);
+            _repo.Verify(r => r.AddInstallmentsAsync(It.Is<List<LoanInstallment>>(i => i.Count == 4)), Times.Once);
+        }
+
         // ── AddPaymentAsync ────────────────────────────────────────────────────
 
         [Fact]
@@ -239,6 +335,163 @@ namespace MoneyTracker.Tests.Services
             var result = await CreateService().MarkPaidOffAsync(99);
 
             result.Success.Should().BeFalse();
+        }
+
+        // ── ForgiveAsync ───────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task ForgiveAsync_WhenActive_SetsForgivenAndAppendsReason()
+        {
+            var loan = new Loan
+            {
+                Id = 4,
+                ContactName = "Rosa",
+                PrincipalAmount = 300m,
+                Status = LoanStatus.Active,
+                Notes = "Initial note",
+                Payments = new List<LoanPayment>()
+            };
+            _repo.Setup(r => r.GetByIdAsync(4)).ReturnsAsync(loan);
+            _repo.Setup(r => r.UpdateAsync(It.IsAny<Loan>())).Returns(Task.CompletedTask);
+
+            var result = await CreateService().ForgiveAsync(4, "  Family help  ");
+
+            result.Success.Should().BeTrue();
+            _repo.Verify(r => r.UpdateAsync(It.Is<Loan>(l =>
+                l.Status == LoanStatus.Forgiven &&
+                l.Notes!.StartsWith("Initial note") &&
+                l.Notes.Contains("Family help"))), Times.Once);
+        }
+
+        [Fact]
+        public async Task ForgiveAsync_WhenNotFound_ReturnsFailResult()
+        {
+            _repo.Setup(r => r.GetByIdAsync(It.IsAny<int>())).ReturnsAsync((Loan?)null);
+
+            var result = await CreateService().ForgiveAsync(99, null);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(OperationMessages.NotFound);
+        }
+
+        [Fact]
+        public async Task ForgiveAsync_WhenNotActive_ReturnsFailResult()
+        {
+            var loan = new Loan { Id = 5, ContactName = "Tom", Status = LoanStatus.PaidOff, Payments = new List<LoanPayment>() };
+            _repo.Setup(r => r.GetByIdAsync(5)).ReturnsAsync(loan);
+
+            var result = await CreateService().ForgiveAsync(5, "reason");
+
+            result.Success.Should().BeFalse();
+            _repo.Verify(r => r.UpdateAsync(It.IsAny<Loan>()), Times.Never);
+        }
+
+        // ── GetPaymentByTransactionIdAsync ─────────────────────────────────────
+
+        [Fact]
+        public async Task GetPaymentByTransactionIdAsync_WhenLinked_ReturnsMappedPayment()
+        {
+            var payment = new LoanPayment
+            {
+                Id = 3,
+                LoanId = 5,
+                Loan = new Loan { Id = 5, ContactName = "Ana" },
+                TransactionId = 40,
+                Amount = 25m
+            };
+            _repo.Setup(r => r.GetPaymentByTransactionIdAsync(40)).ReturnsAsync(payment);
+
+            var result = await CreateService().GetPaymentByTransactionIdAsync(40);
+
+            result.Success.Should().BeTrue();
+            result.Data.Should().NotBeNull();
+            result.Data!.LoanContactName.Should().Be("Ana");
+            result.Data.Amount.Should().Be(25m);
+        }
+
+        [Fact]
+        public async Task GetPaymentByTransactionIdAsync_WhenNotLinked_ReturnsNullData()
+        {
+            _repo.Setup(r => r.GetPaymentByTransactionIdAsync(41)).ReturnsAsync((LoanPayment?)null);
+
+            var result = await CreateService().GetPaymentByTransactionIdAsync(41);
+
+            result.Success.Should().BeTrue();
+            result.Data.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task GetPaymentByTransactionIdAsync_WhenRepositoryThrows_ReturnsFailResult()
+        {
+            _repo.Setup(r => r.GetPaymentByTransactionIdAsync(It.IsAny<int>())).ThrowsAsync(new Exception("boom"));
+
+            var result = await CreateService().GetPaymentByTransactionIdAsync(42);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(OperationMessages.UnexpectedError);
+        }
+
+        // ── ReopenAsync ────────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task ReopenAsync_WhenClosed_SetsActive()
+        {
+            var loan = new Loan { Id = 6, ContactName = "Eva", Status = LoanStatus.Forgiven, Payments = new List<LoanPayment>() };
+            _repo.Setup(r => r.GetByIdAsync(6)).ReturnsAsync(loan);
+            _repo.Setup(r => r.UpdateAsync(It.IsAny<Loan>())).Returns(Task.CompletedTask);
+
+            var result = await CreateService().ReopenAsync(6);
+
+            result.Success.Should().BeTrue();
+            _repo.Verify(r => r.UpdateAsync(It.Is<Loan>(l => l.Status == LoanStatus.Active)), Times.Once);
+        }
+
+        [Fact]
+        public async Task ReopenAsync_WhenAlreadyActive_ReturnsFailResult()
+        {
+            var loan = new Loan { Id = 7, ContactName = "Leo", Status = LoanStatus.Active, Payments = new List<LoanPayment>() };
+            _repo.Setup(r => r.GetByIdAsync(7)).ReturnsAsync(loan);
+
+            var result = await CreateService().ReopenAsync(7);
+
+            result.Success.Should().BeFalse();
+            _repo.Verify(r => r.UpdateAsync(It.IsAny<Loan>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task AddPaymentAsync_ToForgivenLoan_ReturnsFailResult()
+        {
+            var loan = new Loan { Id = 8, ContactName = "Ivan", PrincipalAmount = 100m, Status = LoanStatus.Forgiven, Payments = new List<LoanPayment>() };
+            _repo.Setup(r => r.GetByIdAsync(8)).ReturnsAsync(loan);
+
+            var result = await CreateService().AddPaymentAsync(new AddLoanPaymentDto { LoanId = 8, Amount = 10m, Date = DateTime.UtcNow });
+
+            result.Success.Should().BeFalse();
+            _repo.Verify(r => r.AddPaymentAsync(It.IsAny<LoanPayment>()), Times.Never);
+        }
+
+        // ── RestorePaymentAsync ────────────────────────────────────────────────
+
+        [Fact]
+        public async Task RestorePaymentAsync_WhenDeletedPaymentExists_RestoresIt()
+        {
+            _repo.Setup(r => r.RestorePaymentAsync(10)).ReturnsAsync(true);
+
+            var result = await CreateService().RestorePaymentAsync(10);
+
+            result.Success.Should().BeTrue();
+            result.Message.Should().Be(OperationMessages.Restored);
+        }
+
+        [Fact]
+        public async Task RestorePaymentAsync_WhenNothingToRestore_ReturnsNotFound()
+        {
+            _repo.Setup(r => r.RestorePaymentAsync(99)).ReturnsAsync(false);
+
+            var result = await CreateService().RestorePaymentAsync(99);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(OperationMessages.NotFound);
         }
 
         // ── DeletePaymentAsync ─────────────────────────────────────────────────

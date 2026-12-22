@@ -27,6 +27,7 @@ namespace MoneyTracker.Application.Services
         private readonly ICategoryService _categoryService;
         private readonly ISystemCategoryResolver _systemCategoryResolver;
         private readonly ITransactionRuleService _ruleService;
+        private readonly ILoanRepository _loanRepository;
 
         public TransactionService(
             ITransactionRepository repository,
@@ -39,7 +40,8 @@ namespace MoneyTracker.Application.Services
             ICategoryRepository categoryRepository,
             ICategoryService categoryService,
             ISystemCategoryResolver systemCategoryResolver,
-            ITransactionRuleService ruleService)
+            ITransactionRuleService ruleService,
+            ILoanRepository loanRepository)
         {
             _repository = repository;
             _accountRepository = accountRepository;
@@ -51,6 +53,7 @@ namespace MoneyTracker.Application.Services
             _categoryService = categoryService;
             _systemCategoryResolver = systemCategoryResolver;
             _ruleService = ruleService;
+            _loanRepository = loanRepository;
         }
 
         public async Task<OperationResult<List<TransactionDto>>> GetAllAsync()
@@ -131,6 +134,7 @@ namespace MoneyTracker.Application.Services
                 transaction.CreatedAt = _timeZoneService.GetNowInUtc();
 
                 await _repository.AddAsync(transaction);
+                dto.Id = transaction.Id;
 
                 var balanceResult = await UpdateAccountBalanceOnlyAsync(transaction.AccountId, transaction.Amount);
                 if (!balanceResult.Success)
@@ -200,6 +204,35 @@ namespace MoneyTracker.Application.Services
             {
                 _logger.LogError(ex, OperationMessages.UnexpectedError);
                 return OperationResult<bool>.Fail(OperationMessages.UnexpectedError);
+            }
+        }
+
+        public async Task<OperationResult<TransactionDto?>> FindTransferMatchAsync(int accountId, decimal amount, DateTime dateLocal)
+        {
+            try
+            {
+                var localDay = dateLocal.Date;
+                var fromUtc = _timeZoneService.ConvertToUtc(localDay.AddDays(-1));
+                var toUtc = _timeZoneService.ConvertToUtc(localDay.AddDays(2));
+
+                var candidates = await _repository.GetFilteredAsync(
+                    fromUtc,
+                    toUtc,
+                    new List<int> { accountId },
+                    new List<int>(),
+                    skipSorting: true);
+
+                var match = candidates
+                    .Where(t => t.TransferPairId.HasValue && Math.Abs(t.Amount) == Math.Abs(amount))
+                    .Select(t => t.MapToDto(_timeZoneService))
+                    .FirstOrDefault();
+
+                return OperationResult<TransactionDto?>.Ok(match);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, OperationMessages.UnexpectedError);
+                return OperationResult<TransactionDto?>.Fail(OperationMessages.UnexpectedError);
             }
         }
 
@@ -295,6 +328,7 @@ namespace MoneyTracker.Application.Services
                 if (existing is null)
                     return OperationResult<bool>.Fail(OperationMessages.NotFound);
 
+                await _loanRepository.DeletePaymentsByTransactionIdAsync(id);
                 await _repository.DeleteAsync(id);
 
                 var revertResult = await UpdateAccountBalanceOnlyAsync(existing.AccountId, -existing.Amount);
@@ -302,6 +336,33 @@ namespace MoneyTracker.Application.Services
                     return OperationResult<bool>.Fail(revertResult.Message ?? "Error reverting account balance");
 
                 return OperationResult<bool>.Ok(true, OperationMessages.Deleted);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, OperationMessages.UnexpectedError);
+                return OperationResult<bool>.Fail(OperationMessages.UnexpectedError);
+            }
+        }
+
+        // Undo of DeleteAsync / DeleteTransferAsync: brings the row (and its transfer pair) back and re-applies its amount to the balance.
+        public async Task<OperationResult<bool>> RestoreAsync(int id)
+        {
+            try
+            {
+                var restored = await _repository.RestoreAsync(id);
+                if (restored.Count == 0)
+                    return OperationResult<bool>.Fail(OperationMessages.NotFound);
+
+                await _loanRepository.RestorePaymentsByTransactionIdAsync(id);
+
+                foreach (var transaction in restored)
+                {
+                    var balanceResult = await UpdateAccountBalanceOnlyAsync(transaction.AccountId, transaction.Amount);
+                    if (!balanceResult.Success)
+                        return OperationResult<bool>.Fail(balanceResult.Message ?? "Error updating account balance");
+                }
+
+                return OperationResult<bool>.Ok(true, OperationMessages.Restored);
             }
             catch (Exception ex)
             {
@@ -541,8 +602,10 @@ namespace MoneyTracker.Application.Services
                 return filtered.ToList();
             }
 
+            // Newest local day first, then newest registered: manual entries are saved at local midnight but imports
+            // keep their real time, so sorting by the full Date would push every imported row above the day's others.
             return filtered
-                .OrderByDescending(t => t.Date)
+                .OrderByDescending(t => t.Date.Date)
                 .ThenByDescending(t => t.CreatedAt)
                 .ToList();
         }

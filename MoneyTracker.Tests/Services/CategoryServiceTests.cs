@@ -4,6 +4,7 @@ using FluentValidation.Results;
 using Microsoft.Extensions.Logging;
 using MoneyTracker.Application.Common;
 using MoneyTracker.Application.DTOs;
+using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Application.Services;
 using MoneyTracker.Domain.Const;
 using MoneyTracker.Domain.Entities;
@@ -19,7 +20,37 @@ namespace MoneyTracker.Tests.Services
         private readonly Mock<IValidator<CategoryDto>> _validator = new();
         private readonly Mock<ILogger<CategoryService>> _logger = new();
 
-        private CategoryService CreateService() => new(_repo.Object, _validator.Object, _logger.Object);
+        private readonly Mock<ITimeZoneService> _timeZone = new();
+        private CategoryService CreateService() => new(_repo.Object, _validator.Object, _logger.Object, _timeZone.Object);
+
+        [Fact]
+        public async Task GetUsageAsync_AsksTheRepositoryForTheLastNinetyDaysAndReturnsTheCounts()
+        {
+            var now = new DateTime(2026, 12, 21, 12, 0, 0, DateTimeKind.Utc);
+            _timeZone.Setup(x => x.GetNowInUtc()).Returns(now);
+            _repo.Setup(x => x.GetUsageCountsAsync(now.AddDays(-90))).ReturnsAsync(new Dictionary<int, int> { [4] = 7 });
+
+            var result = await CreateService().GetUsageAsync();
+
+            result.Success.Should().BeTrue();
+            result.Data.Should().BeEquivalentTo(new Dictionary<int, int> { [4] = 7 });
+        }
+
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(-5, 1)]
+        [InlineData(9999, 365)]
+        public async Task GetUsageAsync_ClampsTheWindowBetweenOneDayAndOneYear(int asked, int used)
+        {
+            var now = new DateTime(2026, 12, 21, 12, 0, 0, DateTimeKind.Utc);
+            _timeZone.Setup(x => x.GetNowInUtc()).Returns(now);
+            _repo.Setup(x => x.GetUsageCountsAsync(now.AddDays(-used))).ReturnsAsync(new Dictionary<int, int>());
+
+            var result = await CreateService().GetUsageAsync(asked);
+
+            result.Success.Should().BeTrue();
+            _repo.Verify(x => x.GetUsageCountsAsync(now.AddDays(-used)), Times.Once);
+        }
 
         [Fact]
         public async Task GetAllWithChildAsync_WhenIncludeSystemFalse_HidesSystemCategoriesButKeepsUncategorized()
@@ -199,6 +230,29 @@ namespace MoneyTracker.Tests.Services
 
             result.Success.Should().BeFalse();
             result.Message.Should().Be(OperationMessages.NotFound);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_PersistsIsHiddenFlag()
+        {
+            _validator.Setup(x => x.ValidateAsync(It.IsAny<CategoryDto>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ValidationResult());
+            _repo.Setup(x => x.GetByIdAsync(1))
+                .ReturnsAsync(new Category { Id = 1, Name = "Food", Type = CategoryTypeEnum.Expense, Icon = "Restaurant", IsHidden = false });
+            _repo.Setup(x => x.ExistsAsync(It.IsAny<string>(), It.IsAny<int?>())).ReturnsAsync(false);
+            var svc = CreateService();
+
+            var result = await svc.UpdateAsync(new CategoryDto
+            {
+                Id = 1,
+                Name = "Food",
+                Type = CategoryTypeEnum.Expense,
+                Icon = CategoryIcon.Restaurant,
+                IsHidden = true
+            });
+
+            result.Success.Should().BeTrue();
+            _repo.Verify(x => x.UpdateAsync(It.Is<Category>(c => c.Id == 1 && c.IsHidden)), Times.Once);
         }
 
         [Fact]
@@ -471,5 +525,50 @@ namespace MoneyTracker.Tests.Services
             result.Message.Should().Be(OperationMessages.Deleted);
             _repo.Verify(x => x.DeleteAsync(1), Times.Once);
         }
-    }
+
+        [Fact]
+        public async Task SetHiddenAsync_WhenCategoryExists_UpdatesFlagAndPersists()
+        {
+            var category = new Category { Id = 1, Name = "Food", Type = CategoryTypeEnum.Expense, Icon = "Restaurant", IsHidden = false };
+            _repo.Setup(x => x.GetByIdAsync(1)).ReturnsAsync(category);
+            var svc = CreateService();
+
+            var result = await svc.SetHiddenAsync(1, true);
+
+            result.Success.Should().BeTrue();
+            result.Message.Should().Be(OperationMessages.CategoryHidden);
+            category.IsHidden.Should().BeTrue();
+            _repo.Verify(x => x.UpdateAsync(category), Times.Once);
+        }
+
+        [Fact]
+        public async Task SetHiddenAsync_WhenCategoryNotFound_Fails()
+        {
+            _repo.Setup(x => x.GetByIdAsync(99)).ReturnsAsync((Category?)null);
+            var svc = CreateService();
+
+            var result = await svc.SetHiddenAsync(99, true);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(OperationMessages.NotFound);
+            _repo.Verify(x => x.UpdateAsync(It.IsAny<Category>()), Times.Never);
+        }
+        [Fact]
+        public async Task SetHiddenAsync_WhenCategoryHasChildren_FailsAndDoesNotPersist()
+        {
+            var parent = new Category
+            {
+                Id = 1, Name = "Food", Type = CategoryTypeEnum.Expense, Icon = "Restaurant",
+                Children = new List<Category> { new() { Id = 2, Name = "Groceries", Type = CategoryTypeEnum.Expense, Icon = "Restaurant", ParentId = 1 } }
+            };
+            _repo.Setup(x => x.GetByIdAsync(1)).ReturnsAsync(parent);
+            var svc = CreateService();
+
+            var result = await svc.SetHiddenAsync(1, true);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(OperationMessages.CategoryHideParent);
+            parent.IsHidden.Should().BeFalse();
+            _repo.Verify(x => x.UpdateAsync(It.IsAny<Category>()), Times.Never);
+        }    }
 }

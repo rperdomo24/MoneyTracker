@@ -11,6 +11,12 @@ namespace MoneyTracker.Infrastructure.Services
 {
     public class VerificationCodeService : IVerificationCodeService
     {
+        // Codes per user and purpose in 24 h; with 3 tries each this bounds OTP guessing.
+        private const int MaxCodesPerDay = 15;
+
+        // shortcut: one API instance. The lock stops parallel guesses from sharing one attempt; use a DB increment if the API scales out.
+        private static readonly SemaphoreSlim[] VerifyLocks = Enumerable.Range(0, 32).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+
         private readonly MoneyTrackerDbContext _dbContext;
         private readonly IErrorLogService _errorLogService;
 
@@ -46,6 +52,15 @@ namespace MoneyTracker.Infrastructure.Services
                     var seconds = (int)Math.Ceiling((latestActive.ResendAvailableAtUtc - now).TotalSeconds);
                     await _errorLogService.LogMessageAsync($"OTP resend blocked for purpose '{purpose}'. Cooldown: {seconds} seconds.", "Warning", "OtpCooldown");
                     return OperationResult<VerificationCodeIssueDto>.Fail($"Please wait {seconds} seconds before requesting another code.");
+                }
+
+                var since = now.AddDays(-1);
+                var issuedToday = await _dbContext.UserVerificationCodes
+                    .CountAsync(x => x.UserId == userId && x.TenantId == tenantId && x.Purpose == purpose && x.CreatedAtUtc > since);
+                if (issuedToday >= MaxCodesPerDay)
+                {
+                    await _errorLogService.LogMessageAsync($"OTP daily limit reached for purpose '{purpose}'.", "Warning", "OtpLimit");
+                    return OperationResult<VerificationCodeIssueDto>.Fail("Too many codes requested. Try again tomorrow.");
                 }
 
                 if (latestActive is not null)
@@ -101,6 +116,8 @@ namespace MoneyTracker.Infrastructure.Services
             string purpose,
             string code)
         {
+            var gate = VerifyLocks[(userId.GetHashCode() & int.MaxValue) % VerifyLocks.Length];
+            await gate.WaitAsync();
             try
             {
                 var now = DateTime.UtcNow;
@@ -197,6 +214,10 @@ namespace MoneyTracker.Infrastructure.Services
             {
                 await _errorLogService.LogExceptionAsync(ex, $"OTP verify failed for purpose '{purpose}'.");
                 throw;
+            }
+            finally
+            {
+                gate.Release();
             }
         }
 

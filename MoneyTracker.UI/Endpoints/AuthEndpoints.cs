@@ -1,16 +1,23 @@
-using FluentValidation;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
+using MoneyTracker.ApiClient.Services;
 using MoneyTracker.Application.Constants;
-using MoneyTracker.Application.Constants.Configuration;
-using MoneyTracker.Application.DTOs.Auth;
-using MoneyTracker.Application.Interfaces;
+using MoneyTracker.UI.Services.Auth;
 
 namespace MoneyTracker.UI.Endpoints
 {
+    // Form endpoints of the Blazor frontend. Credentials are verified by MoneyTracker.Api; this host only keeps the
+    // browser session (auth cookie + server-side API tokens) and redirects.
     public static class AuthEndpoints
     {
+        private const string ChallengeCookie = "mt_login_challenge";
+        private const string InfoOtpSent = "A verification code was sent to your email.";
+        private const string AccountCreatedUrl = "/login?info=Account%20created%20successfully.%20You%20can%20sign%20in.";
+
         public static WebApplication MapAuthEndpoints(this WebApplication app)
         {
             var authGroup = app.MapGroup("/auth");
@@ -20,35 +27,24 @@ namespace MoneyTracker.UI.Endpoints
                 [FromForm] string password,
                 [FromForm] bool rememberMe,
                 [FromForm] string? returnUrl,
-                HttpRequest request,
-                ILoginService loginService,
-                IErrorLogService errorLogService,
-                IAuthAuditService authAuditService,
-                IValidator<LoginRequestDto> validator) =>
+                HttpContext http,
+                ApiAuthClient auth,
+                SessionTokenStore sessions) =>
             {
-                var dto = new LoginRequestDto { Email = email, Password = password, RememberMe = rememberMe };
-                var validation = await validator.ValidateAsync(dto);
-                if (!validation.IsValid)
+                var result = await auth.LoginAsync(email, password);
+                if (!result.Success)
                 {
-                    var error = string.Join(" ", validation.Errors.Select(x => x.ErrorMessage).Distinct());
-                    await LogHandledAsync(errorLogService, $"Login validation failed. {error}");
-                    await LogAuthAuditAsync(authAuditService, request, AuthAuditConstants.LoginPassword, false, "ValidationFailed", null, null, null);
-                    return Results.LocalRedirect(BuildLoginUrl(returnUrl, error, null));
+                    if (result.Message == ServiceMessages.EmailNotConfirmed)
+                        return Results.LocalRedirect($"/verify-email-pending?email={Uri.EscapeDataString(email.Trim().ToLowerInvariant())}&error={Uri.EscapeDataString(result.Message)}");
+                    return Results.LocalRedirect(BuildLoginUrl(returnUrl, result.Message, null));
                 }
 
-                var result = await loginService.LoginAsync(email, password, rememberMe, ExtractContext(request));
-                if (!result.Success)
-                    return Results.LocalRedirect(BuildLoginUrl(returnUrl, "An unexpected error occurred. Please try again.", null));
+                // Two-step verification is off for this user: the API already returned the tokens.
+                if (result.Data!.Tokens is { } tokens)
+                    return await SignInAsync(http, sessions, tokens, rememberMe, returnUrl);
 
-                var data = result.Data!;
-                if (data.EmailNotConfirmed)
-                    return Results.LocalRedirect($"/verify-email-pending?email={Uri.EscapeDataString(data.EmailForPendingPage ?? string.Empty)}&error={Uri.EscapeDataString("Email confirmation is required before sign in.")}");
-                if (data.RequiresOtp)
-                    return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, null, "A verification code was sent to your email.", data.OtpExpiresAtUtc));
-                if (data.SignedIn)
-                    return Results.LocalRedirect(SafeReturnUrl(returnUrl));
-
-                return Results.LocalRedirect(BuildLoginUrl(returnUrl, data.ErrorMessage, null));
+                SetChallenge(http, result.Data.ChallengeToken);
+                return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, null, InfoOtpSent, result.Data.OtpExpiresAtUtc));
             }).AllowAnonymous();
 
             authGroup.MapPost("/login-otp", async (
@@ -56,75 +52,61 @@ namespace MoneyTracker.UI.Endpoints
                 [FromForm] bool rememberMe,
                 [FromForm] string? returnUrl,
                 [FromForm] string? expiresAtUtc,
-                HttpRequest request,
-                ILoginOtpService loginOtpService,
-                IErrorLogService errorLogService,
-                IAuthAuditService authAuditService,
-                IValidator<LoginOtpRequestDto> validator) =>
+                HttpContext http,
+                ApiAuthClient auth,
+                SessionTokenStore sessions) =>
             {
-                var dto = new LoginOtpRequestDto { Code = code };
-                var validation = await validator.ValidateAsync(dto);
-                if (!validation.IsValid)
+                var challenge = http.Request.Cookies[ChallengeCookie];
+                if (string.IsNullOrEmpty(challenge))
+                    return Results.LocalRedirect(BuildLoginUrl(returnUrl, ServiceMessages.SessionExpired, null));
+
+                var result = await auth.VerifyOtpAsync(challenge, code);
+                if (!result.Success)
                 {
-                    var error = string.Join(" ", validation.Errors.Select(x => x.ErrorMessage).Distinct());
-                    await LogHandledAsync(errorLogService, $"OTP validation failed. {error}");
-                    await LogAuthAuditAsync(authAuditService, request, AuthAuditConstants.LoginOtpVerify, false, "ValidationFailed", null, null, null);
-                    return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, error, null, ParseUtc(expiresAtUtc)));
+                    if (result.Message == ServiceMessages.SessionExpired)
+                    {
+                        http.Response.Cookies.Delete(ChallengeCookie);
+                        return Results.LocalRedirect(BuildLoginUrl(returnUrl, result.Message, null));
+                    }
+                    return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, result.Message, null, ParseUtc(expiresAtUtc)));
                 }
 
-                var result = await loginOtpService.VerifyOtpAsync(code, rememberMe, ExtractContext(request));
-                if (!result.Success)
-                    return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, "An unexpected error occurred.", null, ParseUtc(expiresAtUtc)));
-
-                var data = result.Data!;
-                if (data.SessionExpired)
-                    return Results.LocalRedirect(BuildLoginUrl(returnUrl, "Session expired. Please sign in again.", null));
-                if (data.SignedIn)
-                    return Results.LocalRedirect(SafeReturnUrl(returnUrl));
-
-                return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, data.ErrorMessage, null, ParseUtc(expiresAtUtc)));
+                http.Response.Cookies.Delete(ChallengeCookie);
+                return await SignInAsync(http, sessions, result.Data!, rememberMe, returnUrl);
             }).AllowAnonymous();
 
             authGroup.MapPost("/login-otp/resend", async (
                 [FromForm] bool rememberMe,
                 [FromForm] string? returnUrl,
-                HttpRequest request,
-                ILoginOtpService loginOtpService) =>
+                HttpContext http,
+                ApiAuthClient auth) =>
             {
-                var result = await loginOtpService.ResendOtpAsync(ExtractContext(request));
+                var challenge = http.Request.Cookies[ChallengeCookie];
+                if (string.IsNullOrEmpty(challenge))
+                    return Results.LocalRedirect(BuildLoginUrl(returnUrl, ServiceMessages.SessionExpired, null));
+
+                var result = await auth.ResendOtpAsync(challenge);
                 if (!result.Success)
-                    return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, "An unexpected error occurred.", null, null));
+                {
+                    if (result.Message == ServiceMessages.SessionExpired)
+                        return Results.LocalRedirect(BuildLoginUrl(returnUrl, result.Message, null));
+                    return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, result.Message, null, null));
+                }
 
-                var data = result.Data!;
-                if (data.SessionExpired)
-                    return Results.LocalRedirect(BuildLoginUrl(returnUrl, "Session expired. Please sign in again.", null));
-                if (data.ErrorMessage is not null)
-                    return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, data.ErrorMessage, null, null));
-
-                return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, null, "A verification code was sent to your email.", data.OtpExpiresAtUtc));
+                SetChallenge(http, result.Data!.ChallengeToken);
+                return Results.LocalRedirect(BuildOtpUrl(returnUrl, rememberMe, null, InfoOtpSent, result.Data.OtpExpiresAtUtc));
             }).AllowAnonymous();
 
             authGroup.MapPost("/resend-confirmation", async (
                 [FromForm] string email,
-                HttpRequest request,
-                IEmailConfirmationService emailConfirmationService,
-                IErrorLogService errorLogService,
-                IOptions<ApplicationSettings> applicationOptions,
-                IHostEnvironment hostEnvironment) =>
+                ApiAuthClient auth) =>
             {
                 var normalizedEmail = email.Trim().ToLowerInvariant();
-                var baseUrl = DetermineBaseUrl(request, applicationOptions.Value, hostEnvironment);
-                if (baseUrl is null)
-                {
-                    await LogHandledAsync(errorLogService, "Confirmation email could not be prepared because PublicBaseUrl is missing.");
-                    return Results.LocalRedirect($"/verify-email-pending?email={Uri.EscapeDataString(normalizedEmail)}&error={Uri.EscapeDataString("PublicBaseUrl must be configured before sending confirmation emails.")}");
-                }
-
-                var result = await emailConfirmationService.ResendConfirmationEmailAsync(normalizedEmail, baseUrl);
+                var result = await auth.ResendConfirmationAsync(normalizedEmail);
                 if (!result.Success)
                     return Results.LocalRedirect($"/verify-email-pending?email={Uri.EscapeDataString(normalizedEmail)}&error={Uri.EscapeDataString(result.Message)}");
 
-                if (result.Data == true)
+                if (result.Data?.AlreadyConfirmed == true)
                     return Results.LocalRedirect(BuildLoginUrl(null, null, "Email already confirmed. You can sign in."));
 
                 return Results.LocalRedirect($"/verify-email-pending?email={Uri.EscapeDataString(normalizedEmail)}&info={Uri.EscapeDataString("If the email exists, a confirmation link was sent.")}");
@@ -135,38 +117,12 @@ namespace MoneyTracker.UI.Endpoints
                 [FromForm] string email,
                 [FromForm] string password,
                 [FromForm] string confirmPassword,
-                IUserRegistrationService userRegistrationService,
-                IErrorLogService errorLogService,
-                IOptions<ApplicationSettings> applicationOptions,
-                IValidator<RegisterRequestDto> validator) =>
+                ApiAuthClient auth) =>
             {
-                if (!applicationOptions.Value.EnablePublicRegistration)
-                {
-                    await LogHandledAsync(errorLogService, "Public registration attempt rejected because it is disabled by configuration.");
-                    return Results.LocalRedirect(BuildRegisterUrl(null, null, "Public registration is currently disabled.", null));
-                }
-
-                var dto = new RegisterRequestDto { DisplayName = displayName, Email = email, Password = password, ConfirmPassword = confirmPassword };
-                var validation = await validator.ValidateAsync(dto);
-                if (!validation.IsValid)
-                {
-                    var error = string.Join(" ", validation.Errors.Select(x => x.ErrorMessage).Distinct());
-                    await LogHandledAsync(errorLogService, $"Public registration validation failed. {error}");
-                    return Results.LocalRedirect(BuildRegisterUrl(displayName, email, error, null));
-                }
-
-                var normalizedEmail = email.Trim().ToLowerInvariant();
-                if (await userRegistrationService.UserExistsAsync(normalizedEmail))
-                {
-                    await LogHandledAsync(errorLogService, $"Public registration skipped because {MaskEmail(normalizedEmail)} already has an account.");
-                    return Results.LocalRedirect($"/login?info={Uri.EscapeDataString("This email already has an account. Please sign in.")}");
-                }
-
-                var result = await userRegistrationService.RegisterPublicAsync(displayName, normalizedEmail, password);
-                if (!result.Success)
-                    return Results.LocalRedirect(BuildRegisterUrl(displayName, email, result.Message, null));
-
-                return Results.LocalRedirect("/login?info=Account%20created%20successfully.%20You%20can%20sign%20in.");
+                var result = await auth.RegisterAsync(displayName, email, password, confirmPassword);
+                return result.Success
+                    ? Results.LocalRedirect(AccountCreatedUrl)
+                    : Results.LocalRedirect(BuildRegisterUrl(displayName, email, result.Message));
             }).AllowAnonymous();
 
             authGroup.MapPost("/invite-register", async (
@@ -174,55 +130,25 @@ namespace MoneyTracker.UI.Endpoints
                 [FromForm] string displayName,
                 [FromForm] string password,
                 [FromForm] string confirmPassword,
-                IUserRegistrationService userRegistrationService,
-                IUserInvitationService userInvitationService,
-                IErrorLogService errorLogService,
-                IValidator<AcceptInvitationRequestDto> validator) =>
+                ApiAuthClient auth) =>
             {
-                var dto = new AcceptInvitationRequestDto { Token = token, DisplayName = displayName, Password = password, ConfirmPassword = confirmPassword };
-                var validation = await validator.ValidateAsync(dto);
-                if (!validation.IsValid)
-                {
-                    var error = string.Join(" ", validation.Errors.Select(x => x.ErrorMessage).Distinct());
-                    await LogHandledAsync(errorLogService, $"Invite registration validation failed. {error}");
-                    return Results.LocalRedirect($"/invite/register?token={Uri.EscapeDataString(token)}&error={Uri.EscapeDataString(error)}");
-                }
-
-                var invitationResult = await userInvitationService.GetValidInvitationAsync(token);
-                if (!invitationResult.Success || invitationResult.Data is null)
-                {
-                    await LogHandledAsync(errorLogService, $"Invite registration failed because invitation token was invalid. {invitationResult.Message}");
-                    return Results.LocalRedirect($"/invite/register?token={Uri.EscapeDataString(token)}&error={Uri.EscapeDataString(invitationResult.Message)}");
-                }
-
-                var normalizedEmail = invitationResult.Data.Email.Trim().ToLowerInvariant();
-                if (await userRegistrationService.UserExistsAsync(normalizedEmail))
-                {
-                    await LogHandledAsync(errorLogService, $"Invite registration skipped because {MaskEmail(normalizedEmail)} already has an account.");
-                    return Results.LocalRedirect($"/login?info={Uri.EscapeDataString("This invitation email already has an account. Please sign in.")}");
-                }
-
-                var result = await userRegistrationService.RegisterFromInvitationAsync(displayName, password, invitationResult.Data);
-                if (!result.Success)
-                    return Results.LocalRedirect($"/invite/register?token={Uri.EscapeDataString(token)}&error={Uri.EscapeDataString(result.Message)}");
-
-                return Results.LocalRedirect("/login?info=Account%20created%20successfully.%20You%20can%20sign%20in.");
+                var result = await auth.InviteRegisterAsync(token, displayName, password, confirmPassword);
+                return result.Success
+                    ? Results.LocalRedirect(AccountCreatedUrl)
+                    : Results.LocalRedirect($"/invite/register?token={Uri.EscapeDataString(token)}&error={Uri.EscapeDataString(result.Message)}");
             }).AllowAnonymous();
 
             authGroup.MapPost("/forgot-password", async (
                 [FromForm] string email,
-                IPasswordResetService passwordResetService) =>
+                ApiAuthClient auth) =>
             {
                 var normalizedEmail = email.Trim().ToLowerInvariant();
-                var result = await passwordResetService.InitiateResetAsync(normalizedEmail);
-
+                var result = await auth.ForgotPasswordAsync(normalizedEmail);
                 if (!result.Success)
                     return Results.LocalRedirect($"/forgot-password?error={Uri.EscapeDataString(result.Message)}");
 
-                if (result.Data != true)
-                    return Results.LocalRedirect("/forgot-password?info=If%20the%20account%20exists%2C%20a%20reset%20code%20was%20sent.");
-
-                return Results.LocalRedirect($"/reset-password?email={Uri.EscapeDataString(normalizedEmail)}&info={Uri.EscapeDataString("A reset code was sent to your email.")}");
+                // The API answers the same way whether or not the account exists, so this page does too.
+                return Results.LocalRedirect($"/reset-password?email={Uri.EscapeDataString(normalizedEmail)}&info={Uri.EscapeDataString("If the account exists, a reset code was sent to your email.")}");
             }).AllowAnonymous();
 
             authGroup.MapPost("/reset-password", async (
@@ -230,183 +156,107 @@ namespace MoneyTracker.UI.Endpoints
                 [FromForm] string code,
                 [FromForm] string newPassword,
                 [FromForm] string confirmPassword,
-                IPasswordResetService passwordResetService) =>
+                ApiAuthClient auth) =>
             {
-                var result = await passwordResetService.ResetPasswordAsync(email, code, newPassword, confirmPassword);
-
-                if (!result.Success)
-                    return Results.LocalRedirect($"/reset-password?email={Uri.EscapeDataString(email)}&error={Uri.EscapeDataString(result.Message)}");
-
-                if (result.Data != true)
-                    return Results.LocalRedirect("/login?info=Password%20updated%20if%20the%20account%20exists.");
-
-                return Results.LocalRedirect("/login?info=Password%20updated%20successfully.");
+                var result = await auth.ResetPasswordAsync(email, code, newPassword, confirmPassword);
+                return result.Success
+                    ? Results.LocalRedirect("/login?info=Password%20updated%20if%20the%20account%20exists.")
+                    : Results.LocalRedirect($"/reset-password?email={Uri.EscapeDataString(email)}&error={Uri.EscapeDataString(result.Message)}");
             }).AllowAnonymous();
 
             authGroup.MapGet("/logout", async (
-                HttpRequest request,
-                ISignOutService signOutService) =>
+                HttpContext http,
+                ApiAuthClient auth,
+                SessionTokenStore sessions) =>
             {
-                Guid? userId = null;
-                Guid? tenantId = null;
+                var sid = http.User.FindFirstValue(SessionTokenStore.SessionIdClaim);
+                var session = sessions.Get(sid);
+                sessions.Remove(sid);
+                if (session is not null)
+                    await auth.LogoutAsync(session.RefreshToken);
 
-                var userIdText = request.HttpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (Guid.TryParse(userIdText, out var parsedUserId))
-                    userId = parsedUserId;
-
-                var tenantIdText = request.HttpContext.User.FindFirst("tenant_id")?.Value;
-                if (Guid.TryParse(tenantIdText, out var parsedTenantId))
-                    tenantId = parsedTenantId;
-
-                await signOutService.SignOutAsync(userId, tenantId, ExtractContext(request));
+                await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 return Results.LocalRedirect("/login");
             }).AllowAnonymous();
 
             return app;
         }
 
-        private static RequestContextDto ExtractContext(HttpRequest request)
-        {
-            var forwardedFor = request.Headers["X-Forwarded-For"].ToString();
-            var ipAddress = string.IsNullOrWhiteSpace(forwardedFor)
-                ? request.HttpContext.Connection.RemoteIpAddress?.ToString()
-                : forwardedFor.Split(',')[0].Trim();
-
-            return new RequestContextDto
+        // The challenge is an API-signed, short-lived token that is useless without the emailed code.
+        private static void SetChallenge(HttpContext http, string token) =>
+            http.Response.Cookies.Append(ChallengeCookie, token, new CookieOptions
             {
-                IpAddress = ipAddress,
-                UserAgent = request.Headers.UserAgent.ToString(),
-                HttpMethod = request.Method,
-                Path = request.Path.ToString(),
-                TraceId = request.HttpContext.TraceIdentifier
+                HttpOnly = true,
+                Secure = http.Request.IsHttps,
+                SameSite = SameSiteMode.Lax,
+                Path = "/auth",
+                MaxAge = TimeSpan.FromMinutes(10)
+            });
+
+        // The access token comes straight from the API over the private link, so its payload is read without re-validating.
+        private static async Task<IResult> SignInAsync(HttpContext http, SessionTokenStore sessions, MoneyTracker.Application.DTOs.Auth.AuthTokensDto tokens, bool rememberMe, string? returnUrl)
+        {
+            var sid = sessions.Create(tokens);
+            await http.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                BuildPrincipal(tokens.AccessToken, sid),
+                new AuthenticationProperties { IsPersistent = rememberMe });
+            return Results.LocalRedirect(SafeReturnUrl(returnUrl));
+        }
+
+        private static ClaimsPrincipal BuildPrincipal(string accessToken, string sid)
+        {
+            var parts = accessToken.Split('.');
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+            using var doc = JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(payload)));
+
+            string? Claim(string name) => doc.RootElement.TryGetProperty(name, out var v) ? v.GetString() : null;
+
+            var claims = new List<Claim>
+            {
+                new(ClaimTypes.NameIdentifier, Claim("sub")!),
+                new(CustomClaimTypes.TenantId, Claim(CustomClaimTypes.TenantId)!),
+                new(SessionTokenStore.SessionIdClaim, sid)
             };
+            if (Claim("email") is { } email) claims.Add(new Claim(ClaimTypes.Email, email));
+            if (Claim("display_name") is { } name) claims.Add(new Claim("display_name", name));
+
+            return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
         }
 
         private static string SafeReturnUrl(string? returnUrl)
-            => !string.IsNullOrWhiteSpace(returnUrl) && returnUrl.StartsWith('/') ? returnUrl : "/";
+            => !string.IsNullOrWhiteSpace(returnUrl) && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//") ? returnUrl : "/";
 
         private static string BuildLoginUrl(string? returnUrl, string? error, string? info)
         {
-            var safeReturnUrl = Uri.EscapeDataString(SafeReturnUrl(returnUrl));
-            var url = $"/login?returnUrl={safeReturnUrl}";
-
-            if (!string.IsNullOrWhiteSpace(error))
-                url += $"&error={Uri.EscapeDataString(error)}";
-
-            if (!string.IsNullOrWhiteSpace(info))
-                url += $"&info={Uri.EscapeDataString(info)}";
-
+            var url = $"/login?returnUrl={Uri.EscapeDataString(SafeReturnUrl(returnUrl))}";
+            if (!string.IsNullOrWhiteSpace(error)) url += $"&error={Uri.EscapeDataString(error)}";
+            if (!string.IsNullOrWhiteSpace(info)) url += $"&info={Uri.EscapeDataString(info)}";
             return url;
         }
 
         private static string BuildOtpUrl(string? returnUrl, bool rememberMe, string? error, string? info, DateTime? expiresAtUtc)
         {
-            var safeReturnUrl = Uri.EscapeDataString(SafeReturnUrl(returnUrl));
-            var url = $"/login-otp?returnUrl={safeReturnUrl}&rememberMe={rememberMe.ToString().ToLowerInvariant()}";
-
-            if (!string.IsNullOrWhiteSpace(error))
-                url += $"&error={Uri.EscapeDataString(error)}";
-
-            if (!string.IsNullOrWhiteSpace(info))
-                url += $"&info={Uri.EscapeDataString(info)}";
-
-            if (expiresAtUtc.HasValue)
-                url += $"&expiresAtUtc={Uri.EscapeDataString(expiresAtUtc.Value.ToString("O"))}";
-
+            var url = $"/login-otp?returnUrl={Uri.EscapeDataString(SafeReturnUrl(returnUrl))}&rememberMe={rememberMe.ToString().ToLowerInvariant()}";
+            if (!string.IsNullOrWhiteSpace(error)) url += $"&error={Uri.EscapeDataString(error)}";
+            if (!string.IsNullOrWhiteSpace(info)) url += $"&info={Uri.EscapeDataString(info)}";
+            if (expiresAtUtc.HasValue) url += $"&expiresAtUtc={Uri.EscapeDataString(expiresAtUtc.Value.ToString("O"))}";
             return url;
         }
 
-        private static string BuildRegisterUrl(string? displayName, string? email, string? error, string? info)
+        private static string BuildRegisterUrl(string? displayName, string? email, string? error)
         {
-            var url = "/register";
             var query = new List<string>();
-
-            if (!string.IsNullOrWhiteSpace(displayName))
-                query.Add($"displayName={Uri.EscapeDataString(displayName)}");
-
-            if (!string.IsNullOrWhiteSpace(email))
-                query.Add($"email={Uri.EscapeDataString(email)}");
-
-            if (!string.IsNullOrWhiteSpace(error))
-                query.Add($"error={Uri.EscapeDataString(error)}");
-
-            if (!string.IsNullOrWhiteSpace(info))
-                query.Add($"info={Uri.EscapeDataString(info)}");
-
-            return query.Count == 0 ? url : $"{url}?{string.Join("&", query)}";
+            if (!string.IsNullOrWhiteSpace(displayName)) query.Add($"displayName={Uri.EscapeDataString(displayName)}");
+            if (!string.IsNullOrWhiteSpace(email)) query.Add($"email={Uri.EscapeDataString(email)}");
+            if (!string.IsNullOrWhiteSpace(error)) query.Add($"error={Uri.EscapeDataString(error)}");
+            return query.Count == 0 ? "/register" : $"/register?{string.Join("&", query)}";
         }
 
-        private static DateTime? ParseUtc(string? value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-                return null;
-
-            return DateTime.TryParse(
-                value,
-                null,
+        private static DateTime? ParseUtc(string? value) =>
+            DateTime.TryParse(value, null,
                 System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
-                out var parsed)
-                ? parsed
-                : null;
-        }
-
-        private static string? DetermineBaseUrl(HttpRequest request, ApplicationSettings settings, IHostEnvironment hostEnvironment)
-        {
-            var baseUrl = settings.PublicBaseUrl?.Trim();
-            if (!string.IsNullOrWhiteSpace(baseUrl))
-                return baseUrl.TrimEnd('/');
-
-            if (!hostEnvironment.IsDevelopment())
-                return null;
-
-            var host = request.Host.HasValue ? request.Host.Value : "localhost";
-            return $"{request.Scheme}://{host}";
-        }
-
-        private static Task LogHandledAsync(IErrorLogService errorLogService, string message, CancellationToken cancellationToken = default)
-            => errorLogService.LogMessageAsync(message, "Warning", "AuthFlow", cancellationToken);
-
-        private static Task LogAuthAuditAsync(
-            IAuthAuditService authAuditService,
-            HttpRequest request,
-            string action,
-            bool success,
-            string? failureReason,
-            string? emailMasked,
-            Guid? userId,
-            Guid? tenantId,
-            CancellationToken cancellationToken = default)
-        {
-            var forwardedFor = request.Headers["X-Forwarded-For"].ToString();
-            var ipAddress = string.IsNullOrWhiteSpace(forwardedFor)
-                ? request.HttpContext.Connection.RemoteIpAddress?.ToString()
-                : forwardedFor.Split(',')[0].Trim();
-
-            var entry = new AuthAuditEntryDto
-            {
-                CreatedAtUtc = DateTime.UtcNow,
-                Action = action,
-                Outcome = success ? AuthAuditConstants.OutcomeSuccess : AuthAuditConstants.OutcomeFailure,
-                FailureReason = failureReason,
-                EmailMasked = emailMasked,
-                UserId = userId,
-                TenantId = tenantId,
-                IpAddress = ipAddress,
-                UserAgent = request.Headers.UserAgent.ToString(),
-                HttpMethod = request.Method,
-                Path = request.Path.ToString(),
-                TraceId = request.HttpContext.TraceIdentifier
-            };
-
-            return authAuditService.LogAsync(entry, cancellationToken);
-        }
-
-        private static string MaskEmail(string? email)
-        {
-            if (string.IsNullOrWhiteSpace(email)) return "***";
-            var atIndex = email.IndexOf('@');
-            if (atIndex <= 1) return "***";
-            return $"{email[0]}***{email[(atIndex - 1)..]}";
-        }
+                out var parsed) ? parsed : null;
     }
 }

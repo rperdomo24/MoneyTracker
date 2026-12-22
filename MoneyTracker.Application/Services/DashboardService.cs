@@ -252,7 +252,7 @@ namespace MoneyTracker.Application.Services
                     normalizedFilter.AccountIds ?? new List<int>(),
                     categoryType,
                     includeTransfers,
-                    count);
+                    count * RecentFetchFactor);
 
                 var recent = BuildRecentTransactions(recentEntries, count, now);
                 return OperationResult<List<RecentTransactionDto>>.Ok(recent, "Recent transactions retrieved successfully");
@@ -904,15 +904,22 @@ namespace MoneyTracker.Application.Services
                 .ToList();
         }
 
+        // The repository can only cut by full timestamp, but the final order is by local day. Fetching extra rows lets
+        // BuildRecentTransactions pick the right ones. shortcut: a day with more than count * factor rows of mixed
+        // formats can still crowd some out; raise the factor or move the local-day cut into SQL if that shows up.
+        private const int RecentFetchFactor = 4;
+
         private List<RecentTransactionDto> BuildRecentTransactions(List<DashboardTransactionEntry> entries, int count, DateTime now)
         {
             if (count <= 0 || entries.Count == 0)
                 return new List<RecentTransactionDto>();
 
-            var latest = new PriorityQueue<DashboardTransactionEntry, DateTime>();
+            // Local day first, then newest id (a stand-in for "registered last"): manual entries are stored at local
+            // midnight but imports keep their real time, so the full timestamp alone would favour the imports.
+            var latest = new PriorityQueue<DashboardTransactionEntry, (DateTime Day, int Id)>();
             foreach (var entry in entries)
             {
-                latest.Enqueue(entry, entry.Date);
+                latest.Enqueue(entry, (_timeZoneService.ConvertFromUtc(entry.Date).Date, entry.Id));
                 if (latest.Count > count)
                 {
                     latest.Dequeue();
@@ -920,8 +927,10 @@ namespace MoneyTracker.Application.Services
             }
 
             return latest.UnorderedItems
-                .Select(x => x.Element)
-                .OrderByDescending(t => t.Date)
+                .Select(x => (Entry: x.Element, Local: _timeZoneService.ConvertFromUtc(x.Element.Date)))
+                .OrderByDescending(x => x.Local.Date)
+                .ThenByDescending(x => x.Entry.Id)
+                .Select(x => x.Entry)
                 .Select(t =>
                 {
                     var localDate = _timeZoneService.ConvertFromUtc(t.Date);

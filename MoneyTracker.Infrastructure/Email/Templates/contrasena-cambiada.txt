@@ -1,0 +1,5 @@
+Tu contraseña cambió
+
+La contraseña de tu cuenta se cambió el {{ChangedAt}}. Por seguridad cerramos las demás sesiones abiertas.
+
+¿No fuiste tú? Restablece tu contraseña ahora: {{ResetUrl}}

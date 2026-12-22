@@ -21,7 +21,7 @@
 
 | Layer | Technology |
 |---|---|
-| Runtime | .NET 9 / ASP.NET Core 9 |
+| Runtime | .NET 10 / ASP.NET Core 10 |
 | UI rendering | Blazor Server |
 | UI components | MudBlazor |
 | Data visualizations | ApexCharts |

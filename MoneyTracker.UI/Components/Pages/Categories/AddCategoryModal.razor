@@ -4,6 +4,7 @@
 @using MoneyTracker.Application.Interfaces
 @using MoneyTracker.Application.Validators.Categories
 @using MoneyTracker.Domain.Enums.Category
+@using MoneyTracker.UI.Components.Shared.DataDisplay
 @using MoneyTracker.UI.Components.Shared.Pickers
 @using MoneyTracker.UI.Components.Shared.Selectors
 @using MoneyTracker.UI.Helpers
@@ -62,6 +63,8 @@
                                   Immediate="true"
                                   Class="mb-4"
                                   Placeholder="e.g., Groceries, Salary" />
+
+                    <HideFromListsSwitch @bind-Value="_category.IsHidden" />
 
                     <!-- Parent Selector -->
                     @if (_parentCategory == null)

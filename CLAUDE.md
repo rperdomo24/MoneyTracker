@@ -14,25 +14,11 @@ Before making changes, read:
 
 **MoneyTracker** — personal finance tracker. Multi-tenant, invite-only beta. Features: accounts, hierarchical categories, transactions (with timezone-aware filters), paired transfers, monthly budgets with forecasting, dashboard with net-worth trend + spending charts, full auth lifecycle (OTP, email verification, invite tokens).
 
-**Stack**: ASP.NET Core 9 + Blazor Server + MudBlazor + ApexCharts + PostgreSQL 16 + EF Core 9 + ASP.NET Identity + FluentValidation + Serilog
-
 ---
 
 ## Build / run / test commands
 
 ```bash
-# Restore
-dotnet restore MoneyTracker.sln
-
-# Run (http://localhost:5229 / https://localhost:7238)
-dotnet run --project MoneyTracker.UI
-
-# Test
-dotnet test MoneyTracker.Tests
-
-# Single test class
-dotnet test MoneyTracker.Tests --filter "FullyQualifiedName~ServiceClassName"
-
 # UI build safety check (required before UI commit)
 dotnet build MoneyTracker.UI/MoneyTracker.UI.csproj --no-restore
 
@@ -44,28 +30,15 @@ docker compose down
 docker compose --profile internal-db up --build -d
 
 # EF Core migrations (run from repo root)
-dotnet ef migrations add <Name> --project MoneyTracker.Infrastructure --startup-project MoneyTracker.UI
-dotnet ef database update --project MoneyTracker.Infrastructure --startup-project MoneyTracker.UI
+dotnet ef migrations add <Name> --project MoneyTracker.Infrastructure --startup-project MoneyTracker.Api
+dotnet ef database update --project MoneyTracker.Infrastructure --startup-project MoneyTracker.Api
 ```
 
 ---
 
 ## Architecture layers
 
-```
-MoneyTracker.UI             Blazor pages/components, DI root, auth endpoints, appsettings
-MoneyTracker.Application    Services, DTOs, mappers, validators, OperationResult
-MoneyTracker.Domain         Entities, enums, repository interfaces (zero dependencies)
-MoneyTracker.Infrastructure EF Core DbContext, repositories, migrations, TimeZoneService
-MoneyTracker.Tests          xUnit + Moq, service-layer unit tests
-```
-
-**Strict dependency rule**: UI → Application → Domain ← Infrastructure. UI must never reference `MoneyTracker.Infrastructure` types directly.
-
-**Key entry points**:
-- `MoneyTracker.UI/Program.cs` — DI composition, Identity config, Serilog, MudBlazor
-- `MoneyTracker.UI/Endpoints/AuthEndpoints.cs` — login / OTP / password-reset / invite
-- `MoneyTracker.UI/Components/Pages/` — one subfolder per feature
+**Strict dependency rule**: UI → ApiClient → (HTTP) → Api → Application → Domain ← Infrastructure. The UI project references only Application and ApiClient: it must not reference `MoneyTracker.Infrastructure`, EF Core, Identity, Hangfire or hold database/SMTP/AI credentials.
 
 ---
 
@@ -105,7 +78,7 @@ MoneyTracker.Tests          xUnit + Moq, service-layer unit tests
 - Shared messages live in `MoneyTracker.Application.Common.OperationMessages` — reuse before hardcoding strings.
 - No `throw` for expected business failures; use `OperationResult.Fail`.
 - Interfaces in `Application/Interfaces/`, implementations in `Application/Services/`.
-- Register every new service in `MoneyTracker.UI/Program.cs`.
+- Register every new service in `MoneyTracker.Api/Program.cs`; expose it as an endpoint and add an `Api*Service` proxy in `MoneyTracker.ApiClient` so the UI can inject the same interface.
 
 ---
 
@@ -172,6 +145,7 @@ UI reads `result.IsSuccess`, `result.Message`, `result.Data`. Services never sur
 - Branding assets: always via `IBrandingService` + `BrandingAsset`. No hardcoded `/images/...` paths.
 - Snackbar: inject `ISnackbar`; global provider already in `MainLayout.razor`.
 - Reuse shared helpers: `CurrencyHelper`, filter helpers, dialog helpers — do not duplicate view logic.
+- **Dropdowns**: never build a new `MudSelect`/`MudAutocomplete` for accounts, categories, merchants, goals, loans, linked transactions, time periods, category types, paycheck periods or frequencies — use the components in `Components/Shared/Selectors/` (alphabetical, icon + name, hide `IsHidden` items). Extend the selector instead of copying markup. Details in `docs/CONVENTIONS.md` → "Dropdown / selector rules".
 - Keep component nullability explicit (`string.Empty` over `null` for non-nullable strings).
 - Mobile containers: `pa-1 pa-sm-6` baseline for full-width pages unless intentionally different.
 - Complex inline Razor expressions → small helper method/property instead.
@@ -259,12 +233,10 @@ UI reads `result.IsSuccess`, `result.Message`, `result.Data`. Services never sur
 
 ---
 
-## Configuration files
+## UI redesign 2026 (Next.js frontend)
 
-| File | Purpose |
-|---|---|
-| `MoneyTracker.UI/appsettings.json` | DB connection, SMTP, logging levels, `PublicBaseUrl`, date formats |
-| `MoneyTracker.UI/appsettings.Development.json` | Dev overrides |
-| `.env` / `.env.example` | Docker: DB creds, timezone, SMTP, `ASPNETCORE_ENVIRONMENT` |
-| `docker-compose.yml` | Web on port 8091 + optional internal PostgreSQL + external network |
-| `MoneyTracker.sln` | Solution root (5 projects) |
+- Owner decision: the redesign is a **new Next.js + React + TypeScript frontend** in `MoneyTracker.Web/` that consumes `MoneyTracker.Api` (JWT, OpenAPI). `MoneyTracker.UI` (Blazor) keeps running until parity, then is retired. The Blazor rules above still apply to `MoneyTracker.UI` and the .NET projects.
+- Plan, auth (BFF with httpOnly cookies), routes, data rules and phases: `docs/UI_REDESIGN.md`. Read it before any frontend work.
+- Visual/behavior reference: `design/moneytracker-ui/` (React prototype, reference only; never ship it). Port its tokens and primitives; never copy its mock `store.js`.
+- Money and dates: format with Intl only, send exact decimal strings, never do timezone math in the client, never `new Date('YYYY-MM-DD')`/`toISOString()` for date-only values. Totals come from the API (single source of truth).
+- Ask before adding packages beyond those listed in the plan, before adding endpoints, and before changing any .NET project.

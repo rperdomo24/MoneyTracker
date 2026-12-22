@@ -131,7 +131,7 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
         {
             try
             {
-                var entity = await _context.SavingsContributions.FindAsync(contributionId);
+                var entity = await _context.SavingsContributions.FirstOrDefaultAsync(c => c.Id == contributionId);
                 if (entity is null) return;
 
                 _context.SavingsContributions.Remove(entity);
@@ -148,7 +148,7 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
         {
             try
             {
-                return await _context.SavingsContributions.FindAsync(contributionId);
+                return await _context.SavingsContributions.FirstOrDefaultAsync(c => c.Id == contributionId);
             }
             catch (Exception ex)
             {

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Domain.Entities;
+using MoneyTracker.Domain.Enums.Transaction;
 using MoneyTracker.Domain.Interfaces;
 
 namespace MoneyTracker.Infrastructure.Persistence
@@ -32,6 +33,7 @@ namespace MoneyTracker.Infrastructure.Persistence
         public DbSet<ErrorLog> ErrorLogs => Set<ErrorLog>();
         public DbSet<AuthAuditLog> AuthAuditLogs => Set<AuthAuditLog>();
         public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
+        public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
         public DbSet<CardBenefit> CardBenefits => Set<CardBenefit>();
         public DbSet<Merchant> Merchants => Set<Merchant>();
         public DbSet<TransactionRule> TransactionRules => Set<TransactionRule>();
@@ -51,6 +53,9 @@ namespace MoneyTracker.Infrastructure.Persistence
         public DbSet<AiTextImportCache> AiTextImportCaches => Set<AiTextImportCache>();
         public DbSet<AiTrainingData> AiTrainingData => Set<AiTrainingData>();
         public DbSet<CalendarReminder> CalendarReminders => Set<CalendarReminder>();
+        public DbSet<GmailConnection> GmailConnections => Set<GmailConnection>();
+        public DbSet<EmailImportRule> EmailImportRules => Set<EmailImportRule>();
+        public DbSet<EmailImportItem> EmailImportItems => Set<EmailImportItem>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -95,6 +100,13 @@ namespace MoneyTracker.Infrastructure.Persistence
 
             modelBuilder.Entity<UserAvatar>()
                 .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value);
+
+            modelBuilder.Entity<RefreshToken>()
+                .HasIndex(e => e.TokenHash)
+                .IsUnique();
+
+            modelBuilder.Entity<RefreshToken>()
+                .HasIndex(e => e.UserId);
 
             modelBuilder.Entity<UserVerificationCode>()
                 .HasIndex(e => new { e.TenantId, e.UserId, e.Purpose, e.CreatedAtUtc });
@@ -141,7 +153,7 @@ namespace MoneyTracker.Infrastructure.Persistence
                 .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value && !e.IsDeleted);
 
             modelBuilder.Entity<Transaction>()
-                .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value);
+                .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value && !e.IsDeleted);
 
             modelBuilder.Entity<RecurringTransaction>()
                 .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value);
@@ -229,11 +241,14 @@ namespace MoneyTracker.Infrastructure.Persistence
                 .HasIndex(e => new { e.TenantId, e.IsRead });
 
             modelBuilder.Entity<AppNotification>()
+                .HasIndex(e => new { e.TenantId, e.IsDismissed, e.IsRead });
+
+            modelBuilder.Entity<AppNotification>()
                 .HasIndex(e => e.DuplicateKey)
                 .HasFilter("\"DuplicateKey\" IS NOT NULL");
 
             modelBuilder.Entity<AppNotification>()
-                .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value);
+                .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value && !e.IsDismissed);
 
             modelBuilder.Entity<AppNotification>()
                 .Property(e => e.Type)
@@ -242,6 +257,13 @@ namespace MoneyTracker.Infrastructure.Persistence
             modelBuilder.Entity<RecurringTransaction>()
                 .Property(e => e.Frequency)
                 .HasConversion<string>();
+
+            modelBuilder.Entity<RecurringTransaction>()
+                .Property(e => e.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(RecurringStatus.Active)
+                .HasSentinel(RecurringStatus.Active);
 
             modelBuilder.Entity<Budget>()
                 .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value);
@@ -450,11 +472,22 @@ namespace MoneyTracker.Infrastructure.Persistence
                 .HasForeignKey(p => p.TransactionId)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            // Payments have no TenantId of their own: they follow their loan's tenant.
+            modelBuilder.Entity<LoanPayment>()
+                .HasQueryFilter(p => CurrentTenantId.HasValue && p.Loan.TenantId == CurrentTenantId.Value && !p.IsDeleted);
+
             modelBuilder.Entity<LoanPayment>()
                 .Property(p => p.Amount)
                 .HasColumnType("numeric(12,2)");
 
             // LoanInstallment
+            // Installments and contributions have no TenantId of their own: they follow their parent's tenant.
+            modelBuilder.Entity<LoanInstallment>()
+                .HasQueryFilter(i => CurrentTenantId.HasValue && i.Loan.TenantId == CurrentTenantId.Value);
+
+            modelBuilder.Entity<SavingsContribution>()
+                .HasQueryFilter(c => CurrentTenantId.HasValue && c.Goal.TenantId == CurrentTenantId.Value);
+
             modelBuilder.Entity<LoanInstallment>()
                 .HasOne(i => i.Loan)
                 .WithMany(l => l.Installments)
@@ -468,6 +501,47 @@ namespace MoneyTracker.Infrastructure.Persistence
             modelBuilder.Entity<LoanInstallment>()
                 .HasIndex(i => new { i.LoanId, i.InstallmentNumber })
                 .IsUnique();
+
+            // GmailConnection
+            modelBuilder.Entity<GmailConnection>()
+                .HasIndex(e => e.TenantId);
+
+            modelBuilder.Entity<GmailConnection>()
+                .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value && !e.IsDeleted);
+
+            // EmailImportRule
+            modelBuilder.Entity<EmailImportRule>()
+                .HasIndex(e => e.TenantId);
+
+            modelBuilder.Entity<EmailImportRule>()
+                .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value && !e.IsDeleted);
+
+            modelBuilder.Entity<EmailImportRule>()
+                .HasOne(e => e.DefaultAccount)
+                .WithMany()
+                .HasForeignKey(e => e.DefaultAccountId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // EmailImportItem
+            modelBuilder.Entity<EmailImportItem>()
+                .HasIndex(e => e.TenantId);
+
+            modelBuilder.Entity<EmailImportItem>()
+                .HasIndex(e => new { e.TenantId, e.GmailMessageId })
+                .IsUnique();
+
+            modelBuilder.Entity<EmailImportItem>()
+                .HasIndex(e => new { e.TenantId, e.Fingerprint });
+
+            modelBuilder.Entity<EmailImportItem>()
+                .HasIndex(e => new { e.TenantId, e.Status });
+
+            modelBuilder.Entity<EmailImportItem>()
+                .HasQueryFilter(e => CurrentTenantId.HasValue && e.TenantId == CurrentTenantId.Value && !e.IsDeleted);
+
+            modelBuilder.Entity<EmailImportItem>()
+                .Property(e => e.Status)
+                .HasConversion<string>();
         }
 
         public override int SaveChanges()
@@ -505,6 +579,8 @@ namespace MoneyTracker.Infrastructure.Persistence
 
             if (!CurrentTenantId.HasValue)
             {
+                EnforceReferenceOwnership();
+
                 foreach (var entry in tenantEntries)
                 {
                     if (entry.State != EntityState.Added || entry.Entity.TenantId == Guid.Empty)
@@ -537,6 +613,48 @@ namespace MoneyTracker.Infrastructure.Persistence
                     entry.Property(nameof(ITenantOwned.TenantId)).IsModified = false;
                 }
             }
+
+            EnforceReferenceOwnership();
         }
+
+        // Ids of accounts, categories, etc. arrive from the client: a row may only point at rows of its own tenant.
+        private void EnforceReferenceOwnership()
+        {
+            var entries = ChangeTracker.Entries()
+                .Where(e => e.State is EntityState.Added or EntityState.Modified)
+                .ToList();
+
+            foreach (var entry in entries)
+            {
+                // Rows without their own TenantId (contributions, payments, rule actions) belong to the caller.
+                var tenantId = entry.Entity is ITenantOwned owned ? owned.TenantId : CurrentTenantId;
+                if (tenantId is null || tenantId == Guid.Empty) continue;
+
+                foreach (var property in entry.Properties)
+                {
+                    if (entry.State == EntityState.Modified && !property.IsModified) continue;
+                    if (property.CurrentValue is not int id || id <= 0 || property.Metadata.IsPrimaryKey()) continue;
+
+                    var owns = property.Metadata.Name switch
+                    {
+                        "AccountId" or "DefaultAccountId" => Owns<Account>(id, tenantId.Value),
+                        "CategoryId" => Owns<Category>(id, tenantId.Value),
+                        "ParentId" when entry.Entity is Category => Owns<Category>(id, tenantId.Value),
+                        "MerchantId" => Owns<Merchant>(id, tenantId.Value),
+                        "TransactionId" => Owns<Transaction>(id, tenantId.Value),
+                        "GoalId" or "SavingsGoalId" => Owns<SavingsGoal>(id, tenantId.Value),
+                        "LoanId" => Owns<Loan>(id, tenantId.Value),
+                        _ => true
+                    };
+
+                    if (!owns)
+                        throw new UnauthorizedAccessException("Cross-tenant data access denied.");
+                }
+            }
+        }
+
+        // Soft-deleted rows still count as owned, so old history stays editable.
+        private bool Owns<T>(int id, Guid tenantId) where T : class, ITenantOwned =>
+            Set<T>().IgnoreQueryFilters().Any(x => EF.Property<int>(x, "Id") == id && x.TenantId == tenantId);
     }
 }

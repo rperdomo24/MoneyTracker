@@ -1,0 +1,8 @@
+Tu cuenta está lista
+
+Hola {{DisplayName}}, con estos tres pasos vas a ver tu balance real en minutos:
+1. Agrega tus cuentas y tarjetas.
+2. Conecta tu Gmail.
+3. Crea tu presupuesto de la quincena.
+
+Empezar: {{AppUrl}}

@@ -1,0 +1,216 @@
+'use client'
+import { Check, ChevronLeft, ChevronRight, Copy, RefreshCw, Sparkles } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Bar as RBar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Async, Btn, Card, IconBtn, Input, Seg } from '@/components/ui'
+import { cardSkin } from '@/lib/accounts'
+import { useAnalyze, useCachedAnalysis, useReport, type CardRow, type CategoryRow, type Period, type Report } from '@/lib/api/reports'
+import { useAccounts, useCategories } from '@/lib/api/queries'
+import { monthLabel, shiftMonth } from '@/lib/budgets'
+import { addDays, today } from '@/lib/dates'
+import { cx } from '@/lib/cx'
+import { money } from '@/lib/money'
+import { percent, savingsRate, toCsv, topCategoryByCard } from '@/lib/reports'
+
+const FALLBACK = '#64748b'
+const movs = (n: number) => `${n} ${n === 1 ? 'movimiento' : 'movimientos'}`
+
+function CategoryChart({ rows }: { rows: CategoryRow[] }) {
+  const data = [...rows].sort((a, b) => Math.abs(b.totalSpent) - Math.abs(a.totalSpent)).map(r => ({ k: r.categoryName, v: Math.abs(r.totalSpent), c: r.color || FALLBACK }))
+  return (
+    <div style={{ height: data.length * 44 }} role="img" aria-label={data.map(d => `${d.k}: ${money(d.v)}`).join(', ')}>
+      <ResponsiveContainer width="99%" height="100%">
+        <BarChart data={data} layout="vertical" margin={{ left: 0, right: 64 }}>
+          <XAxis type="number" hide />
+          <YAxis type="category" dataKey="k" width={110} tickLine={false} axisLine={false} tick={{ fontSize: 13, fill: 'rgb(var(--ink))' }} />
+          <Tooltip formatter={v => money(Number(v ?? 0))} cursor={{ fill: 'rgb(var(--soft))' }} contentStyle={{ borderRadius: 14, border: 0, background: 'rgb(var(--card))' }} />
+          <RBar dataKey="v" radius={8} barSize={18} label={{ position: 'right', formatter: (v: unknown) => money(Number(v ?? 0), { whole: true }), fontSize: 12, fill: 'rgb(var(--mute))' }}>
+            {data.map(d => <Cell key={d.k} fill={d.c} />)}
+          </RBar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+function CardList({ cards, report, colors }: { cards: CardRow[]; report: Report; colors: Map<number, string | null> }) {
+  const tops = topCategoryByCard(report.transactions)
+  return (
+    <ul className="flex flex-col gap-4">
+      {cards.map(c => {
+        const top = tops.get(c.accountName)
+        return (
+          <li key={c.accountId} className="flex items-center gap-3">
+            <div className="w-12 h-8 rounded-lg shrink-0" style={{ background: cardSkin(colors.get(c.accountId)) }} aria-hidden />
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-[14px] truncate">{c.cardName || c.accountName}</div>
+              <div className="text-mute text-[12px] truncate">{c.transactionCount} {c.transactionCount === 1 ? 'compra' : 'compras'}{top ? ` · más en ${top}` : ''}</div>
+            </div>
+            <div className="text-right shrink-0">
+              <div className="num font-bold">{money(Math.abs(c.totalSpent))}</div>
+              {c.estimatedBenefit > 0 && <div className="num text-[12px] text-pos font-semibold">+{money(c.estimatedBenefit)} beneficio</div>}
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function Analysis({ period, report }: { period: Period; report: Report }) {
+  const cached = useCachedAnalysis(period)
+  const analyze = useAnalyze(period)
+  const text = analyze.data ?? cached.data
+  return (
+    <Card className="p-6">
+      <div className="flex items-center justify-between mb-3">
+        <div className="font-bold flex items-center gap-2"><Sparkles size={17} className="text-brand2" />Análisis con IA</div>
+        <Btn size="sm" disabled={analyze.isPending} onClick={() => analyze.mutate(report)}>
+          {analyze.isPending ? <><RefreshCw size={15} className="animate-spin" />Analizando…</> : text ? 'Volver a analizar' : 'Analizar'}
+        </Btn>
+      </div>
+      {analyze.isError && <p role="alert" className="text-neg text-[13px] font-semibold mb-3">{analyze.error.message}</p>}
+      {text ? <p className="text-[14px] whitespace-pre-line">{text}</p> : <p className="text-mute text-[14px]">Un resumen en lenguaje sencillo, en dólares y con tus categorías.</p>}
+    </Card>
+  )
+}
+
+function Content({ period, report: r }: { period: Period; report: Report }) {
+  const accounts = useAccounts()
+  const colors = useMemo(() => new Map((accounts.data ?? []).map(a => [a.id ?? 0, a.color ?? null] as const)), [accounts.data])
+  const s = r.summary
+  if (!s.transactionCount) return <Card className="p-8 text-center text-mute">{period.kind === 'month' ? 'No hay movimientos en este mes.' : 'No hay movimientos en este período.'}</Card>
+  const rate = savingsRate(s.finalBalance, s.totalIncome)
+  const stats = [
+    ['Ingresos', `+${money(s.totalIncome)}`, 'text-pos'],
+    ['Gastos', `−${money(Math.abs(s.totalExpenses))}`, ''],
+    ['Balance', money(s.finalBalance, { sign: true }), s.finalBalance < 0 ? 'text-neg' : ''],
+    ['Ahorro', rate === null ? '—' : `${rate}%`, rate !== null && rate < 0 ? 'text-neg' : ''],
+    ['Movimientos', String(s.transactionCount), ''],
+  ] as const
+  const cards = r.cardSummary.filter(c => c.transactionCount > 0)
+  const merchants = [...r.merchantSummary].sort((a, b) => Math.abs(b.totalSpent) - Math.abs(a.totalSpent)).slice(0, 5)
+  return (
+    <>
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        {stats.map(([label, value, cls]) => <Card key={label} className="p-4"><div className="text-mute text-[13px] font-semibold">{label}</div><div className={cx('num text-[20px] font-extrabold', cls)}>{value}</div></Card>)}
+      </div>
+      <div className="grid lg:grid-cols-2 gap-6">
+        <Card className="p-6">
+          <h3 className="font-bold mb-2">Por categoría</h3>
+          {r.categorySummary.length ? <CategoryChart rows={r.categorySummary} /> : <p className="text-mute text-[14px]">Sin gastos en el período.</p>}
+        </Card>
+        {period.kind === 'month' && (
+          <Card className="p-6">
+            <h3 className="font-bold mb-4">Por tarjeta</h3>
+            {cards.length ? <CardList cards={cards} report={r} colors={colors} /> : <p className="text-mute text-[14px]">Sin gastos con tarjeta.</p>}
+          </Card>
+        )}
+      </div>
+      <div className="grid lg:grid-cols-2 gap-6">
+        {period.kind === 'month' && (
+          <Card className="p-6">
+            <h3 className="font-bold mb-3">Recomendaciones</h3>
+            <ul className="flex flex-col gap-3">
+              {r.recommendations.map((x, i) => <li key={i} className="flex gap-3 text-[14px]"><span className="w-6 h-6 rounded-full bg-brand2/10 text-brand2 grid place-items-center shrink-0"><Check size={13} /></span>{x.message}</li>)}
+              {!r.recommendations.length && <li className="text-mute text-[14px]">Sin recomendaciones.</li>}
+            </ul>
+          </Card>
+        )}
+        <Analysis period={period} report={r} />
+      </div>
+      {(merchants.length > 0 || r.incomeCategorySummary.length > 0) && (
+        <div className="grid lg:grid-cols-2 gap-6">
+          {merchants.length > 0 && (
+            <Card className="p-6">
+              <h3 className="font-bold mb-4">Comercios principales</h3>
+              <ul className="flex flex-col gap-4">
+                {merchants.map(m => (
+                  <li key={m.merchantName} className="flex items-center justify-between gap-3">
+                    <div className="min-w-0"><div className="font-semibold truncate">{m.merchantName}</div><div className="text-mute text-[12px] truncate">{[m.topCategory, movs(m.transactionCount)].filter(Boolean).join(' · ')}</div></div>
+                    <div className="num font-bold">{money(Math.abs(m.totalSpent))}</div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {r.incomeCategorySummary.length > 0 && (
+            <Card className="p-6">
+              <h3 className="font-bold mb-4">Ingresos por categoría</h3>
+              <ul className="flex flex-col gap-3">
+                {[...r.incomeCategorySummary].sort((a, b) => Math.abs(b.totalSpent) - Math.abs(a.totalSpent)).map(c => (
+                  <li key={c.categoryName} className="flex items-baseline justify-between gap-3 text-[14px]">
+                    <span className="font-semibold truncate">{c.categoryName}</span>
+                    <span className="num font-bold text-pos">{money(Math.abs(c.totalSpent))} <span className="text-mute font-semibold">· {percent(c.totalSpent, s.totalIncome)}</span></span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+async function copyCsv(r: Report): Promise<number> {
+  const rows: (string | number)[][] = [['Fecha', 'Tipo', 'Comercio', 'Categoría', 'Cuenta', 'Monto']]
+  for (const t of r.transactions) rows.push([t.date.slice(0, 10), t.isExpense ? 'Gasto' : 'Ingreso', t.merchant || t.name, t.categoryName, t.accountName, Math.abs(t.amount).toFixed(2)])
+  await navigator.clipboard.writeText(toCsv(rows))
+  return r.transactions.length
+}
+
+export function Reportes() {
+  const now = today()
+  const [mode, setMode] = useState<'month' | 'range'>('month')
+  const [ym, setYm] = useState(() => ({ year: Number(now.slice(0, 4)), month: Number(now.slice(5, 7)) }))
+  const [from, setFrom] = useState(() => addDays(now, -60))
+  const [to, setTo] = useState(now)
+  const [cats, setCats] = useState<string[]>([])
+  const categories = useCategories()
+  const [copied, setCopied] = useState<string | null>(null)
+
+  const validRange = !!from && !!to && from <= to
+  const period: Period = mode === 'month' ? { kind: 'month', ...ym } : { kind: 'range', from, to, categories: cats }
+  const query = useReport(period, mode === 'month' || validRange)
+  const names = useMemo(() => [...new Set((categories.data ?? []).filter(c => !c.isHidden && c.name).map(c => c.name as string))].sort((a, b) => a.localeCompare(b, 'es')), [categories.data])
+  const toggle = (n: string) => setCats(c => (c.includes(n) ? c.filter(x => x !== n) : [...c, n]))
+
+  const copy = async () => {
+    if (!query.data) return
+    try { setCopied(`CSV copiado: ${await copyCsv(query.data)} filas`) } catch { setCopied('No se pudo copiar') }
+    setTimeout(() => setCopied(null), 3000)
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <Seg value={mode} onChange={setMode} options={[['month', 'Mensual'], ['range', 'Por rango']]} />
+        {mode === 'month' ? (
+          <div className="flex items-center gap-1">
+            <IconBtn label="Mes anterior" onClick={() => setYm(shiftMonth(ym.year, ym.month, -1))}><ChevronLeft size={18} /></IconBtn>
+            <h2 className="font-bold text-[17px] w-40 text-center">{monthLabel(ym.year, ym.month)}</h2>
+            <IconBtn label="Mes siguiente" onClick={() => setYm(shiftMonth(ym.year, ym.month, 1))}><ChevronRight size={18} /></IconBtn>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Input type="date" value={from} onChange={e => setFrom(e.target.value)} className="h-10 w-auto" aria-label="Desde" />
+            <span className="text-mute">a</span>
+            <Input type="date" value={to} onChange={e => setTo(e.target.value)} className="h-10 w-auto" aria-label="Hasta" />
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-3">
+          {copied && <span role="status" className="text-[13px] text-mute font-semibold">{copied}</span>}
+          <Btn size="sm" disabled={!query.data?.summary.transactionCount} onClick={() => void copy()}><Copy size={15} />Copiar CSV</Btn>
+        </div>
+      </div>
+      {mode === 'range' && names.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {names.map(n => <button key={n} type="button" onClick={() => toggle(n)} aria-pressed={cats.includes(n)} className={cx('h-8 px-3 rounded-full text-[13px] font-semibold', cats.includes(n) ? 'bg-brand text-white' : 'bg-card shadow-card')}>{n}</button>)}
+          {cats.length > 0 && <button type="button" onClick={() => setCats([])} className="text-[13px] font-semibold text-brand2 px-2">Todas</button>}
+        </div>
+      )}
+      {mode === 'range' && !validRange ? <Card className="p-8 text-center text-mute">Elige un rango válido: “Desde” no puede ser posterior a “Hasta”.</Card> : <Async query={query}>{r => <Content period={period} report={r} />}</Async>}
+    </div>
+  )
+}

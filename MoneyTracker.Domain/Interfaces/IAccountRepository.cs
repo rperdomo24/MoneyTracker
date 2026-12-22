@@ -12,5 +12,6 @@ namespace MoneyTracker.Domain.Interfaces
         Task<bool> DeleteAsync(int id);
         Task<bool> HasAccountsByTypeAsync(AccountType accountType);
         Task<List<Account>> GetAllCreditAccountsWithDatesAsync();
+        Task<Dictionary<int, int>> GetUsageCountsAsync(DateTime sinceUtc);
     }
 }

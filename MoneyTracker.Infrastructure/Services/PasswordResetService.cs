@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using MoneyTracker.Application.Common;
 using MoneyTracker.Application.Constants;
 using MoneyTracker.Application.Interfaces;
+using MoneyTracker.Domain.Interfaces;
 using MoneyTracker.Infrastructure.Persistence;
 
 namespace MoneyTracker.Infrastructure.Services
@@ -11,17 +12,23 @@ namespace MoneyTracker.Infrastructure.Services
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IVerificationCodeService _verificationCodeService;
         private readonly IEmailSenderService _emailSenderService;
+        private readonly IEmailTemplateRenderer _emailTemplates;
         private readonly IErrorLogService _errorLogService;
+        private readonly IRefreshTokenRepository _refreshTokens;
 
         public PasswordResetService(
             UserManager<ApplicationUser> userManager,
             IVerificationCodeService verificationCodeService,
             IEmailSenderService emailSenderService,
-            IErrorLogService errorLogService)
+            IEmailTemplateRenderer emailTemplates,
+            IErrorLogService errorLogService,
+            IRefreshTokenRepository refreshTokens)
         {
+            _refreshTokens = refreshTokens;
             _userManager = userManager;
             _verificationCodeService = verificationCodeService;
             _emailSenderService = emailSenderService;
+            _emailTemplates = emailTemplates;
             _errorLogService = errorLogService;
         }
 
@@ -47,13 +54,10 @@ namespace MoneyTracker.Infrastructure.Services
                 await _errorLogService.LogMessageAsync(
                     $"Password reset OTP issue failed for {maskedEmail}. {codeResult.Message}",
                     "Warning", "AuthFlow", cancellationToken);
-                return OperationResult<bool>.Fail(string.IsNullOrEmpty(codeResult.Message) ? "Failed to issue reset code." : codeResult.Message);
+                return OperationResult<bool>.Ok(false);
             }
 
-            var sendResult = await _emailSenderService.SendAsync(
-                user.Email!,
-                "MoneyTracker password reset code",
-                $"<p>Your reset code is:</p><h2>{codeResult.Data.Code}</h2><p>Expires at {codeResult.Data.ExpiresAtUtc:u} UTC.</p>");
+            var sendResult = await _emailSenderService.SendAsync(user.Email!, _emailTemplates.Render(EmailTemplate.CodigoRestablecer, new Dictionary<string, object?> { ["Code"] = codeResult.Data.Code, ["ExpiresAt"] = codeResult.Data.ExpiresAtUtc }));
 
             if (!sendResult.Success)
             {
@@ -90,7 +94,7 @@ namespace MoneyTracker.Infrastructure.Services
                 await _errorLogService.LogMessageAsync(
                     $"Reset password ignored because user {maskedEmail} was not found.",
                     "Warning", "AuthFlow", cancellationToken);
-                return OperationResult<bool>.Ok(false);
+                return OperationResult<bool>.Fail("Invalid verification code.");
             }
 
             var cleanCode = code.Replace(" ", string.Empty).Replace("-", string.Empty);
@@ -102,7 +106,7 @@ namespace MoneyTracker.Infrastructure.Services
                 await _errorLogService.LogMessageAsync(
                     $"Reset password OTP verification failed for {maskedEmail}. {verifyResult.Message}",
                     "Warning", "AuthFlow", cancellationToken);
-                return OperationResult<bool>.Fail(string.IsNullOrEmpty(verifyResult.Message) ? "Invalid or expired code." : verifyResult.Message);
+                return OperationResult<bool>.Fail("Invalid verification code.");
             }
 
             var token = await _userManager.GeneratePasswordResetTokenAsync(user);
@@ -117,6 +121,8 @@ namespace MoneyTracker.Infrastructure.Services
                 return OperationResult<bool>.Fail(error);
             }
 
+            // Whoever held a session before the reset loses it.
+            await _refreshTokens.RevokeAllForUserAsync(user.Id, cancellationToken);
             return OperationResult<bool>.Ok(true);
         }
 

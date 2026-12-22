@@ -1,5 +1,6 @@
 ---
 name: devops-docker-traefik-reviewer
+model: sonnet
 description: Use when reviewing changes to docker-compose.yml, Dockerfile, .env files, Traefik labels, nginx config, CI/CD pipelines, or any infrastructure/deployment configuration. Invoke before committing any container or deployment change.
 ---
 

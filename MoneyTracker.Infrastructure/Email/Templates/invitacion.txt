@@ -1,0 +1,8 @@
+Te invitaron a MoneyTracker
+
+MoneyTracker reúne tus cuentas, tarjetas, presupuestos por quincena y préstamos en un solo lugar.
+
+Crea tu cuenta con este enlace personal:
+{{InviteUrl}}
+
+La invitación vence el {{ExpiresAt}} y solo funciona una vez.

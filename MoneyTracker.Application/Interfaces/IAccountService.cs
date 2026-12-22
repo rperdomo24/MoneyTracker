@@ -18,5 +18,7 @@ namespace MoneyTracker.Application.Interfaces
         Task<OperationResult> SyncBalanceAsync(int accountId);
         Task<OperationResult<int>> SyncAllBalancesAsync();
         Task<OperationResult<bool>> ToggleNetWorthAsync(int id);
+        // Movements per account over the last `days` days (accountId -> count), for "most used" pickers.
+        Task<OperationResult<Dictionary<int, int>>> GetUsageAsync(int days = 90);
     }
 }

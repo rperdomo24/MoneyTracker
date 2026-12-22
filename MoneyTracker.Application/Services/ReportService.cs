@@ -93,7 +93,8 @@ namespace MoneyTracker.Application.Services
                     Transactions = transactions
                         .Where(t => t.TransferPairId == null && t.Category?.Type != CategoryTypeEnum.Transfer)
                         .Select(t => t.MapToReportDto(_timeZoneService))
-                        .OrderByDescending(t => t.Date)
+                        .OrderByDescending(t => t.Date.Date)
+                        .ThenByDescending(t => t.Id)
                         .ToList(),
                     CategorySummary = BuildCategorySummary(expenseTransactions),
                     IncomeCategorySummary = BuildIncomeSummary(incomeTransactions),
@@ -145,7 +146,8 @@ namespace MoneyTracker.Application.Services
                     Summary = BuildSummary(expenseTransactions, incomeTransactions),
                     Transactions = filtered
                         .Select(t => t.MapToReportDto(_timeZoneService))
-                        .OrderByDescending(t => t.Date)
+                        .OrderByDescending(t => t.Date.Date)
+                        .ThenByDescending(t => t.Id)
                         .ToList(),
                     CategorySummary = BuildCategorySummary(expenseTransactions),
                     IncomeCategorySummary = BuildIncomeSummary(incomeTransactions)
@@ -545,11 +547,12 @@ namespace MoneyTracker.Application.Services
             List<CardBenefit> activeBenefits)
         {
             return expenses
-                .GroupBy(t => t.Account)
-                .Where(g => g.Key != null)
+                // By id, not by reference: queries are AsNoTracking, so every row carries its own Account instance.
+                .GroupBy(t => t.AccountId)
+                .Where(g => g.First().Account?.Type == MoneyTracker.Domain.Enums.Account.AccountType.Credit)
                 .Select(g =>
                 {
-                    var account = g.Key!;
+                    var account = g.First().Account!;
                     var totalSpent = g.Sum(t => Math.Abs(t.Amount));
                     var estimatedBenefit = CalculateBenefitForAccount(account.Id, g.ToList(), activeBenefits);
 

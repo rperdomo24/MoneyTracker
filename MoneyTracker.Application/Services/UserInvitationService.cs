@@ -17,6 +17,7 @@ namespace MoneyTracker.Application.Services
         private readonly IUserInvitationRepository _repository;
         private readonly ICurrentUserService _currentUserService;
         private readonly IEmailSenderService _emailSenderService;
+        private readonly IEmailTemplateRenderer _emailTemplates;
         private readonly IErrorLogService _errorLogService;
         private readonly IValidator<CreateUserInvitationDto> _validator;
         private readonly ILogger<UserInvitationService> _logger;
@@ -25,6 +26,7 @@ namespace MoneyTracker.Application.Services
             IUserInvitationRepository repository,
             ICurrentUserService currentUserService,
             IEmailSenderService emailSenderService,
+            IEmailTemplateRenderer emailTemplates,
             IErrorLogService errorLogService,
             IValidator<CreateUserInvitationDto> validator,
             ILogger<UserInvitationService> logger)
@@ -32,6 +34,7 @@ namespace MoneyTracker.Application.Services
             _repository = repository;
             _currentUserService = currentUserService;
             _emailSenderService = emailSenderService;
+            _emailTemplates = emailTemplates;
             _errorLogService = errorLogService;
             _validator = validator;
             _logger = logger;
@@ -90,11 +93,12 @@ namespace MoneyTracker.Application.Services
                 }
 
                 var emailSent = false;
-                var sendResult = await _emailSenderService.SendAsync(
-                    normalizedEmail,
-                    "You're invited to try MoneyTracker",
-                    BuildInviteEmailBody(inviteUrl, invitation.ExpiresAtUtc),
-                    cancellationToken);
+                var email = _emailTemplates.Render(EmailTemplate.Invitacion, new Dictionary<string, object?>
+                {
+                    ["InviteUrl"] = inviteUrl,
+                    ["ExpiresAt"] = new EmailDay(invitation.ExpiresAtUtc)
+                });
+                var sendResult = await _emailSenderService.SendAsync(normalizedEmail, email, cancellationToken);
 
                 if (sendResult.Success)
                 {
@@ -102,7 +106,7 @@ namespace MoneyTracker.Application.Services
                 }
                 else
                 {
-                    _logger.LogWarning("Invitation email could not be delivered to {Email}. Reason: {Reason}", normalizedEmail, sendResult.Message);
+                    _logger.LogWarning("Invitation email could not be delivered to {Email}. Reason: {Reason}", maskedEmail, sendResult.Message);
                     await _errorLogService.LogMessageAsync($"Invitation email could not be delivered to {maskedEmail}. {sendResult.Message}", "Warning", "InvitationEmailFailure", cancellationToken);
                 }
 
@@ -119,7 +123,7 @@ namespace MoneyTracker.Application.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error creating invitation for {Email}", normalizedEmail);
+                _logger.LogError(ex, "Error creating invitation for {Email}", maskedEmail);
                 await _errorLogService.LogExceptionAsync(ex, $"Error creating invitation for {maskedEmail}.", cancellationToken: cancellationToken);
                 return OperationResult<UserInvitationResultDto>.Fail(OperationMessages.UnexpectedError);
             }
@@ -200,15 +204,6 @@ namespace MoneyTracker.Application.Services
         {
             var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
             return Convert.ToHexString(bytes);
-        }
-
-        private static string BuildInviteEmailBody(string inviteUrl, DateTime expiresAtUtc)
-        {
-            return $"""
-                <p>You were invited to join the MoneyTracker beta.</p>
-                <p><a href="{inviteUrl}">Create your account</a></p>
-                <p>This invitation expires on {expiresAtUtc:u} UTC.</p>
-                """;
         }
 
         private static string MaskEmail(string email)

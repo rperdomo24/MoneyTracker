@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- Report vulnerable transitive packages too, not only direct ones. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+</Project>

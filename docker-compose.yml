@@ -11,7 +11,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -22,6 +22,7 @@ services:
     networks:
       - moneytracker-network
 
+  # Presentation only: no database, SMTP, AI or Gmail credentials. Everything goes through moneytracker-api.
   moneytracker-web:
     container_name: moneytracker-web
     restart: unless-stopped
@@ -29,17 +30,46 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8091:8091"
+      - "127.0.0.1:8091:8091"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:8091
+      ApplicationSettings__DefaultTimeZone: ${APP_TIMEZONE:-Central America Standard Time}
+      ApplicationSettings__PublicBaseUrl: ${APP_PUBLIC_BASE_URL}
+      ApplicationSettings__EnablePublicRegistration: ${APP_ENABLE_PUBLIC_REGISTRATION:-false}
+      ApplicationSettings__DateFormat: yyyy-MM-dd
+      ApplicationSettings__DateTimeFormat: yyyy-MM-dd HH:mm:ss
+      ApiClient__BaseUrl: http://moneytracker-api:8092
+      DataProtection__KeysPath: /app/keys
+    volumes:
+      - moneytracker-dpkeys:/app/keys
+      - ${LOGS_PATH:-./logs}:/app/Logs
+    depends_on:
+      - moneytracker-api
+    networks:
+      - moneytracker-network
+      - jobordermanager_default
+
+  moneytracker-api:
+    container_name: moneytracker-api
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      # Loopback only: the API trusts X-Forwarded-For, so it must be reached through the reverse proxy, never directly.
+      - "127.0.0.1:8092:8092"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     env_file:
       - .env
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      ASPNETCORE_URLS: http://+:8091
+      ASPNETCORE_URLS: http://+:8092
       ConnectionStrings__DefaultConnection: Host=${DB_HOST};Port=${DB_PORT};Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASSWORD}
       ApplicationSettings__DefaultTimeZone: ${APP_TIMEZONE:-Central America Standard Time}
       ApplicationSettings__PublicBaseUrl: ${APP_PUBLIC_BASE_URL}
+      ApplicationSettings__EnablePublicRegistration: ${APP_ENABLE_PUBLIC_REGISTRATION:-false}
       ApplicationSettings__DateFormat: yyyy-MM-dd
       ApplicationSettings__DateTimeFormat: yyyy-MM-dd HH:mm:ss
       EmailSettings__Host: ${EMAIL_HOST}
@@ -50,7 +80,6 @@ services:
       EmailSettings__Username: ${EMAIL_USER}
       EmailSettings__Password: ${EMAIL_PASSWORD}
       AiProvider: ${AI_PROVIDER:-Google}
-      # Google AI — usar ApiKey (AI Studio) o ProjectId (Vertex AI con cuenta de servicio)
       GoogleAiSettings__Model: ${GOOGLE_AI_MODEL:-gemini-2.0-flash}
       GoogleAiSettings__MaxTokens: ${GOOGLE_AI_MAX_TOKENS:-1024}
       GoogleAiSettings__ApiKey: ${GOOGLE_AI_API_KEY}
@@ -58,15 +87,51 @@ services:
       GoogleAiSettings__Location: ${GOOGLE_AI_LOCATION:-us-central1}
       GoogleAiSettings__ServiceAccountJsonPath: ${GOOGLE_AI_SA_JSON_PATH:-/run/secrets/gcp.json}
       GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-/run/secrets/gcp.json}
+      GmailSettings__ClientId: ${GMAIL_CLIENT_ID}
+      GmailSettings__ClientSecret: ${GMAIL_CLIENT_SECRET}
+      # Frontend page that receives ?code&state after Google consent (must match the Google console).
+      GmailSettings__RedirectUri: ${GMAIL_API_REDIRECT_URI:-}
+      GmailSettings__MaxMessagesPerSync: ${GMAIL_MAX_MESSAGES_PER_SYNC:-25}
+      # Shared with moneytracker-web so protected Gmail tokens stay readable by both.
+      DataProtection__KeysPath: /app/keys
+      # Required by the API (fails fast at startup when shorter than 32 chars). Generate: openssl rand -base64 48
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-}
+      Cors__AllowedOrigins__0: ${API_CORS_ORIGIN:-}
+      # Comma-separated emails allowed to invite people. Empty: nobody can.
+      ApplicationSettings__InvitationAdmins: ${APP_INVITATION_ADMINS:-}
+      # Same value as MT_PROXY_KEY in the web app, so the API learns the real client IP. Generate: openssl rand -base64 32
+      Proxy__SharedKey: ${MT_PROXY_KEY:-}
     volumes:
-      - ${LOGS_PATH:-./logs}:/app/Logs
+      - moneytracker-dpkeys:/app/keys
+      - ${API_LOGS_PATH:-./logs-api}:/app/Logs
       - ${GOOGLE_SA_JSON_LOCAL_PATH:-/dev/null}:/run/secrets/gcp.json:ro
+    networks:
+      - moneytracker-network
+      - jobordermanager_default
+
+  # New Next.js frontend. Loopback only: the reverse proxy (Traefik/nginx) publishes it. Keep moneytracker-web (Blazor) until the final domain switch.
+  moneytracker-next:
+    container_name: moneytracker-next
+    restart: unless-stopped
+    build:
+      context: ./MoneyTracker.Web
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8093:8093"
+    environment:
+      MT_API_BASE_URL: http://moneytracker-api:8092
+      MT_PROXY_KEY: ${MT_PROXY_KEY:-}
+      # Only for plain-http testing (no TLS in front); leave unset in production so cookies stay Secure.
+      MT_INSECURE_COOKIES: ${MT_INSECURE_COOKIES:-}
+    depends_on:
+      - moneytracker-api
     networks:
       - moneytracker-network
       - jobordermanager_default
 
 volumes:
   moneytracker-postgres-data:
+  moneytracker-dpkeys:
 
 networks:
   moneytracker-network:

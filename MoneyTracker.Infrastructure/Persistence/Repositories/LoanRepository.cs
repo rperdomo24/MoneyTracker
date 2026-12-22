@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using MoneyTracker.Domain.Enums.Loans;
 using MoneyTracker.Domain.Entities;
 using MoneyTracker.Domain.Interfaces;
 
@@ -119,12 +120,96 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
         {
             try
             {
-                return await _context.LoanPayments.FindAsync(paymentId);
+                return await _context.LoanPayments.FirstOrDefaultAsync(p => p.Id == paymentId);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error getting loan payment by ID {Id}.", paymentId);
                 return null;
+            }
+        }
+
+        public async Task<LoanPayment?> GetPaymentByTransactionIdAsync(int transactionId)
+        {
+            try
+            {
+                return await _context.LoanPayments
+                    .AsNoTracking()
+                    .Include(p => p.Loan)
+                    .FirstOrDefaultAsync(p => p.TransactionId == transactionId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting loan payment by transaction ID {Id}.", transactionId);
+                throw;
+            }
+        }
+
+        public async Task DeletePaymentsByTransactionIdAsync(int transactionId)
+        {
+            try
+            {
+                var payments = await _context.LoanPayments
+                    .Where(p => p.TransactionId == transactionId)
+                    .ToListAsync();
+                if (payments.Count == 0) return;
+
+                var nowUtc = DateTime.UtcNow;
+                foreach (var payment in payments)
+                {
+                    payment.IsDeleted = true;
+                    payment.DeletedAt = nowUtc;
+                    payment.DeletedWithTransaction = true;
+                }
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error deleting loan payments for transaction ID {Id}.", transactionId);
+                throw;
+            }
+        }
+
+        public async Task RestorePaymentsByTransactionIdAsync(int transactionId)
+        {
+            try
+            {
+                var payments = await _context.LoanPayments.IgnoreQueryFilters()
+                    .Where(p => p.TransactionId == transactionId && p.IsDeleted && p.DeletedWithTransaction && _context.Loans.Any(l => l.Id == p.LoanId))
+                    .ToListAsync();
+                foreach (var payment in payments)
+                {
+                    payment.IsDeleted = false;
+                    payment.DeletedAt = null;
+                    payment.DeletedWithTransaction = false;
+                }
+                if (payments.Count > 0) await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error restoring loan payments for transaction ID {Id}.", transactionId);
+                throw;
+            }
+        }
+
+        public async Task<bool> RestorePaymentAsync(int paymentId)
+        {
+            try
+            {
+                // The filter hides deleted rows, so it is bypassed; the loan lookup keeps the tenant check (Loan has its own filter).
+                var payment = await _context.LoanPayments.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(p => p.Id == paymentId && p.IsDeleted && _context.Loans.Any(l => l.Id == p.LoanId && l.Status == LoanStatus.Active));
+                if (payment is null) return false;
+
+                payment.IsDeleted = false;
+                payment.DeletedAt = null;
+                await _context.SaveChangesAsync();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error restoring loan payment with ID {Id}.", paymentId);
+                throw;
             }
         }
 
@@ -146,10 +231,11 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
         {
             try
             {
-                var entity = await _context.LoanPayments.FindAsync(paymentId);
+                var entity = await _context.LoanPayments.FirstOrDefaultAsync(p => p.Id == paymentId);
                 if (entity is null) return;
 
-                _context.LoanPayments.Remove(entity);
+                entity.IsDeleted = true;
+                entity.DeletedAt = DateTime.UtcNow;
                 await _context.SaveChangesAsync();
             }
             catch (Exception ex)
@@ -208,7 +294,7 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
         {
             try
             {
-                return await _context.LoanInstallments.FindAsync(installmentId);
+                return await _context.LoanInstallments.FirstOrDefaultAsync(i => i.Id == installmentId);
             }
             catch (Exception ex)
             {

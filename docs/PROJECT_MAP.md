@@ -1,7 +1,7 @@
 # MoneyTracker Project Map
 
 ## What MoneyTracker is
-- MoneyTracker is a personal finance tracker built as a .NET 9 Blazor Server app.
+- MoneyTracker is a personal finance tracker built as a .NET 10 Blazor Server app.
 - It manages accounts, categories, transactions, transfers, budgets, and dashboard metrics.
 - Authentication uses ASP.NET Core Identity with cookie auth (no JWT).
 - Beta onboarding now supports invite-only registration with tokenized invitations and public signup disabled.
@@ -13,20 +13,25 @@
 - Account details render balance/debt history through a dedicated component (`AccountBalanceTrendCard`) that interprets credit accounts as debt-oriented values for clearer UX.
 - Application services expose business operations and return `OperationResult` / `OperationResult<T>`.
 - Domain contains entities, enums, constants, and repository interfaces.
-- Infrastructure contains EF Core PostgreSQL persistence, repositories, migrations, and timezone service.
+- Infrastructure contains EF Core PostgreSQL persistence, repositories, migrations, Identity, JWT, SMTP, Gmail, Hangfire jobs and PDF rendering.
 - Error logging persists handled and unhandled auth/email/OTP failures into `ErrorLogs`.
 - Authentication outcomes are audited in `AuthAuditLogs` (login, OTP verification/resend, logout, and session redirects).
 - Tests focus on application services (`Account`, `Category`, `Transaction`, `Budget`, `Dashboard`, `TimeRange`, `TextImport`).
-- DI composition currently happens in the UI entry point (`Program.cs`), not in separate extension modules.
+- DI composition happens in `MoneyTracker.Api/Program.cs` (the only host that touches the database), not in separate extension modules. `MoneyTracker.UI/Program.cs` only wires presentation services and the HTTP clients.
+- `MoneyTracker.Api` is the headless REST API (JWT + refresh tokens, Minimal APIs) for the new frontend; see `docs/API.md`.
+- `MoneyTracker.ApiClient` (HTTP implementations of the Application service interfaces) lets `MoneyTracker.UI` consume that API without touching Razor components. The UI references only Application + ApiClient.
 - Data is persisted through `MoneyTrackerDbContext` (`IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>`) and repositories.
 - App-level timezone handling is centralized via `ITimeZoneService`.
 
 ## Architecture
 ```text
-MoneyTracker.UI (Blazor Server + MudBlazor, DI composition, appsettings)
+MoneyTracker.UI (Blazor Server + MudBlazor, presentation only)
+    -> MoneyTracker.ApiClient (HTTP implementations of Application interfaces)
+        -> MoneyTracker.Api (REST host: DI composition, JWT auth, Hangfire)   [over HTTP]
+MoneyTracker.UI / MoneyTracker.ApiClient / MoneyTracker.Api
     -> MoneyTracker.Application (DTOs, services, validators, mappers, OperationResult)
         -> MoneyTracker.Domain (entities, enums, constants, repository interfaces)
-            <- MoneyTracker.Infrastructure (EF Core DbContext, PostgreSQL repos, migrations, timezone service)
+            <- MoneyTracker.Infrastructure (EF Core, Identity, repos, migrations, JWT, SMTP, Gmail, jobs, PDF) <- referenced by Api and Tests only
 MoneyTracker.Tests -> tests Application services with mocks
 ```
 
@@ -46,20 +51,20 @@ MoneyTracker.Tests -> tests Application services with mocks
 - Forwarded headers are enabled so absolute URL generation works behind a reverse proxy or VPS.
 
 ## Folder and project map
-- `MoneyTracker.UI`: `Program.cs`, Razor pages/components, UI state services, filters, dialogs, app settings.
+- `MoneyTracker.UI`: `Program.cs` (presentation wiring), Razor pages/components, UI state services, filters, dialogs, browser session (`Services/Auth`), form endpoints (`Endpoints`).
 - `MoneyTracker.UI/Services/Branding`: centralized asset mapping (`BrandingAsset`, `IBrandingService`, `BrandingService`) used by app head metadata and layouts.
 - `MoneyTracker.Application`: service layer, DTOs, FluentValidation validators, mapping extensions, shared result/message types.
 - `MoneyTracker.Domain`: entities (`Account`, `Category`, `Transaction`, `Budget`, `UserInvitation`), enums, constants, repository contracts.
-- `MoneyTracker.Infrastructure`: `MoneyTrackerDbContext`, repositories, migrations, seeders, `TimeZoneService`, `ErrorLogService`.
+- `MoneyTracker.Infrastructure`: `MoneyTrackerDbContext`, repositories, migrations, seeders, `ErrorLogService`, `TokenAuthService`, print (PDF) services.
 - `MoneyTracker.Tests`: xUnit + Moq tests for service behavior.
 - `docker-compose.yml` + `Dockerfile`: containerized app runtime/build definition.
 
 ## Where to start reading (top 7 files)
-- `MoneyTracker.UI/Program.cs`: DI wiring, DB provider, MudBlazor/snackbar setup, hosted app pipeline.
+- `MoneyTracker.Api/Program.cs`: DI wiring, DB provider, JWT, Hangfire, CORS/rate limiting, endpoint mapping. `MoneyTracker.UI/Program.cs`: MudBlazor/snackbar setup, cookie session, ApiClient wiring.
 - `MoneyTracker.Infrastructure/Persistence/MoneyTrackerDbContext.cs`: data model, relationships, constraints, seeding.
 - `MoneyTracker.UI/Services/Branding/BrandingService.cs`: single source for logo/icon/favicons paths used in UI.
 - `MoneyTracker.Application/Common/OperationResult.cs`: service return contract pattern.
-- `MoneyTracker.UI/Endpoints/AuthEndpoints.cs`: login/OTP/password reset/invitation flows and absolute email link generation.
+- `MoneyTracker.UI/Endpoints/AuthEndpoints.cs`: form endpoints for login/OTP/register/reset that call the API and keep the browser session. Credentials, OTP and email links are handled by `MoneyTracker.Api`.
 - `MoneyTracker.Application/Services/TransactionService.cs`: largest business flow surface (CRUD, filters, transfers, duplication).
 - `MoneyTracker.Application/Mappers/Transactions/TransactionMapper.cs`: explicit map conventions and timezone conversion behavior.
 - `MoneyTracker.UI/Components/Pages/Transactions/Transactions.razor`: primary end-user CRUD/filter flow in UI.
@@ -74,11 +79,11 @@ MoneyTracker.Tests -> tests Application services with mocks
 - Invite-only beta onboarding + email-based account creation (`Settings.razor`, `InviteRegister.razor`, `UserInvitationService.cs`).
 
 ## Timezone handling notes
-- App registers `ITimeZoneService` as singleton in `MoneyTracker.UI/Program.cs`.
+- Both hosts register `ITimeZoneService` as singleton in their `Program.cs`.
 - Default timezone comes from `ApplicationSettings.DefaultTimeZone` in configuration.
 - Transaction mapping converts UTC <-> local in mappers (`TransactionMapper.cs`).
 - Date range filtering for periods/custom ranges uses `TimeRangeService` + timezone conversion.
-- `TimeZoneService` falls back to UTC if configured timezone is invalid (`Infrastructure/Services/TimeZoneService.cs`).
+- `TimeZoneService` falls back to UTC if configured timezone is invalid (`Application/Services/TimeZoneService.cs`).
 - Local month/day aggregations used in charts and summaries must be based on converted local timestamps, not raw UTC day boundaries.
 
 ## Data access concurrency notes

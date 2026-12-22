@@ -7,6 +7,7 @@
 @using MoneyTracker.Domain.Enums.Category
 @using MoneyTracker.Domain.Enums.Filters
 @using MoneyTracker.UI.Components.Pages.Budgets
+@using MoneyTracker.UI.Components.Shared.DataDisplay
 @using MoneyTracker.UI.Components.Shared.Navigation
 @using MoneyTracker.UI.Helpers
 @using MoneyTracker.UI.Services.Filters.Interface
@@ -165,6 +166,7 @@
                                                  Class="@(row.IsChild ? "" : "font-weight-medium")">
                                             @row.Category.Name
                                         </MudText>
+                                        <HiddenBadge IsHidden="@row.Category.IsHidden" />
                                     </MudStack>
                                 </td>
                                 <td>
@@ -304,17 +306,18 @@
                                             <MudStack Row="true"
                                                       AlignItems="AlignItems.Center"
                                                       Justify="Justify.SpaceBetween"
+                                                      Wrap="Wrap.NoWrap"
                                                       Style="width: 100%;">
-                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.NoWrap" Style="min-width: 0; flex: 1;">
                                                     <MudAvatar Size="Size.Medium"
-                                                               Style="@($"background-color: {category.Color};")">
+                                                               Style="@($"background-color: {category.Color}; flex-shrink: 0;{DimStyle(category)}")">
                                                         <MudIcon Icon="@category.Icon.ToIcon()"
                                                                  Color="Color.Surface"
                                                                  Size="Size.Small" />
                                                     </MudAvatar>
-                                                    <MudStack Spacing="0">
-                                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                                            <MudText Typo="Typo.body1" Class="font-weight-medium">
+                                                    <MudStack Spacing="0" Style="@($"min-width: 0;{DimStyle(category)}")">
+                                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                                                            <MudText Typo="Typo.body1" Class="font-weight-medium" Style="overflow-wrap: anywhere;">
                                                                 @category.Name
                                                             </MudText>
                                                             @if (category.IsUnused)
@@ -343,30 +346,39 @@
                                                     </MudStack>
                                                 </MudStack>
 
-                                                <MudMenu Icon="@Icons.Material.Filled.MoreVert"
-                                                         Size="Size.Small"
-                                                         Dense="true"
-                                                         AnchorOrigin="Origin.BottomRight"
-                                                         TransformOrigin="Origin.TopRight"
-                                                         @onclick:stopPropagation="true">
-                                                    <MudMenuItem Icon="@Icons.Material.Filled.Edit"
-                                                                 OnClick="@(() => EditCategory(category.Id))">
-                                                        Edit
-                                                    </MudMenuItem>
-                                                    <MudMenuItem Icon="@Icons.Material.Filled.Add"
-                                                                 OnClick="@(() => CreateSubcategory(category.Id))">
-                                                        Add Subcategory
-                                                    </MudMenuItem>
-                                                    <MudMenuItem Icon="@Icons.Material.Filled.CallMerge"
-                                                                 OnClick="@(() => MergeCategory(category.Id))">
-                                                        Merge into...
-                                                    </MudMenuItem>
-                                                    <MudDivider />
-                                                    <MudMenuItem Icon="@Icons.Material.Filled.Delete"
-                                                                 OnClick="@(() => DeleteCategory(category.Id))">
-                                                        <MudText Color="Color.Error">Delete</MudText>
-                                                    </MudMenuItem>
-                                                </MudMenu>
+                                                <div style="flex-shrink: 0; display: flex; align-items: center;">
+                                                    <span @onclick:stopPropagation="true">
+                                                        <MudTooltip Text="@ParentHideExplanation" Delay="300">
+                                                            <MudIconButton Icon="@Icons.Material.Filled.VisibilityOff"
+                                                                           Size="Size.Small"
+                                                                           Disabled="true" />
+                                                        </MudTooltip>
+                                                    </span>
+                                                    <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                                                             Size="Size.Small"
+                                                             Dense="true"
+                                                             AnchorOrigin="Origin.BottomRight"
+                                                             TransformOrigin="Origin.TopRight"
+                                                             @onclick:stopPropagation="true">
+                                                        <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                                                     OnClick="@(() => EditCategory(category.Id))">
+                                                            Edit
+                                                        </MudMenuItem>
+                                                        <MudMenuItem Icon="@Icons.Material.Filled.Add"
+                                                                     OnClick="@(() => CreateSubcategory(category.Id))">
+                                                            Add Subcategory
+                                                        </MudMenuItem>
+                                                        <MudMenuItem Icon="@Icons.Material.Filled.CallMerge"
+                                                                     OnClick="@(() => MergeCategory(category.Id))">
+                                                            Merge into...
+                                                        </MudMenuItem>
+                                                        <MudDivider />
+                                                        <MudMenuItem Icon="@Icons.Material.Filled.Delete"
+                                                                     OnClick="@(() => DeleteCategory(category.Id))">
+                                                            <MudText Color="Color.Error">Delete</MudText>
+                                                        </MudMenuItem>
+                                                    </MudMenu>
+                                                </div>
                                             </MudStack>
                                         </TitleContent>
 
@@ -379,15 +391,16 @@
                                                               Style="border: 1px solid var(--mud-palette-divider); border-radius: 4px; background-color: var(--mud-palette-background-grey);">
                                                         <MudStack Row="true"
                                                                   AlignItems="AlignItems.Center"
-                                                                  Justify="Justify.SpaceBetween">
-                                                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                                                                  Justify="Justify.SpaceBetween"
+                                                                  Wrap="Wrap.NoWrap">
+                                                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Style="min-width: 0; flex: 1;">
                                                                 <MudAvatar Size="Size.Small"
-                                                                           Style="@($"background-color: {subcategory.Color};")">
+                                                                           Style="@($"background-color: {subcategory.Color}; flex-shrink: 0;{DimStyle(subcategory)}")">
                                                                     <MudIcon Icon="@subcategory.Icon.ToIcon()"
                                                                              Color="Color.Surface"
                                                                              Size="Size.Small" />
                                                                 </MudAvatar>
-                                                                <MudText Typo="Typo.body2">@subcategory.Name</MudText>
+                                                                <MudText Typo="Typo.body2" Style="@($"overflow-wrap: anywhere;{DimStyle(subcategory)}")">@subcategory.Name</MudText>
                                                                 <MudLink Style="cursor:pointer;"
                                                                          Typo="Typo.caption"
                                                                          Color="Color.Default"
@@ -408,25 +421,32 @@
                                                                 }
                                                             </MudStack>
 
-                                                            <MudMenu Icon="@Icons.Material.Filled.MoreVert"
-                                                                     Size="Size.Small"
-                                                                     Dense="true"
-                                                                     AnchorOrigin="Origin.BottomRight"
-                                                                     TransformOrigin="Origin.TopRight">
-                                                                <MudMenuItem Icon="@Icons.Material.Filled.Edit"
-                                                                             OnClick="@(() => EditCategory(subcategory.Id))">
-                                                                    Edit
-                                                                </MudMenuItem>
-                                                                <MudMenuItem Icon="@Icons.Material.Filled.CallMerge"
-                                                                             OnClick="@(() => MergeCategory(subcategory.Id))">
-                                                                    Merge into...
-                                                                </MudMenuItem>
-                                                                <MudDivider />
-                                                                <MudMenuItem Icon="@Icons.Material.Filled.Delete"
-                                                                             OnClick="@(() => DeleteCategory(subcategory.Id))">
-                                                                    <MudText Color="Color.Error">Delete</MudText>
-                                                                </MudMenuItem>
-                                                            </MudMenu>
+                                                            <div style="flex-shrink: 0; display: flex; align-items: center;">
+                                                                <MudTooltip Text="@HideTooltip(subcategory)">
+                                                                    <MudIconButton Icon="@HideIcon(subcategory)" Color="@HideColor(subcategory)"
+                                                                                   Size="Size.Small"
+                                                                                   OnClick="@(() => ToggleHidden(subcategory.Id))" />
+                                                                </MudTooltip>
+                                                                <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                                                                         Size="Size.Small"
+                                                                         Dense="true"
+                                                                         AnchorOrigin="Origin.BottomRight"
+                                                                         TransformOrigin="Origin.TopRight">
+                                                                    <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                                                                 OnClick="@(() => EditCategory(subcategory.Id))">
+                                                                        Edit
+                                                                    </MudMenuItem>
+                                                                    <MudMenuItem Icon="@Icons.Material.Filled.CallMerge"
+                                                                                 OnClick="@(() => MergeCategory(subcategory.Id))">
+                                                                        Merge into...
+                                                                    </MudMenuItem>
+                                                                    <MudDivider />
+                                                                    <MudMenuItem Icon="@Icons.Material.Filled.Delete"
+                                                                                 OnClick="@(() => DeleteCategory(subcategory.Id))">
+                                                                        <MudText Color="Color.Error">Delete</MudText>
+                                                                    </MudMenuItem>
+                                                                </MudMenu>
+                                                            </div>
                                                         </MudStack>
                                                     </MudPaper>
                                                 }
@@ -444,60 +464,78 @@
                                           Style="border: 1px solid var(--mud-palette-divider); border-radius: 4px; height: 100%;">
                                     <MudStack Row="true"
                                               AlignItems="AlignItems.Center"
-                                              Justify="Justify.SpaceBetween">
-                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                                              Justify="Justify.SpaceBetween"
+                                              Wrap="Wrap.NoWrap">
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.NoWrap" Style="min-width: 0; flex: 1;">
                                             <MudAvatar Size="Size.Medium"
-                                                       Style="@($"background-color: {category.Color};")">
+                                                       Style="@($"background-color: {category.Color}; flex-shrink: 0;{DimStyle(category)}")">
                                                 <MudIcon Icon="@category.Icon.ToIcon()"
                                                          Color="Color.Surface"
                                                          Size="Size.Small" />
                                             </MudAvatar>
-                                            <MudText Typo="Typo.body1" Class="font-weight-medium">
-                                                @category.Name
-                                            </MudText>
-                                            <MudLink Style="cursor:pointer;"
-                                                     Typo="Typo.caption"
-                                                     Color="Color.Default"
-                                                     OnClick="@(() => ShowCategoryTransactions(category.Id, category.Name))">
-                                                (@category.TransactionCount transactions)
-                                            </MudLink>
-                                            @if (category.IsUnused)
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Default" Icon="@Icons.Material.Filled.VisibilityOff">
-                                                    Unused
-                                                </MudChip>
-                                            }
-                                            @if (category.IsPossibleDuplicate)
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Filled.ContentCopy">
-                                                    Possible duplicate
-                                                </MudChip>
-                                            }
+                                            <MudStack Spacing="0" Style="@($"min-width: 0;{DimStyle(category)}")">
+                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                                                    <MudText Typo="Typo.body1" Class="font-weight-medium" Style="overflow-wrap: anywhere;">
+                                                        @category.Name
+                                                    </MudText>
+                                                    <HiddenBadge IsHidden="@category.IsHidden" />
+                                                </MudStack>
+                                                <MudLink Style="cursor:pointer;"
+                                                         Typo="Typo.caption"
+                                                         Color="Color.Default"
+                                                         OnClick="@(() => ShowCategoryTransactions(category.Id, category.Name))">
+                                                    @category.TransactionCount transactions
+                                                </MudLink>
+                                                @if (category.IsUnused || category.IsPossibleDuplicate)
+                                                {
+                                                    <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap" Class="mt-1">
+                                                        @if (category.IsUnused)
+                                                        {
+                                                            <MudChip T="string" Size="Size.Small" Color="Color.Default" Icon="@Icons.Material.Filled.VisibilityOff">
+                                                                Unused
+                                                            </MudChip>
+                                                        }
+                                                        @if (category.IsPossibleDuplicate)
+                                                        {
+                                                            <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Filled.ContentCopy">
+                                                                Possible duplicate
+                                                            </MudChip>
+                                                        }
+                                                    </MudStack>
+                                                }
+                                            </MudStack>
                                         </MudStack>
 
-                                        <MudMenu Icon="@Icons.Material.Filled.MoreVert"
-                                                 Size="Size.Small"
-                                                 Dense="true"
-                                                 AnchorOrigin="Origin.BottomRight"
-                                                 TransformOrigin="Origin.TopRight">
-                                            <MudMenuItem Icon="@Icons.Material.Filled.Edit"
-                                                         OnClick="@(() => EditCategory(category.Id))">
-                                                Edit
-                                            </MudMenuItem>
-                                            <MudMenuItem Icon="@Icons.Material.Filled.Add"
-                                                         OnClick="@(() => CreateSubcategory(category.Id))">
-                                                Add Subcategory
-                                            </MudMenuItem>
-                                            <MudMenuItem Icon="@Icons.Material.Filled.CallMerge"
-                                                         OnClick="@(() => MergeCategory(category.Id))">
-                                                Merge into...
-                                            </MudMenuItem>
-                                            <MudDivider />
-                                            <MudMenuItem Icon="@Icons.Material.Filled.Delete"
-                                                         OnClick="@(() => DeleteCategory(category.Id))">
-                                                <MudText Color="Color.Error">Delete</MudText>
-                                            </MudMenuItem>
-                                        </MudMenu>
+                                        <div style="flex-shrink: 0; display: flex; align-items: center;">
+                                            <MudTooltip Text="@HideTooltip(category)">
+                                                <MudIconButton Icon="@HideIcon(category)" Color="@HideColor(category)"
+                                                               Size="Size.Small"
+                                                               OnClick="@(() => ToggleHidden(category.Id))" />
+                                            </MudTooltip>
+                                            <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                                                     Size="Size.Small"
+                                                     Dense="true"
+                                                     AnchorOrigin="Origin.BottomRight"
+                                                     TransformOrigin="Origin.TopRight">
+                                                <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                                             OnClick="@(() => EditCategory(category.Id))">
+                                                    Edit
+                                                </MudMenuItem>
+                                                <MudMenuItem Icon="@Icons.Material.Filled.Add"
+                                                             OnClick="@(() => CreateSubcategory(category.Id))">
+                                                    Add Subcategory
+                                                </MudMenuItem>
+                                                <MudMenuItem Icon="@Icons.Material.Filled.CallMerge"
+                                                             OnClick="@(() => MergeCategory(category.Id))">
+                                                    Merge into...
+                                                </MudMenuItem>
+                                                <MudDivider />
+                                                <MudMenuItem Icon="@Icons.Material.Filled.Delete"
+                                                             OnClick="@(() => DeleteCategory(category.Id))">
+                                                    <MudText Color="Color.Error">Delete</MudText>
+                                                </MudMenuItem>
+                                            </MudMenu>
+                                        </div>
                                     </MudStack>
                                 </MudPaper>
                                 </MudItem>
@@ -531,6 +569,46 @@
             yield return child;
     }
 
+    // Parents with subcategories never show up in dropdowns, so their IsHidden flag is irrelevant.
+    private static string DimStyle(CategoryDto category) =>
+        category.IsHidden && category.Children.Count == 0 ? " opacity: 0.5;" : string.Empty;
+
+    private const string ParentHideExplanation =
+        "Categories with subcategories never appear in dropdowns, so there is nothing to hide. Hide its subcategories instead.";
+
+    private static string HideIcon(CategoryDto category) =>
+        category.IsHidden ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility;
+
+    private static Color HideColor(CategoryDto category) =>
+        category.IsHidden ? Color.Warning : Color.Default;
+
+    private static string HideTooltip(CategoryDto category) =>
+        category.IsHidden ? "Hidden from lists — click to show" : "Hide from lists";
+
+    private async Task ToggleHidden(int id)
+    {
+        var category = _categories.SelectMany(FlattenSelf).FirstOrDefault(c => c.Id == id);
+        if (category is null) return;
+
+        try
+        {
+            var result = await CategoryService.SetHiddenAsync(id, !category.IsHidden);
+            if (result.Success)
+            {
+                category.IsHidden = !category.IsHidden;
+                Snackbar.Add(result.Message ?? OperationMessages.Updated, Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(result.Message ?? OperationMessages.UnexpectedError, Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add(OperationMessages.UnexpectedError, Severity.Error);
+        }
+    }
+
     private static List<CategoryDto> ApplyFlagFilter(List<CategoryDto> categories, Func<CategoryDto, bool> matches)
     {
         return categories
@@ -550,6 +628,7 @@
             Icon = category.Icon,
             Color = category.Color,
             IsSystem = category.IsSystem,
+            IsHidden = category.IsHidden,
             SystemCategoryCode = category.SystemCategoryCode,
             UpdatedAt = category.UpdatedAt,
             IsUnused = category.IsUnused,

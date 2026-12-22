@@ -66,7 +66,7 @@
 
 ## Validator rules
 - Validation library: FluentValidation.
-- Validators are registered explicitly in `MoneyTracker.UI/Program.cs`.
+- Validators are registered explicitly in `MoneyTracker.Api/Program.cs`.
 - Validators are grouped by feature (`Validators/Budgets`, `Validators/Transaction`, etc.).
 
 ## UI conventions
@@ -78,6 +78,17 @@
 - Snackbar pattern:
   - `ISnackbar` injected into pages/components.
   - Global provider in `MainLayout.razor` (`<MudSnackbarProvider />`).
+
+## Dropdown / selector rules
+- Never build a new `MudSelect`/`MudAutocomplete` for an app entity or shared enum. Use the components in `MoneyTracker.UI/Components/Shared/Selectors/` (add `@using MoneyTracker.UI.Components.Shared.Selectors`):
+  - Entities: `AccountSelector` (optional extra option, e.g. "Someone else"), `AccountMultiSelect` (grouped by type, shows hidden accounts by default because it is used in filters), `CategorySelector`, `MerchantSelector`, `GoalSelector`, `LoanSelector`, `TransactionLinkAutocomplete`.
+  - Enums: `TimePeriodSelect`, `CategoryTypeSelect` (single or `MultiSelection`), `PaycheckPeriodSelect`, `RecurringFrequencySelect`, `PaymentFrequencySelect`.
+- Entity selectors show icon + name, sorted alphabetically (case-insensitive) and skip items with `IsHidden = true` unless it is the current selection. Do this through `SelectorHelper.VisibleSorted`, never with an ad-hoc `OrderBy`/`Where` in the page.
+- `IsHidden` (Account, Category, Merchant) only affects dropdowns; lists, filters and reports still show hidden items. Do not filter it in services.
+- Enum labels and icons live in `TimePeriodFilterExtensions`, `PaycheckPeriodExtensions`, `FrequencyExtensions` and `CategoryExtensions`; do not hardcode them per screen. A screen that offers fewer options passes `Options`.
+- Selectors follow the `Selected<X>` + `Selected<X>Changed` parameter pattern (`Value`/`ValueChanged` for enums) so `@bind-...` works. Callers decide which items to offer (e.g. only active goals/loans); the selector sorts and hides.
+- Need a new combo or a new option (e.g. a `Dense` or `Placeholder` parameter)? Extend the existing selector instead of copying its markup. Check the build for new `CS8669` warnings: `CategorySelector` already has a baseline of 32 and extra parameters on it add more.
+- Known exception with its own markup: `Rules/ConditionRow` (rule field/operator/value selects that depend on each other).
 
 ## Auth form postback rules
 - Forms posting to `/auth/*` endpoints must use plain HTML `<form method="post">` plus `<AntiforgeryToken />`.

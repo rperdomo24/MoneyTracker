@@ -86,4 +86,4 @@ Esto te dará:
 # Secrets:
 
 Google ClientID: 495071281865-etg2ae882bdvm02pji30j5c9hs1uj85e.apps.googleusercontent.com
-Google SecretKey: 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
+Google SecretKey: <tu-client-secret>
