@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Handshake, MessageSquareText, type LucideIcon } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CreditCard, Handshake, MessageSquareText, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import type { TxType } from '@/lib/tx-form'
 
@@ -11,5 +11,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { key: 'transferir', label: 'Transferir', icon: ArrowLeftRight, run: c => c.openForm('transfer') },
   // SMS import arrives in a later phase.
   { key: 'sms', label: 'Pegar SMS', icon: MessageSquareText, run: () => void toast('Esta función estará disponible pronto.') },
+  // Each card on /cuentas has its own "Pagar" button with the amount due.
+  { key: 'pagar', label: 'Pagar tarjeta', icon: CreditCard, run: c => c.go('/cuentas') },
   { key: 'cobrar', label: 'Cobrar préstamo', icon: Handshake, run: c => c.go('/prestamos') },
 ]

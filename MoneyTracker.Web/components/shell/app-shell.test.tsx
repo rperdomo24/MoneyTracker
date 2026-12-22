@@ -68,6 +68,6 @@ describe('AppShell', () => {
   it('the speed dial lists the quick actions', async () => {
     renderShell()
     await userEvent.click(screen.getByRole('button', { name: 'Accesos rápidos' }))
-    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Gasto', 'Ingreso', 'Transferir', 'Pegar SMS', 'Cobrar préstamo'])
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Gasto', 'Ingreso', 'Transferir', 'Pegar SMS', 'Pagar tarjeta', 'Cobrar préstamo'])
   })
 })
