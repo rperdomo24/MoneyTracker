@@ -1,6 +1,7 @@
 'use client'
 import { useQuery } from '@tanstack/react-query'
 import { api } from './client'
+import { problemMessage } from './errors'
 import { keys, send, unwrapAs } from './queries'
 
 // These endpoints have no OpenAPI response schema: this mirrors GmailConnectionDto, EmailImportItemDto and EmailReviewSuggestionDto.
@@ -14,10 +15,11 @@ export type EmailReview = { emailImportItemId: number; items: EmailSuggestion[] 
 
 export const emailKeys = { rules: [...keys.emailImport, 'rules'], connection: [...keys.emailImport, 'connection'], pending: [...keys.emailImport, 'pending'] }
 
-// Not connected is a 200 with an empty body, which `unwrap` would treat as an error.
+// Not connected is a 200 with an empty body, which `unwrap` would treat as an error. The client has already read the body into `data`.
 async function connection(): Promise<GmailConnection | null> {
-  const text = await (await send(api.GET('/api/v1/email-import/connection'))).text()
-  return text ? (JSON.parse(text) as GmailConnection) : null
+  const { data, response } = (await api.GET('/api/v1/email-import/connection')) as { data?: GmailConnection; response: Response }
+  if (!response.ok) throw new Error(await problemMessage(response.clone()))
+  return data ?? null
 }
 export const useGmailConnection = () =>
   useQuery({ queryKey: emailKeys.connection, queryFn: connection })
