@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Transaction } from './api/types'
-import { dayTotals, groupByDay, kindOf, transferLabel, txDay, txTime, txTitle } from './transactions'
+import { byRecency, dayTotals, groupByDay, kindOf, transferLabel, txDay, txTime, txTitle } from './transactions'
 
 const tx = (p: Partial<Transaction> & { code?: string; catType?: 'Income' | 'Expense' | 'Transfer' }): Transaction => ({
   id: 1, name: 'Compra', date: '2026-12-21T14:30:00', amount: -5,
@@ -53,5 +53,14 @@ describe('dayTotals and transferLabel', () => {
     expect(transferLabel(inn, byId)).toBe('Corriente → Visa')
     expect(transferLabel(out, new Map())).toBe('Desde Corriente')
     expect(transferLabel(inn, new Map())).toBe('Hacia Visa')
+  })
+})
+
+describe('byRecency', () => {
+  it('orders by day, then registration, ignoring the time of day', () => {
+    const imported = tx({ id: 1, name: 'Importada', date: '2026-12-21T10:38:45', createdAt: '2026-12-21T10:40:00' })
+    const manual = tx({ id: 2, name: 'Manual', date: '2026-12-21T00:00:00', createdAt: '2026-12-21T11:00:00' })
+    const older = tx({ id: 3, name: 'Ayer', date: '2026-12-20T23:00:00', createdAt: '2026-12-20T23:05:00' })
+    expect([older, imported, manual].sort(byRecency).map(t => t.name)).toEqual(['Manual', 'Importada', 'Ayer'])
   })
 })

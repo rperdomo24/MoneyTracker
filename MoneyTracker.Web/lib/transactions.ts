@@ -52,3 +52,8 @@ export function transferLabel(t: Transaction, byId: ReadonlyMap<number, Transact
   if (!other) return isOutgoing(t) ? `Desde ${own}` : `Hacia ${own}`
   return isOutgoing(t) ? `${own} → ${other}` : `${other} → ${own}`
 }
+
+// Newest first by calendar day, then by when it was registered. The time of day is not comparable between rows:
+// manual entries are saved at local midnight while imports keep their real time.
+export const byRecency = (a: Transaction, b: Transaction): number =>
+  txDay(b).localeCompare(txDay(a)) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || (b.id ?? 0) - (a.id ?? 0)
