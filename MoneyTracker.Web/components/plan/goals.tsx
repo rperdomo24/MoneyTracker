@@ -21,7 +21,7 @@ export function Metas() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Seg value={filter} onChange={setFilter} options={FILTERS} />
         <Btn size="sm" v="primary" onClick={() => setView({ kind: 'new' })}><Plus size={15} />Meta</Btn>
       </div>

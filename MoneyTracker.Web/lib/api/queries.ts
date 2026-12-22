@@ -1,14 +1,17 @@
 'use client'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from './client'
-import { GENERIC_ERROR, problemMessage } from './errors'
+import { GENERIC_ERROR, OFFLINE_ERROR, problemMessage } from './errors'
 import type { Account, Category, Merchant, TransactionFilter, TransactionSummary } from './types'
 
 type Result<T> = { data?: T; response: Response }
 
 // openapi-fetch resolves for HTTP errors too; turn them into thrown errors React Query understands.
+// A dropped connection or a broken response must never reach the screen as the browser's own English error.
+const reach = <T>(p: Promise<T>) => p.catch(() => { throw new Error(OFFLINE_ERROR) })
+
 export async function unwrap<T>(p: Promise<Result<T>>): Promise<T> {
-  const { data, response } = await p
+  const { data, response } = await reach(p)
   if (!response.ok) throw new Error(await problemMessage(response.clone()))
   if (data === undefined) throw new Error(GENERIC_ERROR)
   return data
@@ -51,7 +54,7 @@ export const useTransactions = (filter: TransactionFilter) =>
 
 // Runs a write call; HTTP errors become thrown Errors carrying the API's own message.
 export async function send(p: Promise<{ response: Response }>): Promise<Response> {
-  const { response } = await p
+  const { response } = await reach(p)
   if (!response.ok) throw new Error(await problemMessage(response.clone()))
   return response
 }

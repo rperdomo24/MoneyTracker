@@ -3,6 +3,8 @@
 [data-theme="dark"]{--bg:9 12 22;--card:19 24 38;--soft:30 37 56;--ink:233 238 248;--mute:148 160 184;--line:40 48 70;--brand:37 74 220;--brand2:79 131 255;--lime:125 211 252;--pos:74 222 170;--neg:255 120 110;--warn:245 185 90;color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:9 12 22;--card:19 24 38;--soft:30 37 56;--ink:233 238 248;--mute:148 160 184;--line:40 48 70;--brand:37 74 220;--brand2:79 131 255;--lime:125 211 252;--pos:74 222 170;--neg:255 120 110;--warn:245 185 90;color-scheme:dark}}
 html,body{background:rgb(var(--bg));color:rgb(var(--ink))}
+/* A grid column grows to its longest unbroken text unless its items may shrink; that widened whole pages on phones. */
+@layer base{.grid>*{min-width:0}}
 body{font-family:var(--font-jakarta),system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 .num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 *:focus-visible{outline:2px solid rgb(var(--lime));outline-offset:2px;border-radius:12px}

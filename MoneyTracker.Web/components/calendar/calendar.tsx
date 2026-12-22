@@ -36,10 +36,10 @@ export function Calendario() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1">
           <IconBtn label="Mes anterior" onClick={() => go(-1)}><ChevronLeft size={18} /></IconBtn>
-          <h2 className="font-bold text-[17px] min-w-[150px] text-center">{monthLabel(ym.year, ym.month)}</h2>
+          <h2 className="font-bold text-[17px] min-w-[130px] text-center">{monthLabel(ym.year, ym.month)}</h2>
           <IconBtn label="Mes siguiente" onClick={() => go(1)}><ChevronRight size={18} /></IconBtn>
         </div>
         <Btn size="sm" v="primary" onClick={() => setSheet({ day: key })}><Plus size={15} />Recordatorio</Btn>

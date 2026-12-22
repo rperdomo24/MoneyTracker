@@ -1,3 +1,4 @@
+export const OFFLINE_ERROR = 'No pudimos conectar. Revisa tu internet e inténtalo de nuevo.'
 export const GENERIC_ERROR = 'Algo salió mal. Inténtalo de nuevo.'
 
 // The API answers in English. Known messages are translated here; anything else is shown as it comes.
@@ -6,6 +7,7 @@ const ES: Record<string, string> = {
   'Invalid verification code.': 'Código de verificación incorrecto.',
   'Too many codes requested. Try again tomorrow.': 'Pediste demasiados códigos. Inténtalo mañana.',
   'Too many requests. Try again in a minute.': 'Demasiadas solicitudes. Espera un minuto.',
+  'This email already accepted an invitation.': 'Ese correo ya aceptó una invitación.',
   'You are not allowed to send invitations.': 'No tienes permiso para enviar invitaciones.',
   'The file is not a supported image.': 'El archivo no es una imagen compatible.',
   'The image is too large (200 KB at most).': 'La imagen es demasiado grande (máximo 200 KB).',
