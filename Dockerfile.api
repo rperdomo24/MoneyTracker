@@ -1,9 +1,9 @@
 # Etapa 1: Build
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /app
 
 # Copia los archivos de solución y .csproj de los proyectos principales
-COPY *.sln .
+COPY *.sln global.json Directory.Build.props ./
 COPY MoneyTracker.Tests/*.csproj MoneyTracker.Tests/
 COPY MoneyTracker.Application/*.csproj MoneyTracker.Application/
 COPY MoneyTracker.Domain/*.csproj MoneyTracker.Domain/
@@ -22,9 +22,12 @@ COPY . .
 RUN dotnet publish MoneyTracker.Api/MoneyTracker.Api.csproj -c Release -o /app/publish
 
 # Etapa 2: Runtime
-FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 COPY --from=build /app/publish .
+# Not root: only the log and key folders are writable.
+RUN mkdir -p /app/Logs /app/keys && chown -R $APP_UID /app/Logs /app/keys
+USER $APP_UID
 
 EXPOSE 8092
 

@@ -106,7 +106,7 @@ namespace MoneyTracker.Application.Services
                 }
                 else
                 {
-                    _logger.LogWarning("Invitation email could not be delivered to {Email}. Reason: {Reason}", normalizedEmail, sendResult.Message);
+                    _logger.LogWarning("Invitation email could not be delivered to {Email}. Reason: {Reason}", maskedEmail, sendResult.Message);
                     await _errorLogService.LogMessageAsync($"Invitation email could not be delivered to {maskedEmail}. {sendResult.Message}", "Warning", "InvitationEmailFailure", cancellationToken);
                 }
 
@@ -123,7 +123,7 @@ namespace MoneyTracker.Application.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error creating invitation for {Email}", normalizedEmail);
+                _logger.LogError(ex, "Error creating invitation for {Email}", maskedEmail);
                 await _errorLogService.LogExceptionAsync(ex, $"Error creating invitation for {maskedEmail}.", cancellationToken: cancellationToken);
                 return OperationResult<UserInvitationResultDto>.Fail(OperationMessages.UnexpectedError);
             }

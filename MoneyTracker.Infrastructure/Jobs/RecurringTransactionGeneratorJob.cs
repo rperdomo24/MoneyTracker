@@ -157,12 +157,12 @@ namespace MoneyTracker.Infrastructure.Jobs
 
             var newBalance = await context.Transaction
                 .IgnoreQueryFilters()
-                .Where(t => t.AccountId == recurring.AccountId && !t.IsDeleted)
+                .Where(t => t.TenantId == recurring.TenantId && t.AccountId == recurring.AccountId && !t.IsDeleted)
                 .SumAsync(t => (decimal?)t.Amount) ?? 0m;
 
             await context.Accounts
                 .IgnoreQueryFilters()
-                .Where(a => a.Id == recurring.AccountId)
+                .Where(a => a.TenantId == recurring.TenantId && a.Id == recurring.AccountId)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(x => x.Balance, newBalance));
 

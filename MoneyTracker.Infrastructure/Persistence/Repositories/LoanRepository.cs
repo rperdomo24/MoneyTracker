@@ -294,7 +294,7 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
         {
             try
             {
-                return await _context.LoanInstallments.FindAsync(installmentId);
+                return await _context.LoanInstallments.FirstOrDefaultAsync(i => i.Id == installmentId);
             }
             catch (Exception ex)
             {

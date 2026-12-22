@@ -13,5 +13,5 @@ export function proxy(req: NextRequest) {
   return NextResponse.redirect(url)
 }
 
-// Everything except API routes, Next internals and static files.
-export const config = { matcher: ['/((?!api/|_next/|favicon.ico|.*\\..*).*)'] }
+// Everything except API routes, Next internals and the files in public/ (add new public folders here).
+export const config = { matcher: ['/((?!api/|_next/|branding/|favicon\\.ico$).*)'] }

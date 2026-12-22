@@ -63,6 +63,12 @@ describe('/api/auth', () => {
     expect(cookieStore.jar.size).toBe(0)
   })
 
+  it('answers 413 over 16 KB, also without content-length', async () => {
+    const f = mockFetch()
+    expect((await post('login', { password: 'x'.repeat(16 * 1024) })).status).toBe(413)
+    expect(f).not.toHaveBeenCalled()
+  })
+
   it('does not expose refresh or unknown actions', async () => {
     const f = mockFetch()
     expect((await post('refresh', { refreshToken: 'x' })).status).toBe(404)

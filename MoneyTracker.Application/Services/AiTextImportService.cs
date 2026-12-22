@@ -77,14 +77,18 @@ namespace MoneyTracker.Application.Services
             }
             """;
 
+        private readonly ITimeZoneService _timeZone;
+
         public AiTextImportService(
             HttpClient http,
             IConfiguration config,
             IAiCallLogRepository callLogRepo,
             IAiTextImportCacheRepository importCacheRepo,
             IAiTrainingDataRepository trainingRepo,
-            ILogger<AiTextImportService> logger)
+            ILogger<AiTextImportService> logger,
+            ITimeZoneService timeZone)
         {
+            _timeZone = timeZone;
             _http = http;
             _config = config;
             _callLogRepo = callLogRepo;
@@ -270,7 +274,7 @@ namespace MoneyTracker.Application.Services
             catch (JsonException) { return false; }
         }
 
-        private static TextImportAnalysisDto? ParseAiResponse(string jsonText)
+        private TextImportAnalysisDto? ParseAiResponse(string jsonText)
         {
             try
             {
@@ -321,12 +325,13 @@ namespace MoneyTracker.Application.Services
             };
         }
 
-        private static DateTime ParseDate(JsonElement el)
+        private DateTime ParseDate(JsonElement el)
         {
-            if (!el.TryGetProperty("dateLocal", out var d)) return DateTime.Today;
+            var today = _timeZone.GetLocalTimeInConfiguredTimeZone().Date;
+            if (!el.TryGetProperty("dateLocal", out var d)) return today;
             // Day only: manual entries are stored at local midnight, so keeping the message's time of day would
             // sort imported rows above everything else registered the same day.
-            return DateTime.TryParse(d.GetString(), out var dt) ? dt.Date : DateTime.Today;
+            return DateTime.TryParse(d.GetString(), out var dt) ? dt.Date : today;
         }
 
         private static List<string> ParseWarnings(JsonElement el)

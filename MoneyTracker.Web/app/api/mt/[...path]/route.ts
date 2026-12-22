@@ -1,21 +1,27 @@
 import type { NextRequest } from 'next/server'
-import { API_BASE, clientHeaders, problem, relay, sameOrigin } from '@/lib/server/backend'
-import { clearSession, getAccessToken, RefreshUnavailable } from '@/lib/server/session'
+import { cookies } from 'next/headers'
+import { API_BASE, clientHeaders, problem, readBody, relay, sameOrigin, tooLarge } from '@/lib/server/backend'
+import { AT, clearSession, getAccessToken, RefreshUnavailable, RT } from '@/lib/server/session'
 
 // Authenticated pass-through to MoneyTracker.Api: adds the Bearer, refreshes once on 401.
 // Only /api/v1/* except /api/v1/auth/* (auth has its own handler that manages cookies).
 export const dynamic = 'force-dynamic'
 
+// 10 MB attachment plus multipart overhead.
+const MAX_BODY = 11 * 1024 * 1024
+
 type Ctx = { params: Promise<{ path: string[] }> }
 
 async function handle(req: NextRequest, { params }: Ctx): Promise<Response> {
   const segments = (await params).path
-  if (segments[0] !== 'api' || segments[1] !== 'v1' || segments[2] === 'auth' || segments.some(s => s === '.' || s === '..'))
+  // Separators, encodings or dot segments could make fetch() resolve to another path (e.g. into /auth).
+  const unsafe = segments.some(s => !s || s === '.' || s === '..' || /[\\/%?#\t\r\n]/.test(s))
+  if (unsafe || segments[0] !== 'api' || segments[1] !== 'v1' || segments[2]?.toLowerCase() === 'auth')
     return problem(404, 'Not found.')
   if (req.method !== 'GET' && !sameOrigin(req)) return problem(403, 'Origen no permitido.')
 
   const target = `${API_BASE}/${segments.join('/')}${req.nextUrl.search}`
-  const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.arrayBuffer()
+  let body: ArrayBuffer | undefined
 
   const send = (token: string) => {
     const headers = clientHeaders(req)
@@ -32,6 +38,13 @@ async function handle(req: NextRequest, { params }: Ctx): Promise<Response> {
   }
 
   try {
+    const jar = await cookies()
+    if (!jar.get(AT)?.value && !jar.get(RT)?.value) return await signedOut()
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      const read = await readBody(req, MAX_BODY)
+      if (!read) return tooLarge()
+      body = read
+    }
     const token = await getAccessToken(req)
     if (!token) return await signedOut()
     let res = await send(token)

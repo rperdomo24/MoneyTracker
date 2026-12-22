@@ -69,7 +69,7 @@ namespace MoneyTracker.Infrastructure.Services
             var validation = ValidateConfiguration();
             if (!validation.Success)
             {
-                _logger.LogWarning("SMTP validation failed before sending email to {ToEmail}. Reason: {Reason}", toEmail, validation.Message);
+                _logger.LogWarning("SMTP validation failed before sending an email. Reason: {Reason}", validation.Message);
                 await _errorLogService.LogMessageAsync($"SMTP validation failed before sending email. {validation.Message}");
                 return validation;
             }
@@ -89,7 +89,7 @@ namespace MoneyTracker.Infrastructure.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to send email to {ToEmail}. Subject: {Subject}", toEmail, email.Subject);
+                _logger.LogError(ex, "Failed to send email. Subject: {Subject}", email.Subject);
                 await _errorLogService.LogExceptionAsync(ex, $"Failed to send email. Subject: {email.Subject}");
                 return OperationResult.Fail("Unable to send email with current SMTP settings.");
             }

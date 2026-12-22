@@ -1,7 +1,7 @@
 # How To Run
 
 ## Prerequisites
-- .NET target framework: `net9.0` (from all `*.csproj` files).
+- .NET target framework: `net10.0` (from all `*.csproj` files).
 - Local SDK used in this environment: `10.0.200-preview.0.26103.119` (`dotnet --version`).
 - PostgreSQL is required (`UseNpgsql` in `MoneyTracker.UI/Program.cs` and Npgsql package in `MoneyTracker.Infrastructure.csproj`).
 - Docker required only for container workflow (`Dockerfile`, `docker-compose.yml`).

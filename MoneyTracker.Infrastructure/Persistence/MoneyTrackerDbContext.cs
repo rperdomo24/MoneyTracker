@@ -481,6 +481,13 @@ namespace MoneyTracker.Infrastructure.Persistence
                 .HasColumnType("numeric(12,2)");
 
             // LoanInstallment
+            // Installments and contributions have no TenantId of their own: they follow their parent's tenant.
+            modelBuilder.Entity<LoanInstallment>()
+                .HasQueryFilter(i => CurrentTenantId.HasValue && i.Loan.TenantId == CurrentTenantId.Value);
+
+            modelBuilder.Entity<SavingsContribution>()
+                .HasQueryFilter(c => CurrentTenantId.HasValue && c.Goal.TenantId == CurrentTenantId.Value);
+
             modelBuilder.Entity<LoanInstallment>()
                 .HasOne(i => i.Loan)
                 .WithMany(l => l.Installments)
@@ -572,6 +579,8 @@ namespace MoneyTracker.Infrastructure.Persistence
 
             if (!CurrentTenantId.HasValue)
             {
+                EnforceReferenceOwnership();
+
                 foreach (var entry in tenantEntries)
                 {
                     if (entry.State != EntityState.Added || entry.Entity.TenantId == Guid.Empty)
@@ -604,6 +613,48 @@ namespace MoneyTracker.Infrastructure.Persistence
                     entry.Property(nameof(ITenantOwned.TenantId)).IsModified = false;
                 }
             }
+
+            EnforceReferenceOwnership();
         }
+
+        // Ids of accounts, categories, etc. arrive from the client: a row may only point at rows of its own tenant.
+        private void EnforceReferenceOwnership()
+        {
+            var entries = ChangeTracker.Entries()
+                .Where(e => e.State is EntityState.Added or EntityState.Modified)
+                .ToList();
+
+            foreach (var entry in entries)
+            {
+                // Rows without their own TenantId (contributions, payments, rule actions) belong to the caller.
+                var tenantId = entry.Entity is ITenantOwned owned ? owned.TenantId : CurrentTenantId;
+                if (tenantId is null || tenantId == Guid.Empty) continue;
+
+                foreach (var property in entry.Properties)
+                {
+                    if (entry.State == EntityState.Modified && !property.IsModified) continue;
+                    if (property.CurrentValue is not int id || id <= 0 || property.Metadata.IsPrimaryKey()) continue;
+
+                    var owns = property.Metadata.Name switch
+                    {
+                        "AccountId" or "DefaultAccountId" => Owns<Account>(id, tenantId.Value),
+                        "CategoryId" => Owns<Category>(id, tenantId.Value),
+                        "ParentId" when entry.Entity is Category => Owns<Category>(id, tenantId.Value),
+                        "MerchantId" => Owns<Merchant>(id, tenantId.Value),
+                        "TransactionId" => Owns<Transaction>(id, tenantId.Value),
+                        "GoalId" or "SavingsGoalId" => Owns<SavingsGoal>(id, tenantId.Value),
+                        "LoanId" => Owns<Loan>(id, tenantId.Value),
+                        _ => true
+                    };
+
+                    if (!owns)
+                        throw new UnauthorizedAccessException("Cross-tenant data access denied.");
+                }
+            }
+        }
+
+        // Soft-deleted rows still count as owned, so old history stays editable.
+        private bool Owns<T>(int id, Guid tenantId) where T : class, ITenantOwned =>
+            Set<T>().IgnoreQueryFilters().Any(x => EF.Property<int>(x, "Id") == id && x.TenantId == tenantId);
     }
 }

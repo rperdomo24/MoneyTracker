@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MoneyTracker.Application.DTOs;
 using MoneyTracker.Application.Interfaces;
@@ -8,18 +9,18 @@ namespace MoneyTracker.Infrastructure.Services
 {
     public class ErrorLogService : IErrorLogService
     {
-        private readonly MoneyTrackerDbContext _dbContext;
+        private readonly IServiceScopeFactory _scopes;
         private readonly ILogger<ErrorLogService> _logger;
         private readonly ICurrentUserService _currentUserService;
         private readonly ITenantContext _tenantContext;
 
         public ErrorLogService(
-            MoneyTrackerDbContext dbContext,
+            IServiceScopeFactory scopes,
             ILogger<ErrorLogService> logger,
             ICurrentUserService currentUserService,
             ITenantContext tenantContext)
         {
-            _dbContext = dbContext;
+            _scopes = scopes;
             _logger = logger;
             _currentUserService = currentUserService;
             _tenantContext = tenantContext;
@@ -46,8 +47,10 @@ namespace MoneyTracker.Infrastructure.Services
 
             try
             {
-                _dbContext.Set<ErrorLog>().Add(log);
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                await using var scope = _scopes.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
+                db.Set<ErrorLog>().Add(log);
+                await db.SaveChangesAsync(cancellationToken);
             }
             catch (Exception ex)
             {

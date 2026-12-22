@@ -1,7 +1,7 @@
 # MoneyTracker Project Map
 
 ## What MoneyTracker is
-- MoneyTracker is a personal finance tracker built as a .NET 9 Blazor Server app.
+- MoneyTracker is a personal finance tracker built as a .NET 10 Blazor Server app.
 - It manages accounts, categories, transactions, transfers, budgets, and dashboard metrics.
 - Authentication uses ASP.NET Core Identity with cookie auth (no JWT).
 - Beta onboarding now supports invite-only registration with tokenized invitations and public signup disabled.

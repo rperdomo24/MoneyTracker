@@ -39,7 +39,7 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error loading invitation for email {Email}.", normalizedEmail);
+                _logger.LogError(ex, "Error loading invitation by email.");
                 return null;
             }
         }

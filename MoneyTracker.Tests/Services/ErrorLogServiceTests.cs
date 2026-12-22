@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using MoneyTracker.Application.DTOs;
@@ -85,8 +86,10 @@ namespace MoneyTracker.Tests.Services
             var currentUserService = new Mock<ICurrentUserService>();
             var tenantContext = new Mock<ITenantContext>();
 
+            var services = new ServiceCollection().AddSingleton(db).BuildServiceProvider();
+
             return new ErrorLogService(
-                db,
+                services.GetRequiredService<IServiceScopeFactory>(),
                 NullLogger<ErrorLogService>.Instance,
                 currentUserService.Object,
                 tenantContext.Object);

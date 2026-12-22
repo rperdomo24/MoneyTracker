@@ -510,11 +510,13 @@
         }
 
         _isBusy = true;
-        await using var stream = file.OpenReadStream(MaxAvatarSizeBytes);
+        // Resized in the browser: the API only stores small images.
+            var small = await file.RequestImageFileAsync("image/jpeg", 512, 512);
+            await using var stream = small.OpenReadStream(MaxAvatarSizeBytes);
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
 
-        var result = await UserProfileService.UpdateAvatarAsync(file.ContentType, ms.ToArray());
+        var result = await UserProfileService.UpdateAvatarAsync(small.ContentType, ms.ToArray());
         if (result.Success)
         {
             _avatarDataUrl = result.Data;

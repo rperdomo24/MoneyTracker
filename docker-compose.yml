@@ -11,7 +11,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -30,13 +30,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8091:8091"
+      - "127.0.0.1:8091:8091"
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_URLS: http://+:8091
       ApplicationSettings__DefaultTimeZone: ${APP_TIMEZONE:-Central America Standard Time}
       ApplicationSettings__PublicBaseUrl: ${APP_PUBLIC_BASE_URL}
-      ApplicationSettings__EnablePublicRegistration: ${APP_ENABLE_PUBLIC_REGISTRATION:-true}
+      ApplicationSettings__EnablePublicRegistration: ${APP_ENABLE_PUBLIC_REGISTRATION:-false}
       ApplicationSettings__DateFormat: yyyy-MM-dd
       ApplicationSettings__DateTimeFormat: yyyy-MM-dd HH:mm:ss
       ApiClient__BaseUrl: http://moneytracker-api:8092
@@ -69,7 +69,7 @@ services:
       ConnectionStrings__DefaultConnection: Host=${DB_HOST};Port=${DB_PORT};Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASSWORD}
       ApplicationSettings__DefaultTimeZone: ${APP_TIMEZONE:-Central America Standard Time}
       ApplicationSettings__PublicBaseUrl: ${APP_PUBLIC_BASE_URL}
-      ApplicationSettings__EnablePublicRegistration: ${APP_ENABLE_PUBLIC_REGISTRATION:-true}
+      ApplicationSettings__EnablePublicRegistration: ${APP_ENABLE_PUBLIC_REGISTRATION:-false}
       ApplicationSettings__DateFormat: yyyy-MM-dd
       ApplicationSettings__DateTimeFormat: yyyy-MM-dd HH:mm:ss
       EmailSettings__Host: ${EMAIL_HOST}
@@ -97,6 +97,10 @@ services:
       # Required by the API (fails fast at startup when shorter than 32 chars). Generate: openssl rand -base64 48
       Jwt__SigningKey: ${JWT_SIGNING_KEY:-}
       Cors__AllowedOrigins__0: ${API_CORS_ORIGIN:-}
+      # Comma-separated emails allowed to invite people. Empty: nobody can.
+      ApplicationSettings__InvitationAdmins: ${APP_INVITATION_ADMINS:-}
+      # Same value as MT_PROXY_KEY in the web app, so the API learns the real client IP. Generate: openssl rand -base64 32
+      Proxy__SharedKey: ${MT_PROXY_KEY:-}
     volumes:
       - moneytracker-dpkeys:/app/keys
       - ${API_LOGS_PATH:-./logs-api}:/app/Logs
@@ -116,6 +120,7 @@ services:
       - "127.0.0.1:8093:8093"
     environment:
       MT_API_BASE_URL: http://moneytracker-api:8092
+      MT_PROXY_KEY: ${MT_PROXY_KEY:-}
       # Only for plain-http testing (no TLS in front); leave unset in production so cookies stay Secure.
       MT_INSECURE_COOKIES: ${MT_INSECURE_COOKIES:-}
     depends_on:

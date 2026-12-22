@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { operationMessage, problemMessage, safeNext } from './errors'
 
 describe('safeNext', () => {
-  it.each([['/movimientos?x=1', '/movimientos?x=1'], [null, '/'], ['//evil.com', '/'], ['https://evil.com', '/'], ['/\\evil.com', '/'], ['', '/']])('%s -> %s', (i, o) => expect(safeNext(i)).toBe(o))
+  it.each([['/movimientos?x=1', '/movimientos?x=1'], [null, '/'], ['//evil.com', '/'], ['https://evil.com', '/'], ['/\\evil.com', '/'], ['', '/'], ['/\t/evil.com', '/'], ['/\n/evil.com', '/'], ['/\r/evil.com', '/'], ['/a\\..\\evil.com', '/'], ['/.//evil.com', '/'], ['//', '/']])('%s -> %s', (i, o) => expect(safeNext(i)).toBe(o))
 })
 
 describe('messages', () => {

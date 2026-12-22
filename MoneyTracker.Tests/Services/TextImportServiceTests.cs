@@ -1,3 +1,4 @@
+using MoneyTracker.Application.Interfaces;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -30,7 +31,8 @@ namespace MoneyTracker.Tests.Services
                 new Mock<IAiCallLogRepository>().Object,
                 new Mock<IAiTextImportCacheRepository>().Object,
                 new Mock<IAiTrainingDataRepository>().Object,
-                NullLogger<AiTextImportService>.Instance);
+                NullLogger<AiTextImportService>.Instance,
+                Mock.Of<ITimeZoneService>());
         }
 
         [Fact]

@@ -50,6 +50,29 @@ describe('/api/mt proxy', () => {
     expect(f).not.toHaveBeenCalled()
   })
 
+  it.each(['api/v1/..%5cauth/login', 'api/v1/..\\auth/login', 'api/v1/x%2f..%2fauth%2flogin', 'api/v1/AUTH/login', 'api/v1/accounts%3Fx', 'api/v1/%252e%252e/auth', 'api/v1/a\tb', 'api/v1//auth/login'])('rejects the path %j', async path => {
+    const f = mockFetch()
+    expect((await call(path, { method: 'POST', body: '{}' })).status).toBe(404)
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it('answers 413 for a declared or streamed body over 11 MB', async () => {
+    const f = mockFetch()
+    const declared = await call('api/v1/accounts', { method: 'POST', body: '{}', headers: { 'content-length': String(11 * 1024 * 1024 + 1) } })
+    const streamed = await call('api/v1/accounts', { method: 'POST', body: 'x'.repeat(11 * 1024 * 1024 + 1) })
+    expect([declared.status, streamed.status]).toEqual([413, 413])
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it('answers 401 without reading the body when there is no session cookie', async () => {
+    cookieStore = fakeCookies()
+    const { POST } = await import('./route')
+    const req = new NextRequest('http://localhost/api/mt/api/v1/accounts', { method: 'POST', body: '{}' })
+    const res = await POST(req, { params: Promise.resolve({ path: ['api', 'v1', 'accounts'] }) })
+    expect(res.status).toBe(401)
+    expect(req.bodyUsed).toBe(false)
+  })
+
   it('rejects cross-origin mutations', async () => {
     const f = mockFetch()
     const res = await call('api/v1/accounts', { method: 'POST', body: '{}', headers: { origin: 'https://evil.example', host: 'localhost' } })

@@ -1,4 +1,7 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Identity;
+using MoneyTracker.Application.Interfaces;
+using MoneyTracker.Infrastructure.Persistence;
 using Microsoft.Extensions.Options;
 using MoneyTracker.Api.Settings;
 using MoneyTracker.Application.Constants.Configuration;
@@ -106,8 +109,14 @@ public static class PublicAuthEndpoints
         });
 
         app.MapPost("/api/v1/invitations", async (InviteRequest r, IUserInvitationService invitations,
-            IOptions<ApplicationSettings> app, IOptions<CorsSettings> cors, IValidator<CreateUserInvitationDto> validator) =>
+            IOptions<ApplicationSettings> app, IOptions<CorsSettings> cors, IValidator<CreateUserInvitationDto> validator,
+            ICurrentUserService current, UserManager<ApplicationUser> users) =>
         {
+            var me = current.UserId is { } id ? await users.FindByIdAsync(id.ToString()) : null;
+            var admins = app.Value.InvitationAdmins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (me?.Email is null || !admins.Contains(me.Email, StringComparer.OrdinalIgnoreCase))
+                return Results.Problem("You are not allowed to send invitations.", statusCode: StatusCodes.Status403Forbidden);
+
             // The invite link is emailed from our domain: only allow links that point at our own frontends.
             var allowed = cors.Value.AllowedOrigins.Append(app.Value.PublicBaseUrl)
                 .Where(o => !string.IsNullOrWhiteSpace(o)).Select(o => o.TrimEnd('/') + "/");
@@ -129,6 +138,5 @@ public static class PublicAuthEndpoints
         return app;
     }
 
-    private static IResult Invalid(FluentValidation.Results.ValidationResult v) =>
-        Results.Problem(string.Join(" ", v.Errors.Select(e => e.ErrorMessage).Distinct()), statusCode: StatusCodes.Status400BadRequest);
+    private static IResult Invalid(FluentValidation.Results.ValidationResult v) => ValidationFilter.ValidationProblem(v.Errors);
 }

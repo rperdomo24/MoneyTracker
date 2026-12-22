@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MoneyTracker.Infrastructure.Auth;
 using MoneyTracker.Infrastructure.Jobs;
+using MoneyTracker.Api;
 using MoneyTracker.Api.Endpoints;
 using MoneyTracker.Api.Services;
 using MoneyTracker.Api.Settings;
@@ -61,9 +62,14 @@ services.Configure<JwtSettings>(config.GetSection("Jwt"));
 services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
-    o.KnownNetworks.Clear();
+    // Only a proxy on the private network (Traefik, nginx) may name the client; a public caller cannot spoof its IP.
+    o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
+    foreach (var (prefix, length) in new[] { ("127.0.0.0", 8), ("10.0.0.0", 8), ("172.16.0.0", 12), ("192.168.0.0", 16), ("::1", 128), ("fc00::", 7) })
+        o.KnownIPNetworks.Add(new System.Net.IPNetwork(System.Net.IPAddress.Parse(prefix), length));
 });
+// Attachments are the largest legitimate body (10 MB).
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 11 * 1024 * 1024);
 
 // ---- Data protection (same app name + key path as the Blazor UI so protected Gmail tokens stay readable) ----
 var dataProtection = services.AddDataProtection().SetApplicationName("MoneyTracker");
@@ -79,7 +85,7 @@ services.AddIdentityCore<ApplicationUser>(o =>
         o.SignIn.RequireConfirmedEmail = true;
         o.Lockout.AllowedForNewUsers = true;
         o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
-        o.Lockout.MaxFailedAccessAttempts = 3;
+        o.Lockout.MaxFailedAccessAttempts = 5;
         o.Password.RequiredLength = 10;
         o.Password.RequireDigit = true;
         o.Password.RequireLowercase = true;
@@ -230,6 +236,10 @@ services.AddRateLimiter(o =>
     o.AddPolicy("auth-session", http => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+    // Per user: AI calls cost money and PDFs cost CPU.
+    o.AddPolicy("costly", http => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst("sub")?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("auth", http => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
@@ -240,39 +250,44 @@ services.AddCors(o => o.AddDefaultPolicy(p =>
 
 var app = builder.Build();
 
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
-    {
-        var ex = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
-        if (ex is not null)
-            await context.RequestServices.GetRequiredService<IErrorLogService>()
-                .LogExceptionAsync(ex, "Unhandled API exception.", cancellationToken: context.RequestAborted);
-        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-        await context.Response.WriteAsJsonAsync(new { title = "An unexpected error occurred." });
-    }));
-    app.UseHsts();
-}
-
+// First, so HSTS and the rate limits see the real scheme and client address.
 app.UseForwardedHeaders();
+app.UseBffClientIp(config["Proxy:SharedKey"]);
+app.Use((context, next) =>
+{
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    context.Response.Headers.XFrameOptions = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    return next();
+});
+
+app.UseApiErrors();
+if (!app.Environment.IsDevelopment()) app.UseHsts();
+
 // A redirect to another origin makes HttpClient drop the Authorization header, so the local UI (plain http) must not be redirected.
 if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
 app.UseCors();
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+// After authentication: the "costly" policy partitions by user.
+app.UseRateLimiter();
 
-app.UseHangfireDashboard("/hangfire", new DashboardOptions
+if (app.Environment.IsDevelopment())
 {
-    Authorization = [new Hangfire.Dashboard.LocalRequestsOnlyAuthorizationFilter()]
-});
+    app.UseHangfireDashboard("/hangfire", new DashboardOptions
+    {
+        Authorization = [new Hangfire.Dashboard.LocalRequestsOnlyAuthorizationFilter()]
+    });
+}
 
 // Credit card cut/payment alerts are covered by the daily notification digest below.
-RecurringJob.RemoveIfExists("card-reminders-daily");
-RecurringJob.AddOrUpdate<RecurringTransactionGeneratorJob>("recurring-transactions-daily", job => job.ExecuteAsync(), "0 6 * * *");
-RecurringJob.AddOrUpdate<NotificationGeneratorJob>("notification-alerts-daily", job => job.ExecuteAsync(), "0 8 * * *");
+// Through DI, not the static RecurringJob class: nothing else initializes JobStorage.Current outside Development.
+var jobs = app.Services.GetRequiredService<IRecurringJobManager>();
+jobs.RemoveIfExists("card-reminders-daily");
+jobs.AddOrUpdate<RecurringTransactionGeneratorJob>("recurring-transactions-daily", job => job.ExecuteAsync(), "0 6 * * *");
+jobs.AddOrUpdate<NotificationGeneratorJob>("notification-alerts-daily", job => job.ExecuteAsync(), "0 8 * * *");
 
-app.MapOpenApi().AllowAnonymous(); // serves /openapi/v1.json for the SPA client generator
+if (app.Environment.IsDevelopment()) app.MapOpenApi().AllowAnonymous(); // /openapi/v1.json for the SPA client generator
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapAuthEndpoints();
 app.MapPublicAuthEndpoints();

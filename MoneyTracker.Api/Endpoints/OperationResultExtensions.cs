@@ -6,7 +6,7 @@ public static class OperationResultExtensions
 {
     public const string MessageHeader = "X-Operation-Message";
 
-    // shortcut: every failure maps to 400 except the shared NotFound message; refine when services return typed errors.
+    // shortcut: the status comes from the message text; give OperationResult an error type if this list keeps growing.
     public static IResult ToHttp<T>(this OperationResult<T> result) =>
         result.Success ? WithMessage(Results.Ok(result.Data), result.Message) : Fail(result.Message);
 
@@ -16,10 +16,17 @@ public static class OperationResultExtensions
     public static IResult ToPdf(this OperationResult<byte[]> result, string fileName) =>
         result.Success ? Results.File(result.Data!, "application/pdf", fileName) : Fail(result.Message);
 
-    private static IResult Fail(string message) =>
-        message == OperationMessages.NotFound
-            ? Results.Problem(message, statusCode: StatusCodes.Status404NotFound)
-            : Results.Problem(message, statusCode: StatusCodes.Status400BadRequest);
+    public static int StatusFor(string message) => message switch
+    {
+        OperationMessages.UnexpectedError => StatusCodes.Status500InternalServerError,
+        OperationMessages.NotFound or OperationMessages.TransferSourceNotFound or OperationMessages.TransferDestinationNotFound
+            or OperationMessages.TransferPairNotFound or "Attachment not found" or "Invitation was not found." or "User not found."
+            => StatusCodes.Status404NotFound,
+        OperationMessages.DuplicateName => StatusCodes.Status409Conflict,
+        _ => StatusCodes.Status400BadRequest
+    };
+
+    private static IResult Fail(string message) => Results.Problem(message, statusCode: StatusFor(message));
 
     // Success messages (shown as snackbars by clients) travel in a header so the body stays the bare DTO.
     private static IResult WithMessage(IResult inner, string message) =>

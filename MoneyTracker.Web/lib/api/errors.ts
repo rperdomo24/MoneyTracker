@@ -4,6 +4,13 @@ export const GENERIC_ERROR = 'Algo salió mal. Inténtalo de nuevo.'
 const ES: Record<string, string> = {
   'Invalid email or password.': 'Correo o contraseña incorrectos.',
   'Invalid verification code.': 'Código de verificación incorrecto.',
+  'Too many codes requested. Try again tomorrow.': 'Pediste demasiados códigos. Inténtalo mañana.',
+  'Too many requests. Try again in a minute.': 'Demasiadas solicitudes. Espera un minuto.',
+  'You are not allowed to send invitations.': 'No tienes permiso para enviar invitaciones.',
+  'The file is not a supported image.': 'El archivo no es una imagen compatible.',
+  'The image is too large (200 KB at most).': 'La imagen es demasiado grande (máximo 200 KB).',
+  'The text is too long (10,000 characters at most).': 'El texto es demasiado largo (máximo 10.000 caracteres).',
+  'Access denied.': 'Acceso denegado.',
   'Verification code expired.': 'El código de verificación venció. Pide uno nuevo.',
   'No verification code request was found.': 'No hay una solicitud de código. Inicia sesión de nuevo.',
   'Password confirmation does not match.': 'Las contraseñas no coinciden.',
@@ -70,4 +77,8 @@ export function operationMessage(res: Response): string | undefined {
 }
 
 // Only same-site relative paths are valid post-login targets (blocks open redirects like //evil.com).
-export const safeNext = (next: string | null): string => (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/')
+// Browsers drop tab/newline and read \ as /, and dot segments can collapse into a leading //.
+export function safeNext(next: string | null): string {
+  if (!next?.startsWith('/') || next.startsWith('//') || /[\\\t\r\n]/.test(next)) return '/'
+  return new URL(next, 'http://x').pathname.startsWith('//') ? '/' : next
+}

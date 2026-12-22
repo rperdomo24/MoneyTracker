@@ -82,7 +82,7 @@ public static class TransactionMapper
     ITimeZoneService timeZoneService)
     {
         var nowUtc = timeZoneService.GetNowInUtc();
-        var todayUtc = timeZoneService.ConvertToUtc(DateTime.Today);
+        var todayUtc = timeZoneService.ConvertToUtc(timeZoneService.GetLocalTimeInConfiguredTimeZone().Date);
 
         return new Transaction
         {

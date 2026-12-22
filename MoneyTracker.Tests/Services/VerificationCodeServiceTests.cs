@@ -104,6 +104,19 @@ namespace MoneyTracker.Tests.Services
             record.InvalidatedAtUtc.Should().NotBeNull();
         }
 
+        [Fact]
+        public async Task IssueCodeAsync_WhenDailyLimitReached_ReturnsFail()
+        {
+            await using var db = CreateDbContext();
+            var service = new VerificationCodeService(db, CreateErrorLogService().Object);
+            var (userId, tenantId) = (Guid.NewGuid(), Guid.NewGuid());
+
+            for (var i = 0; i < 15; i++)
+                (await service.IssueCodeAsync(userId, tenantId, "password_reset", 10, resendCooldownSeconds: 0)).Success.Should().BeTrue();
+
+            (await service.IssueCodeAsync(userId, tenantId, "password_reset", 10, resendCooldownSeconds: 0)).Success.Should().BeFalse();
+        }
+
         private static MoneyTrackerDbContext CreateDbContext()
         {
             var options = new DbContextOptionsBuilder<MoneyTrackerDbContext>()

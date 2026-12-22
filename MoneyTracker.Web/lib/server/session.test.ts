@@ -55,6 +55,30 @@ describe('getAccessToken', () => {
     expect(await getAccessToken(req())).toBeNull()
   })
 
+  it('reuses a successful refresh for 10 s only', async () => {
+    cookieStore = fakeCookies()
+    const f = mockFetch().mockImplementation(async () => jsonRes(tokens('4')))
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000)
+    const { refreshTokens } = await import('./session')
+    await refreshTokens('rt0', req())
+    now.mockReturnValue(10_000)
+    await refreshTokens('rt0', req())
+    expect(f).toHaveBeenCalledTimes(1)
+    now.mockReturnValue(11_001)
+    await refreshTokens('rt0', req())
+    expect(f).toHaveBeenCalledTimes(2)
+    now.mockRestore()
+  })
+
+  it('forgets a failed refresh at once', async () => {
+    cookieStore = fakeCookies()
+    const f = mockFetch().mockResolvedValueOnce(jsonRes({}, 500)).mockResolvedValueOnce(jsonRes(tokens('6')))
+    const { refreshTokens } = await import('./session')
+    await expect(refreshTokens('rt0', req())).rejects.toThrow()
+    expect((await refreshTokens('rt0', req()))?.accessToken).toBe('at6')
+    expect(f).toHaveBeenCalledTimes(2)
+  })
+
   it('shares one refresh between concurrent callers', async () => {
     cookieStore = fakeCookies({ mt_rt: 'rt0' })
     const f = mockFetch().mockImplementation(async () => { await new Promise(r => setTimeout(r, 10)); return jsonRes(tokens('3')) })

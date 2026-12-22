@@ -27,16 +27,20 @@ export class RefreshUnavailable extends Error {
   constructor(readonly status: number) { super('refresh unavailable') }
 }
 
-// One refresh per token at a time inside this process; the API's 10 s grace covers other processes.
-const inflight = new Map<string, Promise<Tokens | null>>()
+// The refresh token is single-use: callers share one refresh, and its result stays 10 s for requests still carrying the old cookie.
+// Per process (per isolate on Workers) only; across them the API's 10 s reuse grace is the sole protection.
+// Expiry is a timestamp, not a timer: Workers may drop timers once the request ends.
+const GRACE_MS = 10_000
+const inflight = new Map<string, { result: Promise<Tokens | null>; expires: number }>()
 
 export function refreshTokens(refreshToken: string, req: Request): Promise<Tokens | null> {
-  let p = inflight.get(refreshToken)
-  if (!p) {
-    p = doRefresh(refreshToken, req).finally(() => inflight.delete(refreshToken))
-    inflight.set(refreshToken, p)
-  }
-  return p
+  for (const [k, v] of inflight) if (v.expires <= Date.now()) inflight.delete(k)
+  const hit = inflight.get(refreshToken)
+  if (hit) return hit.result
+  const entry = { result: doRefresh(refreshToken, req), expires: Infinity }
+  inflight.set(refreshToken, entry)
+  entry.result.then(() => { entry.expires = Date.now() + GRACE_MS }, () => inflight.delete(refreshToken))
+  return entry.result
 }
 
 async function doRefresh(refreshToken: string, req: Request): Promise<Tokens | null> {

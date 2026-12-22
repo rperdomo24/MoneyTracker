@@ -102,7 +102,7 @@ namespace MoneyTracker.Application.Mappers.Transactions
                 FromAccountId = fromTransaction.AccountId,
                 ToAccountId = toTransaction.AccountId,
                 Amount = fromTransaction.Amount,
-                Date = DateTime.Today,
+                Date = timeZoneService.GetLocalTimeInConfiguredTimeZone().Date,
                 PaymentMethod = fromTransaction.PaymentMethod,
                 Description = string.IsNullOrWhiteSpace(fromTransaction.Description)
                     ? null

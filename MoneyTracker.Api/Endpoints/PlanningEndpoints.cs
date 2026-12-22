@@ -41,12 +41,12 @@ public static class PlanningEndpoints
         g.MapGet("/day-balance/{date}", async (DateOnly date, ICalendarService s) => (await s.GetDayBalanceAsync(date)).ToHttp());
 
         g.MapGet("/reminders", async (int year, int month, ICalendarReminderService s) => (await s.GetByMonthAsync(year, month)).ToHttp());
-        g.MapPost("/reminders", async (CalendarReminderDto dto, ICalendarReminderService s) => (await s.CreateAsync(dto)).ToHttp());
+        g.MapPost("/reminders", async (CalendarReminderDto dto, ICalendarReminderService s) => (await s.CreateAsync(dto)).ToHttp()).Validate<CalendarReminderDto>();
         g.MapPut("/reminders/{id:int}", async (int id, CalendarReminderDto dto, ICalendarReminderService s) =>
         {
             dto.Id = id;
             return (await s.UpdateAsync(dto)).ToHttp();
-        });
+        }).Validate<CalendarReminderDto>();
         g.MapDelete("/reminders/{id:int}", async (int id, ICalendarReminderService s) => (await s.DeleteAsync(id)).ToHttp());
         return app;
     }

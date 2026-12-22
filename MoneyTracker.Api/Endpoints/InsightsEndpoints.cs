@@ -16,6 +16,7 @@ public record LoanStatementRequest(string Contact);
 public static class InsightsEndpoints
 {
     private const int MaxPdfRows = 5000;
+    private const int MaxSelectedIds = 500;
 
     public static IEndpointRouteBuilder MapSearchEndpoints(this IEndpointRouteBuilder app)
     {
@@ -30,9 +31,9 @@ public static class InsightsEndpoints
 
         g.MapPost("/monthly", async (MonthlyReportFilterDto filter, IReportService s) => (await s.GetMonthlyReportAsync(filter)).ToHttp());
         g.MapPost("/range", async (DateRangeReportFilterDto filter, IReportService s) => (await s.GetRangeReportAsync(filter)).ToHttp());
-        g.MapPost("/monthly/ai-analysis", async (AiAnalysisRequest<MonthlyReportDto> r, IReportService s) => (await s.GetAiAnalysisAsync(r.Report, r.ForceRefresh)).ToHttp());
+        g.MapPost("/monthly/ai-analysis", async (AiAnalysisRequest<MonthlyReportDto> r, IReportService s) => (await s.GetAiAnalysisAsync(r.Report, r.ForceRefresh)).ToHttp()).RequireRateLimiting("costly");
         g.MapGet("/monthly/ai-analysis", async (int year, int month, IReportService s) => (await s.GetCachedAiAnalysisAsync(year, month)).ToHttp());
-        g.MapPost("/range/ai-analysis", async (AiAnalysisRequest<DateRangeReportDto> r, IReportService s) => (await s.GetRangeAiAnalysisAsync(r.Report, r.ForceRefresh)).ToHttp());
+        g.MapPost("/range/ai-analysis", async (AiAnalysisRequest<DateRangeReportDto> r, IReportService s) => (await s.GetRangeAiAnalysisAsync(r.Report, r.ForceRefresh)).ToHttp()).RequireRateLimiting("costly");
         g.MapGet("/range/ai-analysis", async (DateOnly from, DateOnly to, IReportService s) => (await s.GetCachedRangeAiAnalysisAsync(from, to)).ToHttp());
 
         g.MapGet("/monthly/preference", async (IReportPreferenceService s) => Results.Ok(await s.GetMonthlyAsync()));
@@ -46,16 +47,16 @@ public static class InsightsEndpoints
         g.MapPost("/transactions/pdf", async (TransactionsPdfRequest r, ITransactionPrintService s) =>
             r.Transactions.Count > MaxPdfRows || r.Title.Length > 200
                 ? Results.Problem("Too many rows or title too long.", statusCode: StatusCodes.Status400BadRequest)
-                : (await s.GenerateReportAsync(r.Transactions, r.Title)).ToPdf("transactions.pdf"));
+                : (await s.GenerateReportAsync(r.Transactions, r.Title)).ToPdf("transactions.pdf")).RequireRateLimiting("costly");
         g.MapPost("/loans/pdf", async (LoansPdfRequest r, ILoanPrintService s) =>
             r.Loans.Count > MaxPdfRows
                 ? Results.Problem("Too many rows.", statusCode: StatusCodes.Status400BadRequest)
-                : (await s.GenerateReportAsync(r.Loans)).ToPdf("loans.pdf"));
+                : (await s.GenerateReportAsync(r.Loans)).ToPdf("loans.pdf")).RequireRateLimiting("costly");
 
         // The server reads the data itself (tenant filter applies) and computes the totals; the client only sends criteria.
         g.MapPost("/transactions/export", async (TransactionsExportRequest r, ITransactionService tx, IUserProfileService profile, ITransactionPrintService print) =>
         {
-            if (r.Title is { Length: > 200 } || (r.Ids is null && r.Filter is null) || r.Ids is { Count: > MaxPdfRows })
+            if (r.Title is { Length: > 200 } || (r.Ids is null && r.Filter is null) || r.Ids is { Count: > MaxSelectedIds })
                 return Results.Problem("Solicitud inválida.", statusCode: StatusCodes.Status400BadRequest);
 
             List<TransactionDto> rows;
@@ -81,7 +82,7 @@ public static class InsightsEndpoints
             var title = string.IsNullOrWhiteSpace(r.Title) ? (r.Ids is { Count: > 0 } ? "Movimientos seleccionados" : "Movimientos") : r.Title.Trim();
             var file = PdfFileNames.Transactions(rows.Count > 0 ? rows.Min(t => t.Date) : null, rows.Count > 0 ? rows.Max(t => t.Date) : null);
             return (await print.GenerateReportAsync(rows, new PdfContext(title, name, chips))).ToPdf(file);
-        });
+        }).RequireRateLimiting("costly");
 
         g.MapPost("/loans/statement", async (LoanStatementRequest r, ILoanService loans, IUserProfileService profile, ILoanPrintService print, ITimeZoneService tz) =>
         {
@@ -103,7 +104,7 @@ public static class InsightsEndpoints
             var name = (await profile.GetCurrentProfileAsync()).Data?.DisplayName;
             var file = PdfFileNames.LoanStatement(full[0].ContactName, tz.GetLocalTimeInConfiguredTimeZone());
             return (await print.GenerateReportAsync(full, name)).ToPdf(file);
-        });
+        }).RequireRateLimiting("costly");
         return app;
     }
 
@@ -111,7 +112,10 @@ public static class InsightsEndpoints
     {
         var g = app.MapGroup("/api/v1/text-import").RequireAuthorization().WithTags("TextImport");
 
-        g.MapPost("/analyze", async (TextRequest r, ITextImportService s) => (await s.AnalyzeAsync(r.Text)).ToHttp());
+        g.MapPost("/analyze", async (TextRequest r, ITextImportService s) =>
+            r.Text.Length > 10_000
+                ? Results.Problem("The text is too long (10,000 characters at most).", statusCode: StatusCodes.Status400BadRequest)
+                : (await s.AnalyzeAsync(r.Text)).ToHttp()).RequireRateLimiting("costly");
         g.MapPut("/training/{id:int}/feedback", async (int id, FeedbackRequest r, ITextImportService s) =>
         {
             await s.UpdateTrainingFeedbackAsync(id, r.Feedback);
@@ -146,7 +150,7 @@ public static class InsightsEndpoints
         g.MapDelete("/connection", async (IEmailImportService s) => (await s.DisconnectAsync()).ToHttp());
         g.MapPut("/auto-sync", async (AutoSyncRequest r, IEmailImportService s) => (await s.SetAutoSyncAsync(r.Enabled, r.IntervalMinutes)).ToHttp());
         g.MapGet("/rules", async (IEmailImportService s) => (await s.GetRulesAsync()).ToHttp());
-        g.MapPut("/rules", async (EmailImportRuleDto dto, IEmailImportService s) => (await s.SaveRuleAsync(dto)).ToHttp());
+        g.MapPut("/rules", async (EmailImportRuleDto dto, IEmailImportService s) => (await s.SaveRuleAsync(dto)).ToHttp()).Validate<EmailImportRuleDto>();
         g.MapDelete("/rules/{id:int}", async (int id, IEmailImportService s) => (await s.DeleteRuleAsync(id)).ToHttp());
         g.MapPost("/sync", async (IEmailImportService s) => (await s.SyncNowAsync()).ToHttp());
         g.MapGet("/pending", async (IEmailImportService s) => (await s.GetPendingAsync()).ToHttp());
