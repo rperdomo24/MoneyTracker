@@ -1,9 +1,10 @@
 import type { CategoryNode } from './api/categories'
 
 export type CategoryKind = 'expense' | 'income'
+// The API returns every category as a row AND nests the children under their parent: roots only, or children show twice.
 // Transfers are system plumbing, not something the user manages.
 export const byKind = (tree: CategoryNode[], kind: CategoryKind): CategoryNode[] =>
-  tree.filter(c => c.type === (kind === 'income' ? 'Income' : 'Expense')).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'es'))
+  tree.filter(c => !c.parentId && c.type === (kind === 'income' ? 'Income' : 'Expense')).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'es'))
 
 export const sortedChildren = (c: CategoryNode): CategoryNode[] => [...(c.children ?? [])].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'es'))
 

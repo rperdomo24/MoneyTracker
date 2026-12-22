@@ -10,6 +10,10 @@ describe('categories', () => {
     expect(byKind(tree, 'expense').map(c => c.name)).toEqual(['Comida', 'Sin categoría', 'Transporte'])
     expect(byKind(tree, 'income').map(c => c.name)).toEqual(['Salario'])
   })
+  it('lists only roots: the API also returns each child as a row of its own', () => {
+    const flat = [...tree, cat(5, 'Super', { parentId: 2 }), cat(4, 'Cafe', { parentId: 2 })]
+    expect(byKind(flat, 'expense').map(c => c.name)).toEqual(['Comida', 'Sin categoría', 'Transporte'])
+  })
   it('sorts children', () => expect(sortedChildren(tree[1]!).map(c => c.name)).toEqual(['Cafe', 'Super']))
   it('offers only top-level non-system parents other than itself', () => {
     expect(parentChoices(byKind(tree, 'expense')).map(c => c.name)).toEqual(['Comida', 'Transporte'])
