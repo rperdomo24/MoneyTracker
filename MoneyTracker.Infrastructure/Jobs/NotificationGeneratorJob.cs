@@ -178,7 +178,7 @@ namespace MoneyTracker.Infrastructure.Jobs
 
                 foreach (var loan in loans)
                 {
-                    var dueInstallments = loan.MapToDto().Installments
+                    var dueInstallments = loan.MapToDto(today).Installments
                         .Where(i => !i.IsPaid && i.DueDate.Date >= today.Date && i.DueDate.Date <= lookAheadDays.Date);
 
                     foreach (var installment in dueInstallments)

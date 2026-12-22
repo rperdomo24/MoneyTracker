@@ -13,19 +13,23 @@ namespace MoneyTracker.Application.Services
     {
         private readonly ILoanRepository _repo;
         private readonly ILogger<LoanService> _logger;
+        private readonly ITimeZoneService _timeZone;
 
-        public LoanService(ILoanRepository repo, ILogger<LoanService> logger)
+        public LoanService(ILoanRepository repo, ILogger<LoanService> logger, ITimeZoneService timeZone)
         {
             _repo = repo;
             _logger = logger;
+            _timeZone = timeZone;
         }
+
+        private DateTime LocalToday => _timeZone.GetLocalTimeInConfiguredTimeZone().Date;
 
         public async Task<OperationResult<List<LoanDto>>> GetAllAsync()
         {
             try
             {
                 var loans = await _repo.GetAllAsync();
-                return OperationResult<List<LoanDto>>.Ok(loans.Select(l => l.MapToDto()).ToList());
+                return OperationResult<List<LoanDto>>.Ok(loans.Select(l => l.MapToDto(LocalToday)).ToList());
             }
             catch (Exception ex)
             {
@@ -42,7 +46,7 @@ namespace MoneyTracker.Application.Services
                 if (loan is null)
                     return OperationResult<LoanDto>.Fail(OperationMessages.NotFound);
 
-                return OperationResult<LoanDto>.Ok(loan.MapToDto());
+                return OperationResult<LoanDto>.Ok(loan.MapToDto(LocalToday));
             }
             catch (Exception ex)
             {

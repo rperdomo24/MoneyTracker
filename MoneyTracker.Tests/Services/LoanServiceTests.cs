@@ -15,9 +15,27 @@ namespace MoneyTracker.Tests.Services
         private readonly Mock<ILoanRepository> _repo = new();
         private readonly Mock<ILogger<LoanService>> _logger = new();
 
-        private LoanService CreateService() => new(_repo.Object, _logger.Object);
+        private readonly Mock<MoneyTracker.Application.Interfaces.ITimeZoneService> _timeZone = new();
+
+        private LoanService CreateService() => new(_repo.Object, _logger.Object, _timeZone.Object);
 
         // ── GetAllAsync ────────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task GetAllAsync_FlagsOverdueByTheUsersLocalDay_NotTheUtcDay()
+        {
+            // 23:30 on Dec 20 local is already Dec 21 in UTC: a loan due Dec 20 is not overdue yet for the user.
+            _timeZone.Setup(t => t.GetLocalTimeInConfiguredTimeZone()).Returns(new DateTime(2026, 12, 20, 23, 30, 0));
+            var loan = new Loan { Id = 1, ContactName = "Ana", PrincipalAmount = 100m, StartDate = new DateTime(2026, 12, 1), DueDate = new DateTime(2026, 12, 20), Status = LoanStatus.Active, Payments = new List<LoanPayment>() };
+            _repo.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Loan> { loan });
+
+            var onTheDay = await CreateService().GetAllAsync();
+            onTheDay.Data!.Single().IsOverdue.Should().BeFalse();
+
+            _timeZone.Setup(t => t.GetLocalTimeInConfiguredTimeZone()).Returns(new DateTime(2026, 12, 21, 0, 5, 0));
+            var nextDay = await CreateService().GetAllAsync();
+            nextDay.Data!.Single().IsOverdue.Should().BeTrue();
+        }
 
         [Fact]
         public async Task GetAllAsync_ReturnsMappedLoans()
