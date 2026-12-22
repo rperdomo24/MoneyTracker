@@ -7,7 +7,7 @@ import { useTxForm } from '@/components/tx/tx-form-context'
 import { useAccounts } from '@/lib/api/queries'
 import { useDashboardSummary } from '@/lib/api/dashboard'
 import { money } from '@/lib/money'
-import { Async } from './async'
+import { Async } from '@/components/ui'
 
 const HERO_ACTIONS = ['gasto', 'ingreso', 'transferir', 'sms']
 const mask = (hide: boolean, v: string) => (hide ? '••••' : v)

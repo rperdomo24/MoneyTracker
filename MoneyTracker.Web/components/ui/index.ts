@@ -1,4 +1,5 @@
 export { Amount, type AmountType } from './amount'
+export { Async } from './async'
 export { Avatar } from './avatar'
 export { Bar } from './bar'
 export { Btn } from './btn'

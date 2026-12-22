@@ -7,7 +7,7 @@ import { toApiFilter } from '@/lib/filters'
 import { kindOf } from '@/lib/transactions'
 import { useTxForm } from '@/components/tx/tx-form-context'
 import { TxRows } from '@/components/tx/tx-rows'
-import { Async } from './async'
+import { Async } from '@/components/ui'
 
 const LAST_30_DAYS = toApiFilter({ period: 'Last30Days', from: '', to: '', acc: [], cat: [], kind: '', q: '' })
 

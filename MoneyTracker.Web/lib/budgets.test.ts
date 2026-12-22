@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import type { BudgetUsage } from './api/budgets'
+import { monthLabel, periodRange, shiftMonth, stateOf, summarize, timeElapsed, visibleBudgets } from './budgets'
+
+const row = (over: { id?: number; categoryId?: number; amount?: number; used?: number; type?: 'Expense' | 'Income'; parentId?: number | null; includeChildren?: boolean; paycheck?: 'Both' | 'FirstOnly' | 'SecondOnly' }): BudgetUsage => ({
+  budget: { id: over.id ?? 1, categoryId: over.categoryId ?? 1, year: 2026, month: 12, amount: over.amount ?? 100, includeChildren: over.includeChildren ?? false, rolloverEnabled: false, rolloverMode: 'None', paycheckPeriod: over.paycheck ?? 'Both' },
+  category: { id: over.categoryId ?? 1, name: 'Cat', type: over.type ?? 'Expense', parentId: over.parentId ?? null },
+  used: over.used ?? 0, directUsed: over.used ?? 0, remaining: 0, progressPercent: 0, hasChildren: false,
+})
+
+describe('periodRange', () => {
+  it('splits the month like the API does', () => {
+    expect(periodRange(2026, 12, 0)).toEqual(['2026-12-01', '2026-12-31'])
+    expect(periodRange(2026, 12, 1)).toEqual(['2026-12-01', '2026-12-15'])
+    expect(periodRange(2026, 2, 2)).toEqual(['2026-02-16', '2026-02-28'])
+  })
+})
+
+describe('timeElapsed', () => {
+  it('is 0 before the period, 1 after it and proportional inside', () => {
+    const r = periodRange(2026, 12, 1)
+    expect(timeElapsed(r, '2026-11-30')).toBe(0)
+    expect(timeElapsed(r, '2026-12-16')).toBe(1)
+    expect(timeElapsed(r, '2026-12-03')).toBeCloseTo(3 / 15)
+  })
+})
+
+describe('months', () => {
+  it('shifts across year boundaries and names the month in Spanish', () => {
+    expect(shiftMonth(2026, 12, 1)).toEqual({ year: 2027, month: 1 })
+    expect(shiftMonth(2026, 1, -1)).toEqual({ year: 2025, month: 12 })
+    expect(monthLabel(2026, 12)).toBe('Diciembre de 2026')
+  })
+})
+
+describe('visibleBudgets', () => {
+  const rows = [row({ id: 0, categoryId: 9 }), row({ id: 1, categoryId: 1 }), row({ id: 2, categoryId: 2, paycheck: 'FirstOnly' }), row({ id: 3, categoryId: 3, paycheck: 'SecondOnly' })]
+  it('drops categories without a budget and, in a fortnight, budgets for other periods', () => {
+    expect(visibleBudgets(rows, 0).map(r => r.budget.id)).toEqual([1, 2, 3])
+    expect(visibleBudgets(rows, 1).map(r => r.budget.id)).toEqual([2])
+    expect(visibleBudgets(rows, 2).map(r => r.budget.id)).toEqual([3])
+  })
+})
+
+describe('summarize', () => {
+  it('adds expense budgets only, and never counts a child twice when its parent covers it', () => {
+    const rows = [
+      row({ categoryId: 1, amount: 300, used: 120, includeChildren: true }),
+      row({ id: 2, categoryId: 2, parentId: 1, amount: 100, used: 50 }),
+      row({ id: 3, categoryId: 3, amount: 200, used: 80 }),
+      row({ id: 4, categoryId: 4, amount: 1000, used: 900, type: 'Income' }),
+    ]
+    expect(summarize(rows)).toEqual({ budgeted: 500, used: 200, remaining: 300, ratio: 0.4 })
+  })
+  it('has a zero ratio without budgets', () => {
+    expect(summarize([]).ratio).toBe(0)
+  })
+})
+
+describe('stateOf', () => {
+  it('labels expenses by how much is used', () => {
+    expect(stateOf(row({ used: 50 })).label).toBe('En curso')
+    expect(stateOf(row({ used: 80 }))).toMatchObject({ label: 'Cerca del límite', tone: 'warn' })
+    expect(stateOf(row({ used: 100 }))).toMatchObject({ label: 'Excedido', tone: 'neg' })
+  })
+  it('treats income as good when reached and spending on a zero budget as over', () => {
+    expect(stateOf(row({ used: 120, type: 'Income' }))).toMatchObject({ label: 'Superado', tone: 'pos' })
+    expect(stateOf(row({ amount: 0, used: 5 })).label).toBe('Excedido')
+  })
+})

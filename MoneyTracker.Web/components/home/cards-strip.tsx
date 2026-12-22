@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Section } from '@/components/ui'
 import { useAccounts } from '@/lib/api/queries'
 import { money } from '@/lib/money'
-import { Async } from './async'
+import { Async } from '@/components/ui'
 
 const mask = (hide: boolean, v: string) => (hide ? '••••' : v)
 

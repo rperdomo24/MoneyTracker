@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Presupuestos } from '@/components/plan/budgets'
 
 export default function Page() {
-  return <Stub name="Presupuestos" />
+  return <Presupuestos />
 }

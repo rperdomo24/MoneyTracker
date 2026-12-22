@@ -20,6 +20,7 @@ export const keys = {
   merchants: ['merchants'] as const,
   transactions: ['transactions'] as const,
   dashboard: ['dashboard'] as const,
+  budgets: ['budgets'] as const,
 }
 
 export const useAccounts = () =>
@@ -45,3 +46,6 @@ export async function send(p: Promise<{ response: Response }>): Promise<Response
   if (!response.ok) throw new Error(await problemMessage(response.clone()))
   return response
 }
+
+// For endpoints whose OpenAPI response is `never` (no .Produces<T>() on the API side): say what they really return.
+export const unwrapAs = <T>(p: Promise<{ response: Response }>) => unwrap(p as Promise<Result<T>>)

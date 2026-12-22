@@ -2,7 +2,7 @@
 import { useLocalPref } from '@/lib/hooks/local-pref'
 import { useDashboardWidgets } from '@/lib/api/dashboard'
 import { Alerts } from './alerts'
-import { Async } from './async'
+import { Async } from '@/components/ui'
 import { BudgetCard } from './budget-card'
 import { CardsStrip } from './cards-strip'
 import { Hero } from './hero'

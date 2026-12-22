@@ -1,0 +1,57 @@
+import { dateKey, daysBetween, type DateKey } from './dates'
+import type { BudgetUsage } from './api/budgets'
+
+// 0 = whole month, 1 = days 1-15, 2 = day 16 to the end (same split the API uses for `halfMonth`).
+export type Half = 0 | 1 | 2
+
+export function periodRange(year: number, month: number, half: Half): [DateKey, DateKey] {
+  const last = new Date(year, month, 0).getDate()
+  const [from, to] = half === 1 ? [1, 15] : half === 2 ? [16, last] : [1, last]
+  return [dateKey(new Date(year, month - 1, from)), dateKey(new Date(year, month - 1, to))]
+}
+
+// Share of the period already gone (0..1): where the "time" marker sits on a budget bar.
+export function timeElapsed(range: readonly [DateKey, DateKey], now: DateKey): number {
+  const total = daysBetween(range[0], range[1]) + 1
+  return Math.min(1, Math.max(0, (daysBetween(range[0], now) + 1) / total))
+}
+
+export const shiftMonth = (year: number, month: number, delta: number): { year: number; month: number } => {
+  const d = new Date(year, month - 1 + delta, 1)
+  return { year: d.getFullYear(), month: d.getMonth() + 1 }
+}
+
+export const monthLabel = (year: number, month: number): string => {
+  const text = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1))
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+// The monthly endpoint returns every category; a row has a budget only when its id is set.
+// A fortnight view lists only budgets made for that fortnight: a monthly amount compared with half a month of spending would mislead.
+export function visibleBudgets(rows: BudgetUsage[], half: Half): BudgetUsage[] {
+  const want = half === 1 ? 'FirstOnly' : half === 2 ? 'SecondOnly' : null
+  return rows.filter(r => r.budget.id > 0 && (want === null || r.budget.paycheckPeriod === want))
+}
+
+// A child that a parent budget already covers (includeChildren) must not be added to the totals twice.
+export function countedExpenses(rows: BudgetUsage[]): BudgetUsage[] {
+  const covering = new Set(rows.filter(r => r.budget.includeChildren).map(r => r.budget.categoryId))
+  return rows.filter(r => r.category.type !== 'Income' && !(r.category.parentId != null && covering.has(r.category.parentId)))
+}
+
+export type Summary = { budgeted: number; used: number; remaining: number; ratio: number }
+export function summarize(rows: BudgetUsage[]): Summary {
+  const list = countedExpenses(rows)
+  const budgeted = list.reduce((s, r) => s + r.budget.amount, 0)
+  const used = list.reduce((s, r) => s + r.used, 0)
+  return { budgeted, used, remaining: budgeted - used, ratio: budgeted > 0 ? used / budgeted : 0 }
+}
+
+export type BudgetState = { label: string; tone: 'brand' | 'warn' | 'neg' | 'pos'; ratio: number }
+export function stateOf(r: BudgetUsage): BudgetState {
+  const ratio = r.budget.amount > 0 ? r.used / r.budget.amount : r.used > 0 ? 1 : 0
+  if (r.category.type === 'Income') return ratio >= 1 ? { label: 'Superado', tone: 'pos', ratio } : { label: 'En curso', tone: 'brand', ratio }
+  if (ratio >= 1) return { label: 'Excedido', tone: 'neg', ratio }
+  if (ratio >= 0.8) return { label: 'Cerca del límite', tone: 'warn', ratio }
+  return { label: 'En curso', tone: 'brand', ratio }
+}
