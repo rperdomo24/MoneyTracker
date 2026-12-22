@@ -406,3 +406,9 @@ MoneyTracker.Web/coverage/
 MoneyTracker.Web/next-env.d.ts
 MoneyTracker.Web/*.tsbuildinfo
 MoneyTracker.Web/test-results/
+
+# Local-only working folders and notes (not part of the repo)
+design/
+Claude outputs/
+_to_delete/
+MoneyTracker.Web/AGENTS.md
