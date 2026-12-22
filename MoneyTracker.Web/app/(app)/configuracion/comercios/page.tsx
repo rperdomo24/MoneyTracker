@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Comercios } from '@/components/settings/merchants'
 
 export default function Page() {
-  return <Stub name="Comercios" />
+  return <Comercios />
 }
