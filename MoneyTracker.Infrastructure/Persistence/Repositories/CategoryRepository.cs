@@ -243,6 +243,27 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
             }
         }
 
+        public async Task<Dictionary<int, int>> GetUsageCountsAsync(DateTime sinceUtc)
+        {
+            try
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var context = scope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
+
+                return await context.Transaction
+                    .AsNoTracking()
+                    .Where(t => !t.IsDeleted && t.Date >= sinceUtc)
+                    .GroupBy(t => t.CategoryId)
+                    .Select(g => new { CategoryId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(x => x.CategoryId, x => x.Count);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting category usage counts.");
+                return new Dictionary<int, int>();
+            }
+        }
+
         public async Task<HashSet<int>> GetUsedCategoryIdsAsync()
         {
             try

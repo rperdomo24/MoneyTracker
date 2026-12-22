@@ -2,18 +2,20 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Btn, Chips, Err, Field, Input, Seg, Sheet } from '@/components/ui'
+import { Btn, Err, Field, Input, Seg, Sheet } from '@/components/ui'
 import { api } from '@/lib/api/client'
 import { keys, send, unwrap, useAccounts, useCategories, useMerchants } from '@/lib/api/queries'
-import type { Account, Category, Transaction } from '@/lib/api/types'
+import type { Category, Transaction } from '@/lib/api/types'
 import { cx } from '@/lib/cx'
 import { money } from '@/lib/money'
+import { useAccountUsage, useCategoryUsage } from '@/lib/api/usage'
 import { kindOf } from '@/lib/transactions'
 import {
   amountNumber, emptyForm, formFromTransaction, isDirty, quickDates, toTransactionBody, toTransferBody, validateForm, type FormErrors, type FormState, type TxType,
 } from '@/lib/tx-form'
 import { Attachments } from './attachments'
-import { CategoryGrid } from './category-grid'
+import { AccountPick, QuickAccounts } from './account-pick'
+import { CategoryPick } from './category-pick'
 import { MerchantInput } from './merchant-input'
 import { useDirtyClose } from './use-dirty-close'
 import { useTxActions } from './use-tx-actions'
@@ -23,12 +25,13 @@ export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number;
 const LAST_ACCOUNT = 'mt:lastAccount'
 const lastAccount = () => { try { return localStorage.getItem(LAST_ACCOUNT) ?? '' } catch { return '' } }
 const TYPE_NAMES: Record<TxType, string> = { expense: 'Gasto', income: 'Ingreso', transfer: 'Transferencia' }
-const accountItems = (list: Account[]) => list.map(a => [String(a.id), a.name, money(a.currentBalance ?? 0, { whole: true })] as const)
 
 export function TxFormSheet({ request, close }: { request: FormRequest; close: () => void }) {
   const qc = useQueryClient()
   const { deleteTxs, duplicateTx } = useTxActions()
   const editing = request.tx
+  const accountUsage = useAccountUsage()
+  const categoryUsage = useCategoryUsage()
   const editingKind = editing ? kindOf(editing) : null
   const accounts = useAccounts()
   const categories = useCategories()
@@ -139,7 +142,6 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
   const isTransfer = shown.type === 'transfer'
   const lockedAccounts = editingKind === 'transfer'
   const title = editing ? (isTransfer ? 'Editar transferencia' : 'Editar movimiento') : 'Nuevo movimiento'
-  const others = visibleAccounts.filter(a => String(a.id) !== shown.accountId)
 
   return (
     <Sheet open onOpenChange={o => { if (!o) requestClose() }} onEscapeKeyDown={e => { e.preventDefault(); requestClose() }} title={title}
@@ -166,18 +168,21 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
           <div className="text-center"><Err>{errors.amount}</Err></div>
         </div>
         <Field label={isTransfer ? 'Desde' : 'Cuenta'}>
-          <div className={cx(lockedAccounts && 'pointer-events-none opacity-60')}><Chips value={shown.accountId} onChange={id => patchShown({ accountId: id })} items={accountItems(visibleAccounts)} /></div>
+          <div className={cx(lockedAccounts && 'pointer-events-none opacity-60')}>
+            <AccountPick label={isTransfer ? 'Cuenta de origen' : 'Cuenta'} value={shown.accountId} onChange={id => patchShown({ accountId: id })} accounts={accounts.data ?? []} usage={accountUsage} exclude={isTransfer ? shown.toAccountId : undefined} />
+            {!isTransfer && !lockedAccounts && <QuickAccounts value={shown.accountId} onChange={id => patchShown({ accountId: id })} accounts={accounts.data ?? []} usage={accountUsage} />}
+          </div>
           <Err>{errors.account}</Err>
         </Field>
         {isTransfer ? (
           <Field label="Hacia">
-            <div className={cx(lockedAccounts && 'pointer-events-none opacity-60')}><Chips value={shown.toAccountId} onChange={id => patchShown({ toAccountId: id })} items={accountItems(lockedAccounts ? visibleAccounts : others)} /></div>
+            <div className={cx(lockedAccounts && 'pointer-events-none opacity-60')}><AccountPick label="Cuenta de destino" placeholder="Elige la cuenta destino" value={shown.toAccountId} onChange={id => patchShown({ toAccountId: id })} accounts={accounts.data ?? []} usage={accountUsage} exclude={shown.accountId} /></div>
             <Err>{errors.toAccount}</Err>
           </Field>
         ) : (
           <>
             <Field label="Categoría">
-              <CategoryGrid value={shown.categoryId} onChange={id => patchShown({ categoryId: id })} categories={categories.data ?? []} income={shown.type === 'income'} />
+              <CategoryPick value={shown.categoryId} onChange={id => patchShown({ categoryId: id })} categories={categories.data ?? []} usage={categoryUsage} income={shown.type === 'income'} />
               <Err>{errors.category}</Err>
             </Field>
             <Field label="Comercio"><MerchantInput value={shown.merchant} onChange={merchant => patchShown({ merchant })} merchants={merchants.data ?? []} /></Field>

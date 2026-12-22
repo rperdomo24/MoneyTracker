@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TxFormSheet, type FormRequest } from './tx-form-sheet'
@@ -96,11 +96,30 @@ describe('TxFormSheet', () => {
     post.mockReturnValue(ok())
     renderForm({ type: 'transfer' })
     await userEvent.type(screen.getByLabelText('Monto'), '50')
-    // "Efectivo" shows under Desde and Hacia: the last one is the destination.
-    await userEvent.click((await screen.findAllByRole('button', { name: /Efectivo/ })).at(-1)!)
+    await userEvent.click(await screen.findByRole('button', { name: 'Cuenta de destino' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Efectivo/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(close).toHaveBeenCalled())
     expect(post).toHaveBeenCalledWith('/api/v1/transactions/transfers', { body: expect.objectContaining({ fromAccountId: 1, toAccountId: 2, amount: 50 }) })
+  })
+
+  it('picks an account by searching, ignoring accents and case', async () => {
+    renderForm()
+    await userEvent.click(await screen.findByRole('button', { name: 'Cuenta' }))
+    expect(screen.getByRole('searchbox', { name: 'Buscar por nombre o banco' })).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('searchbox'), 'EFECTI')
+    expect(screen.queryByRole('button', { name: /Banco/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Efectivo/ }))
+    expect(screen.getByRole('button', { name: 'Cuenta' })).toHaveTextContent('Efectivo')
+  })
+
+  it('chooses a category from the full list', async () => {
+    renderForm()
+    await userEvent.click(await screen.findByRole('button', { name: 'Todas las categorías (1)' }))
+    await userEvent.type(screen.getByRole('searchbox'), 'com')
+    const dialogs = screen.getAllByRole('dialog')
+    await userEvent.click(within(dialogs.at(-1)!).getByRole('button', { name: /Comida/ }))
+    expect(screen.getAllByRole('button', { name: 'Comida' })[0]).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('shows the API error and stays open', async () => {

@@ -14,5 +14,7 @@ namespace MoneyTracker.Application.Interfaces
         Task<OperationResult<List<CategoryDto>>> GetAllWithChildAsync(bool incluideSystem = true);
         Task<OperationResult<bool>> MergeAsync(int sourceId, int targetId, List<int> transactionIdsToMove, bool isFullMerge);
         Task<OperationResult<CategoryMergePreviewDto>> GetMergePreviewAsync(int sourceId, int targetId);
+        // Movements per category over the last `days` days (categoryId -> count), for "most used" pickers.
+        Task<OperationResult<Dictionary<int, int>>> GetUsageAsync(int days = 90);
     }
 }

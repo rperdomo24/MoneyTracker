@@ -171,5 +171,26 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
                 return new List<Account>();
             }
         }
+
+        public async Task<Dictionary<int, int>> GetUsageCountsAsync(DateTime sinceUtc)
+        {
+            try
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var context = scope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
+
+                return await context.Transaction
+                    .AsNoTracking()
+                    .Where(t => !t.IsDeleted && t.Date >= sinceUtc)
+                    .GroupBy(t => t.AccountId)
+                    .Select(g => new { AccountId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(x => x.AccountId, x => x.Count);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting account usage counts.");
+                return new Dictionary<int, int>();
+            }
+        }
     }
 }

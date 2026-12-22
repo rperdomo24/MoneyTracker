@@ -58,6 +58,13 @@ namespace MoneyTracker.Application.Services
             return OperationResult<List<AccountDto>>.Ok(result, OperationMessages.DataRetrieved);
         }
 
+        public async Task<OperationResult<Dictionary<int, int>>> GetUsageAsync(int days = 90)
+        {
+            var since = _timeZoneService.GetNowInUtc().AddDays(-Math.Clamp(days, 1, 365));
+            var counts = await _repository.GetUsageCountsAsync(since);
+            return OperationResult<Dictionary<int, int>>.Ok(counts, OperationMessages.DataRetrieved);
+        }
+
         public async Task<OperationResult<AccountDto>> GetByIdAsync(int id)
         {
             var account = await _repository.GetByIdAsync(id);

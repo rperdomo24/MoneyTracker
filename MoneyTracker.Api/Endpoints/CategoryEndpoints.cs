@@ -11,6 +11,7 @@ public static class CategoryEndpoints
 
         g.MapGet("/", async (bool? includeSystem, ICategoryService s) =>
             (await s.GetAllWithChildAsync(includeSystem ?? true)).ToHttp()).Produces<List<CategoryDto>>();
+        g.MapGet("/usage", async (int? days, ICategoryService s) => (await s.GetUsageAsync(days ?? 90)).ToHttp()).Produces<Dictionary<int, int>>();
         g.MapGet("/flat", async (ICategoryService s) => (await s.GetAllAsync()).ToHttp()).Produces<List<CategoryDto>>();
         g.MapGet("/{id:int}", async (int id, ICategoryService s) => (await s.GetByIdAsync(id)).ToHttp()).Produces<CategoryDto>();
         g.MapPost("/", async (CategoryDto dto, ICategoryService s) => (await s.CreateAsync(dto)).ToHttp());

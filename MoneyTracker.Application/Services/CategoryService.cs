@@ -17,12 +17,21 @@ namespace MoneyTracker.Application.Services
         private readonly ICategoryRepository _repository;
         private readonly IValidator<CategoryDto> _validator;
         private readonly ILogger<CategoryService> _logger;
+        private readonly ITimeZoneService _timeZoneService;
 
-        public CategoryService(ICategoryRepository repository, IValidator<CategoryDto> validator, ILogger<CategoryService> logger)
+        public CategoryService(ICategoryRepository repository, IValidator<CategoryDto> validator, ILogger<CategoryService> logger, ITimeZoneService timeZoneService)
         {
             _repository = repository;
             _validator = validator;
             _logger = logger;
+            _timeZoneService = timeZoneService;
+        }
+
+        public async Task<OperationResult<Dictionary<int, int>>> GetUsageAsync(int days = 90)
+        {
+            var since = _timeZoneService.GetNowInUtc().AddDays(-Math.Clamp(days, 1, 365));
+            var counts = await _repository.GetUsageCountsAsync(since);
+            return OperationResult<Dictionary<int, int>>.Ok(counts, OperationMessages.DataRetrieved);
         }
 
         public async Task<OperationResult<List<CategoryDto>>> GetAllAsync()
