@@ -29,3 +29,26 @@ export function groupByDay(txs: Transaction[]): DayGroup[] {
   }
   return groups
 }
+
+export const isOutgoing = (t: Transaction): boolean => t.transferType === 'Outgoing' || (t.transferType !== 'Incoming' && (t.amount ?? 0) < 0)
+
+// Day header totals: transfers and adjustments never count. Summed in cents so 0.1 + 0.2 stays 0.30.
+export function dayTotals(items: Transaction[]): { expense: number; income: number } {
+  let expense = 0
+  let income = 0
+  for (const t of items) {
+    const k = kindOf(t)
+    const cents = Math.round(Math.abs(t.amount ?? 0) * 100)
+    if (k === 'expense') expense += cents
+    else if (k === 'income') income += cents
+  }
+  return { expense: expense / 100, income: income / 100 }
+}
+
+// "Cuenta A → Cuenta B" when the other leg is in the same list; otherwise only the side this row shows.
+export function transferLabel(t: Transaction, byId: ReadonlyMap<number, Transaction>): string {
+  const own = t.account?.name ?? 'Cuenta'
+  const other = t.transferPairId ? byId.get(t.transferPairId)?.account?.name : undefined
+  if (!other) return isOutgoing(t) ? `Desde ${own}` : `Hacia ${own}`
+  return isOutgoing(t) ? `${own} → ${other}` : `${other} → ${own}`
+}

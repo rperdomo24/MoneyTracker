@@ -6,8 +6,8 @@ import { cumulative } from './spend-card'
 import { Home } from './home'
 
 const openNew = vi.fn()
-const openEdit = vi.fn()
-vi.mock('@/components/tx/tx-form-context', () => ({ useTxForm: () => ({ openNew, openEdit }) }))
+const openDetail = vi.fn()
+vi.mock('@/components/tx/tx-form-context', () => ({ useTxForm: () => ({ openNew, openDetail }) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 // jsdom has no layout, so the chart cannot size itself; the data going into it is what is worth testing.
 vi.mock('recharts', () => ({ ResponsiveContainer: ({ children }: { children: unknown }) => <div data-testid="chart">{children as never}</div>, AreaChart: () => null, Area: () => null, XAxis: () => null, Tooltip: () => null }))
@@ -38,7 +38,7 @@ function route({ alerts = [] as unknown[], summaryResult = ok(summary), w = widg
 }
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Home /></QueryClientProvider>)
 
-beforeEach(() => { get.mockReset(); post.mockReset(); openNew.mockReset(); openEdit.mockReset(); localStorage.clear() })
+beforeEach(() => { get.mockReset(); post.mockReset(); openNew.mockReset(); openDetail.mockReset(); localStorage.clear() })
 
 describe('Home', () => {
   it('shows balance, cards, month spending, budget and recent movements from the API', async () => {
@@ -62,7 +62,7 @@ describe('Home', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Gasto' }))
     expect(openNew).toHaveBeenCalledWith('expense')
     await userEvent.click(await screen.findByRole('button', { name: /Almuerzo/ }))
-    expect(openEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 9 }))
+    expect(openDetail).toHaveBeenCalledWith(expect.objectContaining({ id: 9 }))
   })
 
   it('hides amounts and remembers the choice', async () => {

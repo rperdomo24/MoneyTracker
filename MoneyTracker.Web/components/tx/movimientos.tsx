@@ -1,4 +1,5 @@
 'use client'
+import { Search } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { Btn, Card } from '@/components/ui'
@@ -6,7 +7,6 @@ import type { Transaction } from '@/lib/api/types'
 import { useAccounts, useCategories, useTransactions } from '@/lib/api/queries'
 import { filtersToParams, parseFilters, toApiFilter, type Filters } from '@/lib/filters'
 import { money } from '@/lib/money'
-import { kindOf } from '@/lib/transactions'
 import { FiltersBar } from './filters-bar'
 import { useTxForm } from './tx-form-context'
 import { useTxActions } from './use-tx-actions'
@@ -36,7 +36,7 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q])
 
-  const { openEdit } = useTxForm()
+  const { openDetail } = useTxForm()
   const { deleteTxs, duplicateTx } = useTxActions()
   // null = normal list; a map (possibly empty) = "select several" mode. Keeps the rows so a filter change cannot lose them.
   const [picked, setPicked] = useState<Map<number, Transaction> | null>(null)
@@ -48,6 +48,9 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
     setBusy(false)
     if (done) setPicked(null)
   }
+  const defaults = parseFilters(new URLSearchParams())
+  const filtered = !!(q || filters.kind || filters.cat.length || (!accountId && filters.acc.length) || filters.period !== defaults.period)
+  const clear = () => { setQ(''); apply({ ...defaults, acc: accountId ? [accountId] : [] }) }
   const accounts = useAccounts()
   const categories = useCategories()
   const txs = useTransactions(useMemo(() => toApiFilter(filters), [filters]))
@@ -55,13 +58,13 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
 
   return (
     <div>
-      <FiltersBar value={{ ...filters, q }} onChange={f => (f.q !== q ? setQ(f.q) : apply(f))} accounts={accounts.data ?? []} hideAccount={!!accountId} categories={categories.data ?? []} />
+      <FiltersBar value={{ ...filters, q }} onChange={f => (f.q !== q ? setQ(f.q) : apply(f))} accounts={accounts.data ?? []} hideAccount={!!accountId} onClear={filtered ? clear : undefined} categories={categories.data ?? []} />
       {s && (
-        <div className="grid grid-cols-3 gap-2 mb-5">
-          {([['Ingresos', s.totalIncome, 'text-pos'], ['Gastos', s.totalExpense, ''], ['Balance', s.balance, '']] as const).map(([label, v, cls]) => (
-            <Card key={label} className="p-3 text-center">
-              <div className="text-[12px] font-semibold text-mute">{label}</div>
-              <div className={`num font-bold text-[15px] ${cls}`}>{money(label === 'Gastos' ? -Math.abs(v ?? 0) : (v ?? 0))}</div>
+        <div className="grid grid-cols-3 gap-3 mb-5">
+          {([['Gastos', -Math.abs(s.totalExpense ?? 0), ''], ['Ingresos', s.totalIncome ?? 0, 'text-pos'], ['Neto', s.balance ?? 0, (s.balance ?? 0) < 0 ? 'text-neg' : '']] as const).map(([label, v, cls]) => (
+            <Card key={label} className="p-4">
+              <div className="text-[13px] font-semibold text-mute">{label}</div>
+              <div className={`num text-[18px] sm:text-[22px] font-extrabold ${cls}`}>{money(v, { sign: label !== 'Gastos' })}</div>
             </Card>
           ))}
         </div>
@@ -85,10 +88,15 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
           ) : (
             <div className="flex justify-end mb-2"><Btn size="sm" v="ghost" onClick={() => setPicked(new Map())}>Seleccionar</Btn></div>
           )}
-          <TxRows txs={s.transactions} onOpen={t => kindOf(t) !== 'adjustment' && openEdit(t)} selection={picked ? { ids: new Set(picked.keys()), toggle } : undefined} />
+          <TxRows txs={s.transactions} onOpen={openDetail} selection={picked ? { ids: new Set(picked.keys()), toggle } : undefined} />
         </div>
       ) : (
-        <Card className="p-8 text-center text-mute">No hay movimientos con estos filtros.</Card>
+        <Card className="p-10 text-center">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-soft grid place-items-center mb-3"><Search className="text-mute" aria-hidden="true" /></div>
+          <div className="font-bold text-[17px]">Sin resultados</div>
+          <p className="text-mute mt-1">No hay movimientos con estos filtros.</p>
+          {filtered && <Btn className="mt-4" onClick={clear}>Limpiar filtros</Btn>}
+        </Card>
       )}
     </div>
   )

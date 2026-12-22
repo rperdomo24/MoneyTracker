@@ -4,7 +4,6 @@ import { useMemo } from 'react'
 import { Card, Section } from '@/components/ui'
 import { useTransactions } from '@/lib/api/queries'
 import { toApiFilter } from '@/lib/filters'
-import { kindOf } from '@/lib/transactions'
 import { useTxForm } from '@/components/tx/tx-form-context'
 import { TxRows } from '@/components/tx/tx-rows'
 import { Async } from '@/components/ui'
@@ -12,7 +11,7 @@ import { Async } from '@/components/ui'
 const LAST_30_DAYS = toApiFilter({ period: 'Last30Days', from: '', to: '', acc: [], cat: [], kind: '', q: '' })
 
 export function RecentCard({ className }: { className?: string }) {
-  const { openEdit } = useTxForm()
+  const { openDetail } = useTxForm()
   const q = useTransactions(useMemo(() => LAST_30_DAYS, []))
   return (
     <Section title="Movimientos recientes" className={className} action={<Link href="/movimientos" className="text-[14px] font-semibold text-brand2 dark:text-lime">Ver todo</Link>}>
@@ -20,7 +19,7 @@ export function RecentCard({ className }: { className?: string }) {
         {s => {
           const rows = (s.transactions ?? []).slice(0, 5)
           return rows.length
-            ? <Card className="p-2"><TxRows txs={rows} onOpen={t => kindOf(t) !== 'adjustment' && openEdit(t)} /></Card>
+            ? <Card className="p-2"><TxRows txs={rows} onOpen={openDetail} /></Card>
             : <Card className="p-8 text-center text-mute">Aún no hay movimientos en los últimos 30 días.</Card>
         }}
       </Async>

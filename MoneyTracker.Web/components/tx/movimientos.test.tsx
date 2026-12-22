@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Movimientos } from './movimientos'
 
-vi.mock('./tx-form-context', () => ({ useTxForm: () => ({ openEdit: vi.fn(), openNew: vi.fn() }) }))
+vi.mock('./tx-form-context', () => ({ useTxForm: () => ({ openEdit: vi.fn(), openNew: vi.fn(), openDetail: vi.fn() }) }))
 const replace = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), usePathname: () => '/movimientos', useSearchParams: () => new URLSearchParams('kind=expense') }))
 
@@ -35,13 +35,23 @@ describe('Movimientos', () => {
     const text = (el: HTMLElement) => el.textContent?.replace(/ /g, ' ')
     expect(text(screen.getByText('Ingresos', { selector: 'div' }).parentElement!)).toContain('$100.00')
     expect(text(screen.getByText('Gastos', { selector: 'div' }).parentElement!)).toContain('−$40.50')
-    expect(within(screen.getByRole('region', { name: /./ })).getByText(/−\$8\.25/)).toBeInTheDocument()
+    const day = screen.getByRole('region', { name: /./ })
+    expect(within(day).getAllByText((_, el) => el?.textContent === '−$8.25' && !el.children.length)).toHaveLength(2) // the day total and the row
   })
 
   it('shows an empty state', async () => {
     search.mockReturnValue(ok({ transactions: [], totalCount: 0 }))
     wrap()
     expect(await screen.findByText('No hay movimientos con estos filtros.')).toBeInTheDocument()
+  })
+
+  it('offers to clear the filters when they hide everything', async () => {
+    search.mockReturnValue(ok({ transactions: [], totalCount: 0 }))
+    wrap()
+    expect(await screen.findByText('Sin resultados')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+    expect(replace).toHaveBeenCalledWith('/movimientos', { scroll: false })
+    expect(screen.getByRole('button', { name: 'Limpiar' })).toBeInTheDocument()
   })
 
   it('shows the API error with a retry button', async () => {

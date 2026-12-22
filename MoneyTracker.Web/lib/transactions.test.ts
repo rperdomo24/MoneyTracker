@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Transaction } from './api/types'
-import { groupByDay, kindOf, txDay, txTime, txTitle } from './transactions'
+import { dayTotals, groupByDay, kindOf, transferLabel, txDay, txTime, txTitle } from './transactions'
 
 const tx = (p: Partial<Transaction> & { code?: string; catType?: 'Income' | 'Expense' | 'Transfer' }): Transaction => ({
   id: 1, name: 'Compra', date: '2026-12-21T14:30:00', amount: -5,
@@ -35,5 +35,23 @@ describe('date and title helpers', () => {
   it('groups consecutive rows by day keeping order', () => {
     const g = groupByDay([tx({ id: 1, date: '2026-12-21T10:00:00' }), tx({ id: 2, date: '2026-12-21T09:00:00' }), tx({ id: 3, date: '2026-12-20T09:00:00' })])
     expect(g.map(x => [x.day, x.items.map(i => i.id)])).toEqual([['2026-12-21', [1, 2]], ['2026-12-20', [3]]])
+  })
+})
+
+describe('dayTotals and transferLabel', () => {
+  const tx = (over: Partial<Transaction>): Transaction => ({ id: 1, amount: 1, category: { type: 'Expense' }, ...over })
+  it('sums expenses and income in cents and ignores transfers and adjustments', () => {
+    const items = [tx({ amount: -0.1 }), tx({ id: 2, amount: -0.2 }), tx({ id: 3, amount: 5, category: { type: 'Income' } }), tx({ id: 4, amount: 9, transactionType: 'Transfer' }), tx({ id: 5, amount: 7, category: { type: 'Expense', systemCategoryCode: 'BALANCE_ADJUSTMENT_UP' } })]
+    expect(dayTotals(items)).toEqual({ expense: 0.3, income: 5 })
+    expect(dayTotals([])).toEqual({ expense: 0, income: 0 })
+  })
+  it('names the transfer from the other leg when it is in the list', () => {
+    const out = tx({ id: 10, transactionType: 'Transfer', transferType: 'Outgoing', transferPairId: 11, account: { name: 'Corriente' } })
+    const inn = tx({ id: 11, transactionType: 'Transfer', transferType: 'Incoming', transferPairId: 10, account: { name: 'Visa' } })
+    const byId = new Map([[10, out], [11, inn]])
+    expect(transferLabel(out, byId)).toBe('Corriente → Visa')
+    expect(transferLabel(inn, byId)).toBe('Corriente → Visa')
+    expect(transferLabel(out, new Map())).toBe('Desde Corriente')
+    expect(transferLabel(inn, new Map())).toBe('Hacia Visa')
   })
 })
