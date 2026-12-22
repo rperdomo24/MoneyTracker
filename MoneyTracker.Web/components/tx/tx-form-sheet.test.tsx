@@ -33,7 +33,7 @@ const close = vi.fn()
 const renderForm = (request: FormRequest = { type: 'expense' }) =>
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TxFormSheet request={request} close={close} /></QueryClientProvider>)
 
-beforeEach(() => { post.mockReset(); put.mockReset(); del.mockReset(); close.mockReset(); toastSuccess.mockReset(); getMerchants.mockReset(); getMerchants.mockReturnValue(ok([{ id: 1, name: 'Super' }])); localStorage.clear() })
+beforeEach(() => { vi.stubGlobal('fetch', () => Promise.resolve(Response.json([]))); post.mockReset(); put.mockReset(); del.mockReset(); close.mockReset(); toastSuccess.mockReset(); getMerchants.mockReset(); getMerchants.mockReturnValue(ok([{ id: 1, name: 'Super' }])); localStorage.clear() })
 
 const fillExpense = async (amount = '9.9') => {
   await userEvent.type(screen.getByLabelText('Monto'), amount)

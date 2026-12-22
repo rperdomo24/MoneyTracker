@@ -12,6 +12,7 @@ import { kindOf } from '@/lib/transactions'
 import {
   amountNumber, emptyForm, formFromTransaction, isDirty, quickDates, toTransactionBody, toTransferBody, validateForm, type FormErrors, type FormState, type TxType,
 } from '@/lib/tx-form'
+import { Attachments } from './attachments'
 import { CategoryGrid } from './category-grid'
 import { MerchantInput } from './merchant-input'
 import { useDirtyClose } from './use-dirty-close'
@@ -192,6 +193,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
           <Err>{errors.date}</Err>
         </Field>
         <Field label="Nota (opcional)"><Input aria-label="Nota" value={shown.notes} onChange={e => patchShown({ notes: e.target.value })} maxLength={255} /></Field>
+        {editing?.id && <Field label="Adjuntos"><Attachments transactionId={editing.id} /></Field>}
         <Err>{serverError}</Err>
         {/* lets Enter submit from any field */}
         <button type="submit" hidden />
