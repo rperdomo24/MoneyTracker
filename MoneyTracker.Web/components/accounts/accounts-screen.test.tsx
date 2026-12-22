@@ -7,6 +7,8 @@ import { Cuentas } from './accounts-screen'
 const toastSuccess = vi.fn()
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: (...a: unknown[]) => toastSuccess(...a), error: vi.fn() }) }))
 const openNew = vi.fn()
+const push = vi.fn()
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => '/cuentas' }))
 vi.mock('@/components/tx/tx-form-context', () => ({ useTxForm: () => ({ openNew }) }))
 
 const get = vi.fn()
@@ -26,15 +28,17 @@ const benefits = [{ id: 1, accountId: 1, name: 'Super', benefitRate: 0.05, isAct
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Cuentas /></QueryClientProvider>)
 
 beforeEach(() => {
-  for (const m of [get, post, put, toastSuccess, openNew]) m.mockReset()
+  for (const m of [get, post, put, toastSuccess, openNew, push]) m.mockReset()
   get.mockImplementation((path: string) => ok(path.includes('benefits') ? benefits : accounts))
 })
 
 describe('Cuentas', () => {
-  it('shows each card with its cut, payment and use, the active benefits, and the other accounts in one list', async () => {
+  it('stacks the cards, opens one with its cut, payment and use and the active benefits, and lists the other accounts', async () => {
     wrap()
     const cards = await screen.findByRole('region', { name: 'Tarjetas' })
-    expect(within(cards).getByText('$300.00')).toBeInTheDocument()
+    expect(within(cards).getByText('Debes $300.00 · uso 30 %')).toBeInTheDocument()
+    expect(within(cards).queryByRole('button', { name: /Pagar/ })).not.toBeInTheDocument()
+    await userEvent.click(within(cards).getByRole('button', { name: 'Visa Oro, deuda $300.00' }))
     expect(within(cards).getByText('30 %')).toBeInTheDocument()
     expect(within(cards).getByRole('list', { name: 'Beneficios de Visa Oro' })).toHaveTextContent('Super5 %')
     expect(within(cards).queryByText('Viejo')).not.toBeInTheDocument()
@@ -47,8 +51,32 @@ describe('Cuentas', () => {
 
   it('pays a card with a transfer prefilled with the destination and the debt', async () => {
     wrap()
-    await userEvent.click(await screen.findByRole('button', { name: 'Pagar $300.00' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Visa Oro, deuda $300.00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Pagar $300.00' }))
     expect(openNew).toHaveBeenCalledWith('transfer', undefined, { toAccountId: 1, amount: '300.00' })
+  })
+
+  it('a tap on the open card goes to its page and "Ver todas" closes the stack', async () => {
+    wrap()
+    const card = await screen.findByRole('button', { name: 'Visa Oro, deuda $300.00' })
+    expect(card).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(card)
+    expect(card).toHaveAttribute('aria-expanded', 'true')
+    expect(push).not.toHaveBeenCalled()
+    await userEvent.click(card)
+    expect(push).toHaveBeenCalledWith('/cuentas/1')
+    await userEvent.click(screen.getByRole('button', { name: 'Ver todas' }))
+    expect(card).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('Toca una tarjeta para ver su detalle')).toBeInTheDocument()
+  })
+
+  it('swaps cards by tapping another one, and shows the empty hint when there are none', async () => {
+    get.mockImplementation((path: string) => ok(path.includes('benefits') ? [] : [...accounts, { ...accounts[0], id: 4, name: 'Mastercard', currentBalance: -50 }]))
+    wrap()
+    await userEvent.click(await screen.findByRole('button', { name: 'Visa Oro, deuda $300.00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mastercard, deuda $50.00' }))
+    expect(screen.getByRole('button', { name: 'Mastercard, deuda $50.00' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Visa Oro, deuda $300.00' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('creates a credit card with the debt as a negative opening balance', async () => {
@@ -99,6 +127,7 @@ describe('Cuentas', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ajustar' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/accounts/{id}/adjust-balance', { params: { path: { id: 2 } }, body: { newBalance: 1750.25, reason: 'Cuadre' } }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Saldo ajustado'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Visa Oro, deuda $300.00' }))
     await userEvent.click(within(screen.getByRole('region', { name: 'Tarjetas' })).getByRole('button', { name: 'Ajustar saldo' }))
     const debt = await screen.findByLabelText('Deuda correcta')
     expect(debt).toHaveValue('300.00')
