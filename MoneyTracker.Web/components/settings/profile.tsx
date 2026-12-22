@@ -1,0 +1,108 @@
+'use client'
+import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Async, Btn, Card, Err, Field, Input, Switch } from '@/components/ui'
+import { api } from '@/lib/api/client'
+import { send } from '@/lib/api/queries'
+import { useProfile, type Profile } from '@/lib/api/use-profile'
+import { validatePassword, type PasswordErrors } from '@/lib/profile'
+
+const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
+
+function NameCard({ profile }: { profile: Profile }) {
+  const qc = useQueryClient()
+  const [name, setName] = useState(profile.displayName ?? '')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function save() {
+    setBusy(true)
+    setError('')
+    try {
+      await send(api.PUT('/api/v1/profile/display-name', { body: { displayName: name.trim() || null } }))
+      await qc.invalidateQueries({ queryKey: ['profile'] })
+      toast.success('Nombre actualizado')
+    } catch (e) {
+      setError(message(e, 'No se pudo guardar el nombre.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card className="p-6 flex flex-col gap-5">
+      <h3 className="font-bold">Tu cuenta</h3>
+      <Field label="Correo"><Input aria-label="Correo" value={profile.email ?? ''} readOnly disabled /></Field>
+      <Field label="Nombre"><Input aria-label="Nombre" value={name} maxLength={100} onChange={e => { setName(e.target.value); setError('') }} /></Field>
+      <Err>{error}</Err>
+      <div><Btn v="primary" disabled={busy || name.trim() === (profile.displayName ?? '')} onClick={() => void save()}>Guardar nombre</Btn></div>
+    </Card>
+  )
+}
+
+function SecurityCard({ profile }: { profile: Profile }) {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  async function toggle() {
+    setBusy(true)
+    try {
+      await send(api.PUT('/api/v1/profile/two-factor', { body: { enabled: !profile.twoFactorEnabled } }))
+      await qc.invalidateQueries({ queryKey: ['profile'] })
+      toast.success(profile.twoFactorEnabled ? 'Verificación en dos pasos desactivada' : 'Verificación en dos pasos activada')
+    } catch (e) {
+      toast.error(message(e, 'No se pudo cambiar la verificación.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card className="p-6 flex items-center justify-between gap-4">
+      <div><h3 className="font-bold">Verificación en dos pasos</h3><p className="text-mute text-[14px]">Al iniciar sesión te pedimos un código que llega a tu correo.</p></div>
+      <span className={busy ? 'opacity-50 pointer-events-none' : ''}><Switch checked={!!profile.twoFactorEnabled} onChange={() => void toggle()} label="Verificación en dos pasos" /></span>
+    </Card>
+  )
+}
+
+function PasswordCard() {
+  const empty = { current: '', next: '', confirm: '' }
+  const [f, setF] = useState(empty)
+  const [errors, setErrors] = useState<PasswordErrors>({})
+  const [serverError, setServerError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const set = (patch: Partial<typeof f>) => { setF(s => ({ ...s, ...patch })); setErrors({}); setServerError('') }
+  async function save() {
+    const found = validatePassword(f.current, f.next, f.confirm)
+    if (Object.keys(found).length) return setErrors(found)
+    setBusy(true)
+    try {
+      await send(api.PUT('/api/v1/profile/password', { body: { currentPassword: f.current, newPassword: f.next } }))
+      toast.success('Contraseña actualizada')
+      setF(empty)
+    } catch (e) {
+      setServerError(message(e, 'No se pudo cambiar la contraseña.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card className="p-6">
+      <form className="flex flex-col gap-5" onSubmit={e => { e.preventDefault(); void save() }}>
+        <h3 className="font-bold">Cambiar contraseña</h3>
+        <Field label="Contraseña actual"><Input type="password" autoComplete="current-password" aria-label="Contraseña actual" value={f.current} onChange={e => set({ current: e.target.value })} invalid={!!errors.current} /><Err>{errors.current}</Err></Field>
+        <Field label="Contraseña nueva"><Input type="password" autoComplete="new-password" aria-label="Contraseña nueva" value={f.next} onChange={e => set({ next: e.target.value })} invalid={!!errors.next} /><Err>{errors.next}</Err></Field>
+        <Field label="Repite la contraseña nueva"><Input type="password" autoComplete="new-password" aria-label="Repite la contraseña nueva" value={f.confirm} onChange={e => set({ confirm: e.target.value })} invalid={!!errors.confirm} /><Err>{errors.confirm}</Err></Field>
+        <Err>{serverError}</Err>
+        <div><Btn v="primary" type="submit" disabled={busy}>Cambiar contraseña</Btn></div>
+      </form>
+    </Card>
+  )
+}
+
+export function Perfil() {
+  const query = useProfile()
+  return (
+    <div className="flex flex-col gap-5 max-w-2xl">
+      <Async query={query}>{p => <><NameCard profile={p} /><SecurityCard profile={p} /></>}</Async>
+      <PasswordCard />
+    </div>
+  )
+}

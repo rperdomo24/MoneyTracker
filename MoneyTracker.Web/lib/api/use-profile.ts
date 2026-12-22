@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from './client'
 
 // The profile response has no OpenAPI schema yet, so it is typed by hand.
-export type Profile = { displayName?: string | null; email?: string | null }
+export type Profile = { displayName?: string | null; email?: string | null; twoFactorEnabled?: boolean }
 
 export function useProfile() {
   return useQuery({

@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Perfil } from '@/components/settings/profile'
 
 export default function Page() {
-  return <Stub name="Perfil" />
+  return <Perfil />
 }
