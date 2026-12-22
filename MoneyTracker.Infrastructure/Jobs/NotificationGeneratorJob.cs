@@ -200,7 +200,7 @@ namespace MoneyTracker.Infrastructure.Jobs
                             {
                                 TenantId = loan.TenantId,
                                 Title = $"Cuota de préstamo {dueLabel}",
-                                Message = $"La cuota {installment.InstallmentNumber} de {contactName} ({Money(installment.ExpectedAmount)}) vence el {EmailDateFormatter.FormatDate(installment.DueDate)}.",
+                                Message = $"La cuota {installment.InstallmentNumber} de {contactName} ({Money(installment.ExpectedAmount)}) vence el {SpanishDateFormatter.FormatDate(installment.DueDate)}.",
                                 Type = NotificationType.LoanReminder,
                                 Link = "/loans",
                                 DuplicateKey = key
@@ -258,7 +258,7 @@ namespace MoneyTracker.Infrastructure.Jobs
                                             1 => $"Mañana cierra el corte: {account.Name}",
                                             _ => $"El corte cierra en {daysUntil} días: {account.Name}"
                                         },
-                                        Message = $"El corte de '{account.Name}' cierra {label} (día {account.CutDay}, {EmailDateFormatter.FormatDate(cutDate)}). Revisa tus cargos.",
+                                        Message = $"El corte de '{account.Name}' cierra {label} (día {account.CutDay}, {SpanishDateFormatter.FormatDate(cutDate)}). Revisa tus cargos.",
                                         Type = NotificationType.CreditCardCut,
                                         Link = $"/accounts/{account.Id}",
                                         DuplicateKey = key
@@ -291,7 +291,7 @@ namespace MoneyTracker.Infrastructure.Jobs
                                             1 => $"Pago de tarjeta mañana: {account.Name}",
                                             _ => $"Pago de tarjeta en {daysUntil} días: {account.Name}"
                                         },
-                                        Message = $"El pago de {Money(Math.Abs(account.Balance))} de '{account.Name}' {label} (día {account.PaymentDay}, {EmailDateFormatter.FormatDate(dueDate)}).",
+                                        Message = $"El pago de {Money(Math.Abs(account.Balance))} de '{account.Name}' {label} (día {account.PaymentDay}, {SpanishDateFormatter.FormatDate(dueDate)}).",
                                         Type = NotificationType.CreditCardDue,
                                         Link = $"/accounts/{account.Id}",
                                         DuplicateKey = key

@@ -13,6 +13,7 @@
   <ItemGroup>
     <!-- Copy of design/emails/templates; the renderer reads them by name, e.g. EmailTemplates/codigo-acceso.html. -->
     <EmbeddedResource Include="Email/Templates/*.*" LogicalName="EmailTemplates/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Pdf/Fonts/*.ttf" LogicalName="PdfFonts/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -76,8 +76,8 @@ namespace MoneyTracker.Infrastructure.Services
         {
             null => string.Empty,
             string s => s,
-            DateTime utc => EmailDateFormatter.Format(_timeZoneService.ConvertFromUtc(utc), _timeZoneService.GetLocalTimeInConfiguredTimeZone()),
-            EmailDay day => EmailDateFormatter.FormatDate(_timeZoneService.ConvertFromUtc(day.Utc)),
+            DateTime utc => SpanishDateFormatter.Format(_timeZoneService.ConvertFromUtc(utc), _timeZoneService.GetLocalTimeInConfiguredTimeZone()),
+            EmailDay day => SpanishDateFormatter.FormatDate(_timeZoneService.ConvertFromUtc(day.Utc)),
             IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
             _ => value.ToString() ?? string.Empty
         };

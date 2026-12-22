@@ -4,10 +4,30 @@ namespace MoneyTracker.Application.Common
     /// Spanish (es-SV) dates for emails, written by hand so they do not depend on ICU being installed in the container.
     /// Callers pass local times (already converted with ITimeZoneService).
     /// </summary>
-    public static class EmailDateFormatter
+    public static class SpanishDateFormatter
     {
         private static readonly string[] Months =
             ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+        private static readonly string[] ShortMonths =
+            ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
+
+        private static readonly string[] ShortWeekdays = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+
+        /// <summary>"22 sept 2026".</summary>
+        public static string FormatShort(DateTime local) => $"{local.Day} {ShortMonths[local.Month - 1]} {local.Year}";
+
+        /// <summary>"lun 21 dic", the heading of a day in a list.</summary>
+        public static string FormatDayHeader(DateTime local) => $"{ShortWeekdays[(int)local.DayOfWeek]} {local.Day} {ShortMonths[local.Month - 1]}";
+
+        /// <summary>"1 al 21 de diciembre de 2026"; the month or year is written once when both ends share it.</summary>
+        public static string FormatPeriod(DateTime from, DateTime to)
+        {
+            if (from.Date == to.Date) return FormatDate(from);
+            if (from.Year == to.Year && from.Month == to.Month) return $"{from.Day} al {FormatDate(to)}";
+            if (from.Year == to.Year) return $"{from.Day} de {Months[from.Month - 1]} al {FormatDate(to)}";
+            return $"{FormatDate(from)} al {FormatDate(to)}";
+        }
 
         /// <summary>"29 de diciembre de 2026".</summary>
         public static string FormatDate(DateTime local) => $"{local.Day} de {Months[local.Month - 1]} de {local.Year}";

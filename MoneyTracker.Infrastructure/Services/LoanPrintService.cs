@@ -1,338 +1,188 @@
 using MoneyTracker.Application.Common;
-using MoneyTracker.Application.Interfaces;
+using MoneyTracker.Application.Common.Reports;
 using MoneyTracker.Application.DTOs.Loans;
-using MoneyTracker.Domain.Enums.Loans;
+using MoneyTracker.Application.Interfaces;
+using MoneyTracker.Infrastructure.Pdf;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
 namespace MoneyTracker.Infrastructure.Services;
 
-public class LoanPrintService : ILoanPrintService
+/// <summary>Loan statement PDF (A5), design/pdfs/README.md: one contact, one card per loan.</summary>
+public class LoanPrintService(ITimeZoneService timeZone) : ILoanPrintService
 {
-    private const string Navy     = "#0F172A";
-    private const string NavyLight = "#1E293B";
-    private const string White    = "#FFFFFF";
-    private const string Gray50   = "#F8FAFC";
-    private const string Gray200  = "#E2E8F0";
-    private const string Gray400  = "#94A3B8";
-    private const string Gray600  = "#475569";
-    private const string Teal     = "#0D9488";
-    private const string TealBg   = "#CCFBF1";
-    private const string Teal400  = "#2DD4BF";
-    private const string Lime     = "#65A30D";
-    private const string LimeBg   = "#ECFCCB";
-    private const string Lime400  = "#A3E635";
-    private const string Green    = "#10B981";
-    private const string GreenDark = "#059669";
-    private const string Red      = "#DC2626";
-    private const string RedBg    = "#FEE2E2";
-    private const string Orange   = "#F59E0B";
-    private const string Blue     = "#3B82F6";
-
     public Task<OperationResult<byte[]>> GenerateReportAsync(IList<LoanDto> loans)
-        => Task.FromResult(OperationResult<byte[]>.Ok(Render(loans)));
-
-    private byte[] Render(IList<LoanDto> loans)
     {
-        QuestPDF.Settings.License = LicenseType.Community;
-
-        var doc = Document.Create(container =>
-        {
-            container.Page(page =>
-            {
-                page.Size(PageSizes.A5);
-                page.Margin(16);
-                page.DefaultTextStyle(x => x.FontSize(8).FontFamily("Arial"));
-                page.Background(Gray50);
-
-                page.Content().Column(col =>
-                {
-                    col.Item().PaddingBottom(8).AlignCenter()
-                        .Text("LOAN PAYMENT HISTORY")
-                        .FontSize(7).FontColor(Gray400).Bold().LetterSpacing(1);
-
-                    foreach (var (loan, idx) in loans.Select((l, i) => (l, i)))
-                    {
-                        if (idx > 0)
-                            col.Item().PaddingVertical(8).LineHorizontal(1).LineColor(Gray200);
-                        RenderTicket(col, loan);
-                    }
-
-                    if (loans.Count > 1)
-                    {
-                        col.Item().PaddingTop(10).LineHorizontal(2).LineColor(Navy);
-                        col.Item().PaddingTop(6).Background(Navy).Padding(10).Column(summary =>
-                        {
-                            summary.Item().AlignCenter()
-                                .Text("COMBINED SUMMARY")
-                                .FontSize(7).FontColor(Gray400).Bold().LetterSpacing(1);
-                            summary.Item().PaddingTop(6).Row(row =>
-                            {
-                                SummaryCell(row, "Total Lent",    Fmt(loans.Sum(l => l.PrincipalAmount)));
-                                SummaryCell(row, "Total Paid",    Fmt(loans.Sum(l => l.TotalPaid)));
-                                SummaryCell(row, "Outstanding",   Fmt(loans.Sum(l => l.Balance)));
-                            });
-                        });
-                    }
-
-                    col.Item().PaddingTop(10).AlignCenter()
-                        .Text($"Generated on {DateTime.Today:MMM d, yyyy}")
-                        .FontSize(7).FontColor(Gray400);
-                });
-            });
-        });
-
-        return doc.GeneratePdf();
+        if (loans.Count == 0) return Task.FromResult(OperationResult<byte[]>.Fail("No hay préstamos para el estado de cuenta."));
+        var now = timeZone.GetLocalTimeInConfiguredTimeZone();
+        return Task.FromResult(OperationResult<byte[]>.Ok(Render(LoanStatement.Build(loans, now), now)));
     }
 
-    private static void RenderTicket(ColumnDescriptor col, LoanDto loan)
+    private static byte[] Render(LoanStatement s, DateTime now)
     {
-        var (badgeText, badgeBg, badgeFg, barColor) = loan.Status switch
+        PdfTheme.Init();
+        return Document.Create(doc => doc.Page(page =>
         {
-            LoanStatus.PaidOff  => ("PAID OFF",  LimeBg,  Lime,   Lime400),
-            LoanStatus.Forgiven => ("FORGIVEN",  Gray200, Gray600, Gray400),
-            _ when loan.IsOverdue => ("OVERDUE", RedBg,   Red,    Red),
-            _                   => ("ACTIVE",    TealBg,  Teal,   Teal400)
-        };
+            page.Size(PageSizes.A5);
+            page.MarginTop(12, Unit.Millimetre);
+            page.MarginHorizontal(10, Unit.Millimetre);
+            page.MarginBottom(14, Unit.Millimetre);
+            page.DefaultTextStyle(x => x.FontFamily(PdfTheme.Font).FontSize(8.5f).FontColor(PdfTheme.Ink));
 
-        // ── Header ────────────────────────────────────────────────
-        col.Item().Background(Navy).Padding(12).Column(header =>
-        {
-            header.Item().Row(row =>
+            page.Content().Column(col =>
             {
-                row.RelativeItem().Column(c =>
+                col.Item().Background(PdfTheme.Brand).Padding(12).Column(h =>
                 {
-                    c.Item().Text(loan.ContactName)
-                        .FontSize(13).Bold().FontColor(White);
-                    if (!string.IsNullOrWhiteSpace(loan.Description))
-                        c.Item().PaddingTop(1).Text(loan.Description)
-                            .FontSize(8).FontColor(Gray400);
-                    if (loan.DueDate.HasValue)
-                        c.Item().PaddingTop(3).Text($"Due: {loan.DueDate.Value:MMM d, yyyy}")
-                            .FontSize(7).FontColor(Gray400);
+                    h.Item().Text("● MoneyTracker").FontSize(10).ExtraBold().FontColor(Colors.White);
+                    h.Item().PaddingTop(6).Text($"Estado de cuenta · {s.Contact}").FontSize(16).Bold().FontColor(Colors.White);
+                    h.Item().Text($"Preparado el {SpanishDateFormatter.FormatDate(now)}").FontSize(8.5f).FontColor(Colors.White);
+                    h.Item().PaddingTop(8).Row(r =>
+                    {
+                        Sum(r, "Total prestado", s.TotalLent);
+                        Sum(r, "Pagado", s.TotalPaid);
+                        Sum(r, "Pendiente", s.TotalPending, last: true);
+                    });
                 });
-                row.AutoItem().AlignMiddle()
-                    .Background(badgeBg).Padding(5)
-                    .Text(badgeText)
-                    .FontSize(7).Bold().FontColor(badgeFg);
+
+                foreach (var loan in s.Loans)
+                    col.Item().PaddingTop(10).Element(c => Loan(c, loan));
+
+                col.Item().PaddingTop(8).AlignCenter().Text("Montos en dólares (USD). Documento informativo generado con MoneyTracker.")
+                    .FontSize(7.5f).FontColor(PdfTheme.Secondary);
             });
 
-            // Progress bar + installment count
-            if (loan.TotalOwed > 0)
-            {
-                var pct       = (double)Math.Min(100, loan.ProgressPercent);
-                var instPaid  = loan.Installments.Count(i => i.IsPaid);
-                var instTotal = loan.Installments.Count;
+            PdfTheme.Footer(page);
+        })).GeneratePdf();
+    }
 
-                header.Item().PaddingTop(10).Column(pb =>
+    private static void Sum(RowDescriptor r, string label, decimal value, bool last = false) =>
+        r.RelativeItem().PaddingRight(last ? 0 : 6).Background("#3A55C0").Padding(6).Column(c =>
+        {
+            c.Item().Text(label).FontSize(7.5f).FontColor(Colors.White);
+            c.Item().Text(ReportFormat.Money(value)).FontSize(12).Bold().FontColor(Colors.White);
+        });
+
+    private static void Loan(IContainer c, StatementLoan l) =>
+        c.Border(1).BorderColor(PdfTheme.Line).Padding(11).Column(col =>
+        {
+            col.Item().Row(r =>
+            {
+                r.RelativeItem().Column(t =>
                 {
-                    pb.Item().Row(r =>
+                    t.Item().Text(l.Title).FontSize(12).ExtraBold();
+                    t.Item().Text(l.Subtitle).FontSize(8).FontColor(PdfTheme.Secondary);
+                });
+                var (bg, fg) = l.Badge switch
+                {
+                    LoanBadge.Overdue => (Color.FromHex("#FBE6E6"), PdfTheme.Negative),
+                    LoanBadge.Paid => (Color.FromHex("#E3F3EC"), PdfTheme.Positive),
+                    LoanBadge.Forgiven => (PdfTheme.Soft, PdfTheme.Secondary),
+                    _ => (Color.FromHex("#E7EEFC"), PdfTheme.Accent)
+                };
+                r.AutoItem().Element(x => PdfTheme.Pill(x, LoanStatement.BadgeLabel(l.Badge), bg, fg));
+            });
+
+            col.Item().PaddingVertical(8).Row(r =>
+            {
+                Figure(r, "Prestado", ReportFormat.Money(l.Principal));
+                Figure(r, "Interés", l.Interest);
+                Figure(r, "Total a pagar", ReportFormat.Money(l.TotalOwed));
+            });
+
+            var done = Math.Max((float)l.ProgressFraction, 0.0001f);
+            col.Item().Height(6).Row(r =>
+            {
+                r.RelativeItem(done).Background(PdfTheme.Positive);
+                r.RelativeItem(Math.Max(1 - done, 0.0001f)).Background(PdfTheme.Soft);
+            });
+            col.Item().PaddingTop(4).Row(r =>
+            {
+                r.RelativeItem().Text(t =>
+                {
+                    t.Span(ReportFormat.Money(l.Paid)).Bold().FontColor(PdfTheme.Ink);
+                    t.Span($" pagado · {ReportFormat.Percent(l.ProgressFraction)}").FontColor(PdfTheme.Secondary);
+                });
+                r.AutoItem().Text(t =>
+                {
+                    t.Span("Pendiente ").FontColor(PdfTheme.Secondary);
+                    t.Span(ReportFormat.Money(l.Pending)).Bold();
+                });
+            });
+
+            if (l.Next is { } n)
+                col.Item().PaddingTop(8).Background(PdfTheme.WarningBg).Padding(7).Column(x =>
+                {
+                    x.Item().Text("Próxima cuota").FontSize(7.5f).Bold().FontColor(PdfTheme.Warning);
+                    x.Item().Text(t =>
                     {
-                        r.RelativeItem().Text($"{pct}% paid")
-                            .FontSize(7).FontColor(Gray400);
-                        if (instTotal > 0)
-                            r.AutoItem().Text($"{instPaid}/{instTotal} cuotas")
-                                .FontSize(7).FontColor(Gray400);
-                    });
-                    pb.Item().PaddingTop(3).Height(5).Row(bar =>
-                    {
-                        if (pct > 0)
-                            bar.RelativeItem((float)pct).Background(barColor).Height(5);
-                        if (pct < 100)
-                            bar.RelativeItem((float)(100 - pct)).Background(NavyLight).Height(5);
+                        t.Span(ReportFormat.Money(n.Pending)).FontSize(13).Bold();
+                        t.Span($"  Cuota {n.Number} · {(n.Late ? "vencía" : "vence")} el {SpanishDateFormatter.FormatShort(n.DueDate)}"
+                            + (n.PaidSoFar > 0 ? $" (abono parcial de {ReportFormat.Money(n.PaidSoFar)})" : string.Empty))
+                            .FontSize(8).FontColor(PdfTheme.Warning);
                     });
                 });
-            }
-        });
 
-        // ── Three metrics: Principal | Paid | Outstanding ─────────
-        col.Item().Background(White).Padding(10).Row(row =>
-        {
-            MetricCell(row, "Principal",   Fmt(loan.PrincipalAmount), Blue);
-            row.ConstantItem(1).Background(Gray200);
-            MetricCell(row, "Total Paid",  Fmt(loan.TotalPaid),       GreenDark);
-            row.ConstantItem(1).Background(Gray200);
-            MetricCell(row, "Outstanding", Fmt(loan.Balance),         loan.Balance > 0 ? Red : GreenDark);
-        });
-
-        // ── Visual installment grid ───────────────────────────────
-        if (loan.Installments.Any())
-        {
-            col.Item().PaddingTop(1).Background(White).Padding(10).Column(grid =>
+            if (l.Installments.Count > 0)
             {
-                grid.Item().PaddingBottom(5)
-                    .Text("INSTALLMENT GRID")
-                    .FontSize(7).Bold().FontColor(Gray400).LetterSpacing(1);
-
-                const int perRow = 12;
-                var sorted = loan.Installments.OrderBy(i => i.InstallmentNumber).ToList();
-                var chunks = sorted
-                    .Select((inst, idx) => (inst, idx))
-                    .GroupBy(x => x.idx / perRow);
-
-                foreach (var chunk in chunks)
+                col.Item().PaddingTop(10).Text("Plan de cuotas").FontSize(9).ExtraBold();
+                col.Item().PaddingTop(3).Table(t =>
                 {
-                    grid.Item().PaddingBottom(2).Row(row =>
+                    t.ColumnsDefinition(cd => { cd.ConstantColumn(18); cd.RelativeColumn(2); cd.RelativeColumn(1.5f); cd.RelativeColumn(1.5f); cd.RelativeColumn(1.5f); cd.RelativeColumn(1.6f); });
+                    t.Header(h =>
                     {
-                        foreach (var (inst, _) in chunk)
+                        Head(h.Cell(), "#"); Head(h.Cell(), "Vence");
+                        Head(h.Cell().AlignRight(), "Cuota"); Head(h.Cell().AlignRight(), "Pagado");
+                        Head(h.Cell().AlignRight(), "Pendiente"); Head(h.Cell().AlignRight(), "Estado");
+                    });
+                    foreach (var i in l.Installments)
+                    {
+                        IContainer Cell() => t.Cell().ShowEntire().BorderBottom(1).BorderColor(PdfTheme.Line).PaddingVertical(4).PaddingHorizontal(3);
+                        Cell().Text(i.Number.ToString());
+                        Cell().Text(SpanishDateFormatter.FormatShort(i.DueDate));
+                        Cell().AlignRight().Text(ReportFormat.Money(i.Expected));
+                        Cell().AlignRight().Text(ReportFormat.Money(i.Paid));
+                        Cell().AlignRight().Text(ReportFormat.Money(i.Pending));
+                        var (bg, fg) = i.Badge switch
                         {
-                            var cellBg = inst.IsPaid          ? Teal400
-                                       : inst.IsOverdue       ? Red
-                                       : inst.IsPartiallyPaid ? Orange
-                                       : Gray200;
-                            var fg = (inst.IsPaid || inst.IsOverdue) ? White : Gray600;
-
-                            row.ConstantItem(16).Height(16).Padding(1)
-                                .Background(cellBg).AlignCenter().AlignMiddle()
-                                .Text($"{inst.InstallmentNumber}")
-                                .FontSize(6).FontColor(fg);
-                        }
-                        // pad last row
-                        var remainder = perRow - chunk.Count();
-                        for (var i = 0; i < remainder; i++)
-                            row.ConstantItem(16).Height(16);
-                    });
-                }
-
-                grid.Item().PaddingTop(4).Row(legend =>
-                {
-                    LegendDot(legend, Teal400, "Paid");
-                    LegendDot(legend, Orange,  "Partial");
-                    LegendDot(legend, Red,     "Overdue");
-                    LegendDot(legend, Gray200, "Pending");
-                });
-            });
-        }
-
-        // ── Installment plan table ────────────────────────────────
-        if (loan.Installments.Any())
-        {
-            col.Item().PaddingTop(1).Background(White).Padding(10).Column(cuotas =>
-            {
-                cuotas.Item().PaddingBottom(4)
-                    .Text("INSTALLMENT PLAN")
-                    .FontSize(7).Bold().FontColor(Gray400).LetterSpacing(1);
-
-                cuotas.Item().Table(table =>
-                {
-                    table.ColumnsDefinition(cols =>
-                    {
-                        cols.ConstantColumn(14);
-                        cols.RelativeColumn(2);
-                        cols.RelativeColumn(2);
-                        cols.RelativeColumn(2);
-                        cols.RelativeColumn(2);
-                    });
-
-                    table.Header(h =>
-                    {
-                        h.Cell().PaddingVertical(2).Text("#").FontSize(6.5f).FontColor(Gray400).Bold();
-                        h.Cell().PaddingVertical(2).Text("Due Date").FontSize(6.5f).FontColor(Gray400).Bold();
-                        h.Cell().PaddingVertical(2).AlignRight().Text("Expected").FontSize(6.5f).FontColor(Gray400).Bold();
-                        h.Cell().PaddingVertical(2).AlignRight().Text("Paid").FontSize(6.5f).FontColor(Gray400).Bold();
-                        h.Cell().PaddingVertical(2).AlignRight().Text("Pending").FontSize(6.5f).FontColor(Gray400).Bold();
-                    });
-
-                    foreach (var (inst, i) in loan.Installments
-                        .OrderBy(x => x.InstallmentNumber)
-                        .Select((x, i) => (x, i)))
-                    {
-                        var bg           = i % 2 == 0 ? White : Gray50;
-                        var pendingColor = inst.IsOverdue ? Red : inst.PendingAmount > 0 ? Orange : Gray400;
-                        var paidColor    = inst.PaidAmount > 0 ? GreenDark : Gray400;
-
-                        table.Cell().Background(bg).PaddingVertical(2)
-                            .Text($"{inst.InstallmentNumber}").FontSize(7).FontColor(Gray600);
-                        table.Cell().Background(bg).PaddingVertical(2)
-                            .Text(inst.DueDate.ToString("MM/dd/yy")).FontSize(7);
-                        table.Cell().Background(bg).PaddingVertical(2).AlignRight()
-                            .Text(Fmt(inst.ExpectedAmount)).FontSize(7);
-                        table.Cell().Background(bg).PaddingVertical(2).AlignRight()
-                            .Text(inst.PaidAmount > 0 ? Fmt(inst.PaidAmount) : "$0.00")
-                            .FontSize(7).FontColor(paidColor);
-                        table.Cell().Background(bg).PaddingVertical(2).AlignRight()
-                            .Text(inst.PendingAmount > 0 ? Fmt(inst.PendingAmount) : "—")
-                            .FontSize(7).FontColor(pendingColor);
+                            InstallmentBadge.Paid => (Color.FromHex("#E3F3EC"), PdfTheme.Positive),
+                            InstallmentBadge.Partial => (PdfTheme.WarningBg, PdfTheme.Warning),
+                            InstallmentBadge.Overdue => (Color.FromHex("#FBE6E6"), PdfTheme.Negative),
+                            _ => (PdfTheme.Soft, PdfTheme.Secondary)
+                        };
+                        Cell().AlignRight().Element(x => x.AlignRight().Element(y => PdfTheme.Pill(y, LoanStatement.BadgeLabel(i.Badge), bg, fg, 7)));
                     }
                 });
-            });
-        }
-
-        // ── Payment history ───────────────────────────────────────
-        col.Item().PaddingTop(1).Background(White).Padding(10).Column(hist =>
-        {
-            hist.Item().PaddingBottom(4)
-                .Text("PAYMENT HISTORY")
-                .FontSize(7).Bold().FontColor(Gray400).LetterSpacing(1);
-
-            if (!loan.Payments.Any())
-            {
-                hist.Item().AlignCenter()
-                    .Text("No payments recorded.")
-                    .FontSize(8).Italic().FontColor(Gray400);
             }
+
+            col.Item().PaddingTop(10).Text("Pagos recibidos").FontSize(9).ExtraBold();
+            if (l.Payments.Count == 0)
+                col.Item().PaddingTop(3).Text("Aún no hay pagos registrados.").FontColor(PdfTheme.Secondary);
             else
-            {
-                var sorted = loan.Payments.OrderBy(p => p.Date).ToList();
-                foreach (var (p, i) in sorted.Select((x, i) => (x, i)))
+                col.Item().PaddingTop(3).Table(t =>
                 {
-                    var bg = i % 2 == 0 ? White : Gray50;
-                    hist.Item().Background(bg).Padding(4).Row(row =>
+                    t.ColumnsDefinition(cd => { cd.RelativeColumn(2); cd.RelativeColumn(4); cd.RelativeColumn(2); });
+                    t.Header(h => { Head(h.Cell(), "Fecha"); Head(h.Cell(), "Nota"); Head(h.Cell().AlignRight(), "Monto"); });
+                    foreach (var p in l.Payments)
                     {
-                        row.ConstantItem(16).AlignMiddle()
-                            .Text($"{i + 1}").FontSize(7).FontColor(Gray400);
-                        row.RelativeItem().Column(c =>
-                        {
-                            c.Item().Text(p.Date.ToString("MMM d, yyyy"))
-                                .FontSize(8).Bold().FontColor(Gray600);
-                            if (!string.IsNullOrWhiteSpace(p.Notes))
-                                c.Item().Text(p.Notes).FontSize(7).Italic().FontColor(Gray400);
-                        });
-                        row.ConstantItem(64).AlignRight().AlignMiddle()
-                            .Text(Fmt(p.Amount)).FontSize(9).Bold().FontColor(GreenDark);
-                    });
-
-                    if (i < sorted.Count - 1)
-                        hist.Item().LineHorizontal(0.5f).LineColor(Gray200);
-                }
-
-                hist.Item().PaddingTop(6).LineHorizontal(1).LineColor(Gray200);
-                hist.Item().PaddingTop(4).Row(row =>
-                {
-                    row.RelativeItem().Text("Total Paid").FontSize(8).Bold().FontColor(Navy);
-                    row.AutoItem().Text(Fmt(loan.TotalPaid)).FontSize(10).Bold().FontColor(GreenDark);
+                        IContainer Cell() => t.Cell().ShowEntire().BorderBottom(1).BorderColor(PdfTheme.Line).PaddingVertical(4).PaddingHorizontal(3);
+                        Cell().Text(SpanishDateFormatter.FormatShort(p.Date));
+                        Cell().Text(p.Note ?? string.Empty).FontColor(PdfTheme.Secondary);
+                        Cell().AlignRight().Text(ReportFormat.Signed(p.Amount)).Bold().FontColor(PdfTheme.Positive);
+                    }
+                    t.Cell().ColumnSpan(2).PaddingTop(6).PaddingHorizontal(3).Text("Total pagado").Bold();
+                    t.Cell().PaddingTop(6).PaddingHorizontal(3).AlignRight().Text(ReportFormat.Money(l.Paid)).Bold();
                 });
-            }
         });
-    }
 
-    private static void MetricCell(RowDescriptor row, string label, string value, string valueColor)
-    {
-        row.RelativeItem().PaddingVertical(4).AlignCenter().Column(c =>
+    private static void Figure(RowDescriptor r, string label, string value) =>
+        r.RelativeItem().Column(c =>
         {
-            c.Item().AlignCenter().Text(label).FontSize(7).FontColor(Gray400);
-            c.Item().AlignCenter().PaddingTop(2).Text(value).FontSize(10).Bold().FontColor(valueColor);
+            c.Item().Text(label).FontSize(7.5f).FontColor(PdfTheme.Secondary);
+            c.Item().Text(value).FontSize(11).Bold();
         });
-    }
 
-    private static void LegendDot(RowDescriptor row, string color, string label)
-    {
-        row.AutoItem().PaddingRight(8).Row(r =>
-        {
-            r.ConstantItem(8).Height(8).AlignMiddle().Background(color);
-            r.AutoItem().PaddingLeft(3).AlignMiddle().Text(label).FontSize(6).FontColor(Gray600);
-        });
-    }
-
-    private static void SummaryCell(RowDescriptor row, string label, string value)
-    {
-        row.RelativeItem().AlignCenter().Column(c =>
-        {
-            c.Item().AlignCenter().Text(label).FontSize(7).FontColor(Gray400);
-            c.Item().AlignCenter().Text(value).FontSize(10).Bold().FontColor(White);
-        });
-    }
-
-    private static string Fmt(decimal amount) => $"${amount:N2}";
+    private static void Head(IContainer c, string text) =>
+        c.BorderBottom(1).BorderColor(PdfTheme.Line).PaddingVertical(4).PaddingHorizontal(3)
+            .Text(text).FontSize(7.5f).Bold().FontColor(PdfTheme.Secondary);
 }
