@@ -4,7 +4,8 @@ import type { Transaction } from '@/lib/api/types'
 import type { TxType } from '@/lib/tx-form'
 import { TxFormSheet, type FormRequest } from './tx-form-sheet'
 
-type Ctx = { openNew: (type?: TxType, accountId?: number) => void; openEdit: (tx: Transaction) => void }
+type Preset = { toAccountId?: number; amount?: string }
+type Ctx = { openNew: (type?: TxType, accountId?: number, preset?: Preset) => void; openEdit: (tx: Transaction) => void }
 const TxFormContext = createContext<Ctx | null>(null)
 
 export function useTxForm(): Ctx {
@@ -17,7 +18,7 @@ export function useTxForm(): Ctx {
 export function TxFormProvider({ children }: { children: ReactNode }) {
   const [req, setReq] = useState<(FormRequest & { n: number }) | null>(null)
   const value = useMemo<Ctx>(() => ({
-    openNew: (type, accountId) => setReq(r => ({ type, accountId, n: (r?.n ?? 0) + 1 })),
+    openNew: (type, accountId, preset) => setReq(r => ({ type, accountId, ...preset, n: (r?.n ?? 0) + 1 })),
     openEdit: tx => setReq(r => ({ tx, n: (r?.n ?? 0) + 1 })),
   }), [])
   return (

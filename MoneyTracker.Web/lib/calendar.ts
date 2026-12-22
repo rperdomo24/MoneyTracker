@@ -42,13 +42,13 @@ export function eventSubtitle(e: CalendarEvent): string {
 }
 
 // Blazor routes the API still sends, mapped to this app's routes.
-export function eventHref(e: CalendarEvent): string | null {
-  const u = e.navigationUrl
+export function blazorHref(u?: string | null): string | null {
   if (!u) return null
   const account = u.match(/^\/accounts\/(\d+)$/)
   if (account) return `/cuentas/${account[1]}`
   return ({ '/recurring': '/planear/recurrentes', '/loans': '/prestamos', '/goals': '/planear/metas' } as Record<string, string>)[u] ?? null
 }
+export const eventHref = (e: CalendarEvent): string | null => blazorHref(e.navigationUrl)
 
 export type ReminderForm = { title: string; date: string; notes: string; color: string; repeat: boolean; frequency: Frequency; until: string }
 export type ReminderErrors = Partial<Record<'title' | 'date' | 'until', string>>

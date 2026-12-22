@@ -7,12 +7,12 @@ import { money } from '@/lib/money'
 const mask = (hide: boolean, v: string) => (hide ? '••••' : v)
 
 // The card as drawn in the design: gradient from the account color, soft circles, chip, debt and the next payment day.
-export function CreditCardVisual({ a, hide = false }: { a: Account; hide?: boolean }) {
+export function CreditCardVisual({ a, hide = false, big = false }: { a: Account; hide?: boolean; big?: boolean }) {
   const debt = Math.max(0, -(a.currentBalance ?? 0))
   const use = creditUse(a)
   const pay = nextPayment(a)
   return (
-    <Link href={`/cuentas/${a.id}`} className="relative overflow-hidden block w-[300px] h-[180px] rounded-3xl p-5 text-white shadow-card flex flex-col" style={{ background: cardSkin(a.color) }}>
+    <Link href={`/cuentas/${a.id}`} className={`relative overflow-hidden rounded-3xl p-5 text-white shadow-card flex flex-col ${big ? 'w-full aspect-[1.6]' : 'w-[300px] h-[180px]'}`} style={{ background: cardSkin(a.color) }}>
       <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/[.06]" aria-hidden="true" />
       <div className="absolute -right-4 top-16 w-28 h-28 rounded-full bg-white/[.05]" aria-hidden="true" />
       <div className="relative flex justify-between items-start gap-3">

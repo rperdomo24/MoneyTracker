@@ -6,7 +6,8 @@ import { Cuentas } from './accounts-screen'
 
 const toastSuccess = vi.fn()
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: (...a: unknown[]) => toastSuccess(...a), error: vi.fn() }) }))
-vi.mock('@/lib/api/dashboard', () => ({ useDashboardSummary: () => ({ data: { netWorth: 1500, totalAssets: 2000, totalLiabilities: 500 } }) }))
+const openNew = vi.fn()
+vi.mock('@/components/tx/tx-form-context', () => ({ useTxForm: () => ({ openNew }) }))
 
 const get = vi.fn()
 const post = vi.fn()
@@ -25,22 +26,29 @@ const benefits = [{ id: 1, accountId: 1, name: 'Super', benefitRate: 0.05, isAct
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Cuentas /></QueryClientProvider>)
 
 beforeEach(() => {
-  for (const m of [get, post, put, toastSuccess]) m.mockReset()
+  for (const m of [get, post, put, toastSuccess, openNew]) m.mockReset()
   get.mockImplementation((path: string) => ok(path.includes('benefits') ? benefits : accounts))
 })
 
 describe('Cuentas', () => {
-  it('shows the net worth, cards with their limit and active benefits, accounts and hidden ones', async () => {
+  it('shows each card with its cut, payment and use, the active benefits, and the other accounts in one list', async () => {
     wrap()
     const cards = await screen.findByRole('region', { name: 'Tarjetas' })
-    expect(screen.getByText('$1,500.00')).toBeInTheDocument()
     expect(within(cards).getByText('$300.00')).toBeInTheDocument()
-    expect(within(cards).getByText('$1,000.00')).toBeInTheDocument()
-    expect(within(cards).getByText('Día 15 · Día 5')).toBeInTheDocument()
+    expect(within(cards).getByText('30 %')).toBeInTheDocument()
     expect(within(cards).getByRole('list', { name: 'Beneficios de Visa Oro' })).toHaveTextContent('Super5 %')
     expect(within(cards).queryByText('Viejo')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Cuentas' })).getByText('Fuera del balance global')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Ocultas' })).getByRole('link', { name: 'Ver Vieja' })).toHaveAttribute('href', '/cuentas/3')
+    expect(within(cards).getByRole('button', { name: 'Pagar $300.00' })).toBeEnabled()
+    const list = screen.getByRole('heading', { name: 'Cuentas' }).closest('section') as HTMLElement
+    expect(within(list).getByText('Cuenta corriente · fuera del balance')).toBeInTheDocument()
+    expect(within(list).getByRole('link', { name: 'Ver Vieja' })).toHaveAttribute('href', '/cuentas/3')
+    expect(within(list).getByText('Efectivo · oculta')).toBeInTheDocument()
+  })
+
+  it('pays a card with a transfer prefilled with the destination and the debt', async () => {
+    wrap()
+    await userEvent.click(await screen.findByRole('button', { name: 'Pagar $300.00' }))
+    expect(openNew).toHaveBeenCalledWith('transfer', undefined, { toAccountId: 1, amount: '300.00' })
   })
 
   it('creates a credit card with the debt as a negative opening balance', async () => {
@@ -72,8 +80,7 @@ describe('Cuentas', () => {
   it('edits keeping the type fixed and can hide the account', async () => {
     put.mockReturnValue(ok())
     wrap()
-    const region = await screen.findByRole('region', { name: 'Cuentas' })
-    await userEvent.click(within(region).getByRole('button', { name: 'Editar' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Corriente' }))
     expect(await screen.findByLabelText('Tipo')).toBeDisabled()
     await userEvent.click(screen.getByRole('switch', { name: 'Ocultar de las listas' }))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
@@ -83,8 +90,7 @@ describe('Cuentas', () => {
   it('adjusts a balance and a card debt', async () => {
     post.mockReturnValue(ok())
     wrap()
-    const region = await screen.findByRole('region', { name: 'Cuentas' })
-    await userEvent.click(within(region).getByRole('button', { name: 'Ajustar saldo' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajustar saldo de Corriente' }))
     const value = await screen.findByLabelText('Saldo correcto')
     expect(value).toHaveValue('1800.00')
     await userEvent.clear(value)

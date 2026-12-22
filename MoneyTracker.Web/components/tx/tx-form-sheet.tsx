@@ -18,7 +18,7 @@ import { MerchantInput } from './merchant-input'
 import { useDirtyClose } from './use-dirty-close'
 import { useTxActions } from './use-tx-actions'
 
-export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number }
+export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number; toAccountId?: number; amount?: string }
 
 const LAST_ACCOUNT = 'mt:lastAccount'
 const lastAccount = () => { try { return localStorage.getItem(LAST_ACCOUNT) ?? '' } catch { return '' } }
@@ -42,7 +42,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
   })
 
   const initial = (): FormState => {
-    if (!editing) return { ...emptyForm(request.type ?? 'expense'), accountId: request.accountId ? String(request.accountId) : '' }
+    if (!editing) return { ...emptyForm(request.type ?? 'expense'), accountId: request.accountId ? String(request.accountId) : '', toAccountId: request.toAccountId ? String(request.toAccountId) : '', amount: request.amount ?? '' }
     return formFromTransaction(editing, editingKind === 'transfer' ? 'transfer' : editingKind === 'income' ? 'income' : 'expense')
   }
   const [start, setStart] = useState(initial)

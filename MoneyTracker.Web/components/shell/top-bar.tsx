@@ -3,7 +3,10 @@ import { ArrowLeft, Bell, ChevronRight, Search, Wallet } from 'lucide-react'
 import { useRouter, usePathname } from 'next/navigation'
 import { ThemeToggle } from '@/components/theme/theme-toggle'
 import { IconBtn } from '@/components/ui'
+import { useDashboardSummary } from '@/lib/api/dashboard'
+import { useUnreadCount } from '@/lib/api/notifications'
 import { useProfile } from '@/lib/api/use-profile'
+import { money } from '@/lib/money'
 import { fdate, today } from '@/lib/dates'
 import { hasBack, pageTitle } from '@/lib/nav'
 import { useShell } from './shell-context'
@@ -13,6 +16,8 @@ export function TopBar() {
   const router = useRouter()
   const shell = useShell()
   const { data: profile } = useProfile()
+  const summary = useDashboardSummary()
+  const unread = useUnreadCount().data ?? 0
   const home = pathname === '/'
   const first = profile?.displayName?.trim().split(/\s+/)[0]
   const title = home ? (first ? `Hola, ${first}` : 'Hola') : pageTitle(pathname)
@@ -24,13 +29,15 @@ export function TopBar() {
         {home && <p className="text-mute text-[14px]" suppressHydrationWarning>{fdate(today(), { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase())}</p>}
       </div>
       {!shell.pinned && (
-        <button type="button" onClick={shell.openAccounts} className="hidden sm:flex items-center gap-2 h-10 pl-3 pr-2 rounded-full bg-card shadow-card font-semibold text-[14px]">
-          <Wallet size={16} className="text-mute" />Mis cuentas<ChevronRight size={16} className="text-mute" />
+        <button type="button" onClick={shell.openAccounts} aria-label="Mis cuentas" className="hidden sm:flex items-center gap-2 h-10 pl-3 pr-2 rounded-full bg-card shadow-card font-semibold text-[14px]">
+          <Wallet size={16} className="text-mute" />{summary.data ? <span className="num">{money(summary.data.netWorth)}</span> : 'Mis cuentas'}<ChevronRight size={16} className="text-mute" />
         </button>
       )}
       <IconBtn label="Buscar (⌘K)" onClick={shell.openSearch} className="bg-card shadow-card"><Search size={19} /></IconBtn>
       <ThemeToggle className="bg-card shadow-card hidden sm:grid" />
-      <IconBtn label="Notificaciones" onClick={shell.openNotifications} className="bg-card shadow-card"><Bell size={19} /></IconBtn>
+      <IconBtn label={unread ? `Notificaciones: ${unread} sin leer` : 'Notificaciones'} onClick={shell.openNotifications} className="bg-card shadow-card relative">
+        <Bell size={19} />{unread > 0 && <span className="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-neg text-white text-[10px] font-bold grid place-items-center" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
+      </IconBtn>
     </header>
   )
 }

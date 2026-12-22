@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react'
-import { SubTabs } from '@/components/shell/sub-tabs'
-
-const TABS = [['/configuracion/categorias', 'Categorías'], ['/configuracion/comercios', 'Comercios'], ['/configuracion/reglas', 'Reglas'], ['/configuracion/beneficios', 'Beneficios'], ['/configuracion/integraciones', 'Integraciones'], ['/configuracion/perfil', 'Perfil']] as const
+import { SettingsNav } from '@/components/settings/settings-nav'
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <>
-      <SubTabs tabs={TABS} />
-      {children}
-    </>
+    <div className="grid lg:grid-cols-[220px_1fr] gap-6 items-start">
+      <SettingsNav />
+      <div className="min-w-0">{children}</div>
+    </div>
   )
 }

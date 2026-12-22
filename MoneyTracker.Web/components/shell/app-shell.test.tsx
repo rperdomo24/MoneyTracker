@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,10 +8,12 @@ const push = vi.fn()
 let pathname = '/movimientos'
 vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push, back: vi.fn() }) }))
 vi.mock('@/lib/api/use-profile', () => ({ useProfile: () => ({ data: { displayName: 'Ana Pérez', email: 'ana@example.com' } }) }))
+vi.mock('@/lib/api/dashboard', () => ({ useDashboardSummary: () => ({ data: { netWorth: 1234.5, totalAssets: 1234.5, totalLiabilities: 0 } }) }))
+vi.mock('@/lib/api/notifications', () => ({ useUnreadCount: () => ({ data: 3 }), useNotifications: () => ({ data: [], isPending: false, isError: false }) }))
 vi.mock('sonner', () => ({ Toaster: () => null, toast: vi.fn() }))
 vi.mock('@/components/accounts/accounts-list', () => ({ AccountsList: () => <p>lista de cuentas</p> }))
 
-const renderShell = () => render(<AppShell><p>contenido</p></AppShell>)
+const renderShell = () => render(<QueryClientProvider client={new QueryClient()}><AppShell><p>contenido</p></AppShell></QueryClientProvider>)
 
 beforeEach(() => { push.mockClear(); pathname = '/movimientos'; localStorage.clear() })
 
