@@ -3,12 +3,14 @@ import * as D from '@radix-ui/react-dialog'
 import { Command } from 'cmdk'
 import { Search } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useAccounts } from '@/lib/api/queries'
 import { NAV } from '@/lib/nav'
 import { QUICK_ACTIONS, type QuickAction } from './quick-actions'
 
 const GROUP = '[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:text-mute'
 
 export function CommandMenu({ open, onOpenChange, go, run: runAction }: { open: boolean; onOpenChange: (o: boolean) => void; go: (href: string) => void; run: (a: QuickAction) => void }) {
+  const accounts = (useAccounts().data ?? []).filter(a => !a.isHidden)
   const run = (f: () => void) => { onOpenChange(false); setTimeout(f, 10) }
   const Item = ({ value, onSelect, children }: { value: string; onSelect: () => void; children: ReactNode }) => (
     <Command.Item value={value} onSelect={() => run(onSelect)} className="flex items-center gap-3 px-3 h-11 rounded-xl text-[14px] cursor-pointer data-[selected=true]:bg-soft">{children}</Command.Item>
@@ -29,6 +31,11 @@ export function CommandMenu({ open, onOpenChange, go, run: runAction }: { open: 
               <Command.Group heading="Acciones" className={GROUP}>
                 {QUICK_ACTIONS.map(a => <Item key={a.key} value={a.label} onSelect={() => runAction(a)}><a.icon size={17} />{a.label}</Item>)}
               </Command.Group>
+              {accounts.length > 0 && (
+                <Command.Group heading="Cuentas" className={GROUP}>
+                  {accounts.map(a => <Item key={a.id} value={`cuenta ${a.name} ${a.bankName ?? ''}`} onSelect={() => go(`/cuentas/${a.id}`)}>{a.name}</Item>)}
+                </Command.Group>
+              )}
               <Command.Group heading="Ir a" className={GROUP}>
                 {NAV.map(i => <Item key={i.key} value={`ir ${i.label}`} onSelect={() => go(i.href)}><i.icon size={17} />{i.label}</Item>)}
               </Command.Group>
