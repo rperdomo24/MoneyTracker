@@ -3,6 +3,7 @@ import { LogOut, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Btn, IconBtn } from '@/components/ui'
+import { BrandMark } from '@/components/ui/brand-mark'
 import { signOut } from '@/lib/api/auth-client'
 import { useProfile } from '@/lib/api/use-profile'
 import { cx } from '@/lib/cx'
@@ -14,7 +15,7 @@ export function Sidebar({ onNew }: { onNew: () => void }) {
   return (
     <aside className="hidden lg:flex fixed inset-y-0 left-0 w-[248px] flex-col px-4 py-6 bg-card border-r border-line">
       <div className="flex items-center gap-2.5 px-2 mb-8">
-        <div className="w-9 h-9 rounded-xl bg-brand grid place-items-center"><div className="w-4 h-4 rounded-full bg-lime" /></div>
+        <BrandMark />
         <span className="text-[17px] font-extrabold tracking-tight">MoneyTracker</span>
       </div>
       <Btn v="primary" className="mb-6 w-full" onClick={onNew}><Plus size={18} />Nuevo movimiento</Btn>
