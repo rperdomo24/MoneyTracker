@@ -545,11 +545,12 @@ namespace MoneyTracker.Application.Services
             List<CardBenefit> activeBenefits)
         {
             return expenses
-                .GroupBy(t => t.Account)
-                .Where(g => g.Key != null)
+                // By id, not by reference: queries are AsNoTracking, so every row carries its own Account instance.
+                .GroupBy(t => t.AccountId)
+                .Where(g => g.First().Account != null)
                 .Select(g =>
                 {
-                    var account = g.Key!;
+                    var account = g.First().Account!;
                     var totalSpent = g.Sum(t => Math.Abs(t.Amount));
                     var estimatedBenefit = CalculateBenefitForAccount(account.Id, g.ToList(), activeBenefits);
 
