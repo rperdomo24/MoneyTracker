@@ -1,9 +1,9 @@
 'use client'
 import { Search } from 'lucide-react'
-import { Input, Seg, Select } from '@/components/ui'
+import { Input, Seg } from '@/components/ui'
 import type { Account, Category } from '@/lib/api/types'
-import { PERIODS, type Filters, type KindFilter } from '@/lib/filters'
-import { AccFilter, CatFilter } from './combo-filters'
+import type { Filters, KindFilter } from '@/lib/filters'
+import { AccFilter, CatFilter, PeriodFilter } from './combo-filters'
 
 // catCounts / accCounts: movements per option under the *other* filters, shown next to each option.
 type Props = {
@@ -26,9 +26,7 @@ export function FiltersBar({ value, onChange, accounts, categories, hideAccount,
         {onClear && <button type="button" onClick={onClear} className="text-[13px] font-semibold text-brand2 dark:text-lime px-2">Limpiar</button>}
       </div>
       <div className="flex flex-wrap gap-2 items-center">
-        <Select aria-label="Periodo" className={`!w-auto !h-9 !rounded-full !text-[13px] font-semibold ${value.period !== 'ThisMonth' ? 'ring-2 ring-brand2' : ''}`} value={value.period} onChange={e => set({ period: e.target.value as Filters['period'] })}>
-          {PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </Select>
+        <PeriodFilter value={value.period} onChange={period => set({ period })} />
         {!hideAccount && <AccFilter value={value.acc} onChange={acc => set({ acc })} accounts={accounts} counts={accCounts} />}
         <CatFilter value={value.cat} onChange={cat => set({ cat })} categories={categories} counts={catCounts} />
       </div>

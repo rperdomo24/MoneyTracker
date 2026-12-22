@@ -2,7 +2,7 @@ import { Check } from 'lucide-react'
 import { Amount } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import { fdate, rel, today } from '@/lib/dates'
-import { dayTotals, groupByDay, kindOf, transferLabel, txTime, txTitle } from '@/lib/transactions'
+import { collapseTransfers, dayTotals, groupByDay, kindOf, transferLabel, txTime, txTitle } from '@/lib/transactions'
 import { money } from '@/lib/money'
 import type { Transaction } from '@/lib/api/types'
 import { TxIcon } from './tx-icon'
@@ -32,7 +32,7 @@ export function TxRows({ txs, onOpen, selection }: { txs: Transaction[]; onOpen?
   const byId = new Map(txs.map(t => [t.id!, t] as const))
   return (
     <div className="space-y-5">
-      {groupByDay(txs).map(g => (
+      {groupByDay(collapseTransfers(txs)).map(g => (
         <section key={g.day} aria-label={dayLabel(g.day)}>
           <div className="flex justify-between gap-3 mb-2 px-1 text-[13px] font-bold text-mute">
             <h3 suppressHydrationWarning>{dayLabel(g.day)}</h3>

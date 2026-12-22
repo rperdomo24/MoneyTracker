@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Transaction } from './api/types'
-import { byRecency, dayTotals, groupByDay, kindOf, transferLabel, txDay, txTime, txTitle } from './transactions'
+import { byRecency, collapseTransfers, dayTotals, groupByDay, kindOf, transferLabel, txDay, txTime, txTitle } from './transactions'
 
 const tx = (p: Partial<Transaction> & { code?: string; catType?: 'Income' | 'Expense' | 'Transfer' }): Transaction => ({
   id: 1, name: 'Compra', date: '2026-12-21T14:30:00', amount: -5,
@@ -62,5 +62,22 @@ describe('byRecency', () => {
     const manual = tx({ id: 2, name: 'Manual', date: '2026-12-21T00:00:00', createdAt: '2026-12-21T11:00:00' })
     const older = tx({ id: 3, name: 'Ayer', date: '2026-12-20T23:00:00', createdAt: '2026-12-20T23:05:00' })
     expect([older, imported, manual].sort(byRecency).map(t => t.name)).toEqual(['Manual', 'Importada', 'Ayer'])
+  })
+})
+
+describe('collapseTransfers', () => {
+  const out = (id: number, pair: number) => tx({ id, name: 'Salida', amount: -50, transferPairId: pair, catType: 'Transfer', transferType: 'Outgoing' })
+  const inn = (id: number, pair: number) => tx({ id, name: 'Entrada', amount: 50, transferPairId: pair, catType: 'Transfer', transferType: 'Incoming' })
+
+  it('keeps the outgoing leg and hides the incoming one when both are listed', () => {
+    const list = [inn(2, 1), tx({ id: 3, name: 'Compra' }), out(1, 2)]
+    expect(collapseTransfers(list).map(t => t.id)).toEqual([3, 1])
+  })
+  it('keeps a leg whose pair is not in the list, and plain movements', () => {
+    const list = [inn(2, 1), tx({ id: 3, name: 'Compra' })]
+    expect(collapseTransfers(list).map(t => t.id)).toEqual([2, 3])
+  })
+  it('does not hide an incoming leg paired with another incoming one', () => {
+    expect(collapseTransfers([inn(2, 4), inn(4, 2)]).map(t => t.id)).toEqual([2, 4])
   })
 })

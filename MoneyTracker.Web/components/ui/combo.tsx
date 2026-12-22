@@ -39,20 +39,20 @@ export function ComboShell({ trigger, title, open, setOpen, children, width = 36
   return <>{cloneElement(trigger, { onClick: () => setOpen(true) })}<Sheet open={open} onOpenChange={setOpen} title={title}>{children}</Sheet></>
 }
 
-type ListProps = { items: ComboItem[]; placeholder: string; empty?: string } & (
+type ListProps = { items: ComboItem[]; placeholder: string; empty?: string; searchable?: boolean } & (
   | { multi: true; value: number[]; onPick: (id: number) => void; onDone: (clear?: 'clear') => void }
   | { multi?: false; value: number | null; onPick: (id: number) => void; onDone?: undefined }
 )
 
 // Searchable list: the search box has focus right away; ↑ ↓ move, Enter picks. Multi mode shows checkboxes, removable chips and "Aplicar (N)".
 export function OptionList(props: ListProps) {
-  const { items, placeholder, empty = 'Sin resultados' } = props
+  const { items, placeholder, empty = 'Sin resultados', searchable = true } = props
   const multi = props.multi === true
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  useEffect(() => { const t = setTimeout(() => input.current?.focus(), 50); return () => clearTimeout(t) }, [])
+  useEffect(() => { if (!searchable) return; const t = setTimeout(() => input.current?.focus(), 50); return () => clearTimeout(t) }, [searchable])
   const selected: number[] = props.multi ? props.value : props.value == null ? [] : [props.value]
   const flat = q ? items.filter(i => norm(`${i.label} ${i.sub ?? ''} ${i.parent ?? ''}`).includes(norm(q))) : items
   useEffect(() => { list.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView?.({ block: 'nearest' }) }, [active])
@@ -64,12 +64,14 @@ export function OptionList(props: ListProps) {
   let lastGroup: string | null = null
   return (
     <div className="flex flex-col min-h-0 flex-1">
-      <label className="relative block shrink-0">
-        <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mute" aria-hidden="true" />
-        <span className="sr-only">{placeholder}</span>
-        <input ref={input} value={q} onChange={e => { setQ(e.target.value); setActive(0) }} onKeyDown={onKey} placeholder={placeholder} role="combobox" aria-expanded="true" aria-controls="opt-list"
-          aria-activedescendant={flat[active] ? `opt-${active}` : undefined} className="w-full h-11 pl-10 pr-3 rounded-2xl bg-soft outline-none text-[16px] sm:text-[15px] placeholder:text-mute" />
-      </label>
+      {searchable && (
+        <label className="relative block shrink-0">
+          <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mute" aria-hidden="true" />
+          <span className="sr-only">{placeholder}</span>
+          <input ref={input} value={q} onChange={e => { setQ(e.target.value); setActive(0) }} onKeyDown={onKey} placeholder={placeholder} role="combobox" aria-expanded="true" aria-controls="opt-list"
+            aria-activedescendant={flat[active] ? `opt-${active}` : undefined} className="w-full h-11 pl-10 pr-3 rounded-2xl bg-soft outline-none text-[16px] sm:text-[15px] placeholder:text-mute" />
+        </label>
+      )}
       {multi && selected.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-2 shrink-0 max-h-20 overflow-y-auto">
           {selected.map(id => {
@@ -89,7 +91,7 @@ export function OptionList(props: ListProps) {
               <button id={`opt-${i}`} data-i={i} type="button" role="option" aria-selected={on} onClick={() => props.onPick(it.id)} onMouseMove={() => setActive(i)}
                 className={cx('w-full flex items-center gap-3 py-2 pr-2 rounded-xl text-left', it.indent && !q ? 'pl-8' : 'pl-2', i === active && 'bg-soft')}>
                 {multi && <span className={cx('w-5 h-5 rounded-md border-2 grid place-items-center shrink-0', on ? 'bg-brand2 border-brand2 text-white' : 'border-line')}>{on && <Check size={13} strokeWidth={3} aria-hidden="true" />}</span>}
-                <Avatar size={30} color={it.color} name={it.label} icon={Icon ? <Icon size={14} /> : undefined} />
+                {(Icon || it.color) && <Avatar size={30} color={it.color} name={it.label} icon={Icon ? <Icon size={14} /> : undefined} />}
                 <span className="flex-1 min-w-0">
                   <span className={cx('block truncate text-[14px]', on && 'font-semibold')}>{it.label}</span>
                   {(it.sub || (q && it.parent)) && <span className="block truncate text-[12px] text-mute">{q && it.parent ? `en ${it.parent}` : it.sub}</span>}

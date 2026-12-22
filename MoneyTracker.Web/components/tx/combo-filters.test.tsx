@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Account, Category } from '@/lib/api/types'
-import { AccAction, AccFilter, CatAction, CatFilter } from './combo-filters'
+import { AccAction, AccFilter, CatAction, CatFilter, PeriodFilter } from './combo-filters'
 
 const cats: Category[] = [
   { id: 1, name: 'Comida', type: 'Expense' }, { id: 2, name: 'Café', type: 'Expense', parentId: 1 },
@@ -81,5 +81,21 @@ describe('bulk actions', () => {
     expect(screen.queryByRole('option', { name: /Oculta/ })).toBeNull()
     await userEvent.click(screen.getByRole('option', { name: /Visa Oro/ }))
     expect(onPick).toHaveBeenCalledWith(2)
+  })
+})
+
+describe('PeriodFilter', () => {
+  it('shows the current period, changes it with one click and resets with the ×', async () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<PeriodFilter value="ThisMonth" onChange={onChange} />)
+    expect(screen.getByRole('button', { name: 'Periodo' })).toHaveTextContent('Este mes')
+    expect(screen.queryByRole('button', { name: 'Quitar filtro' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Periodo' }))
+    expect(screen.queryByRole('combobox')).toBeNull() // no search box for seven fixed options
+    await userEvent.click(screen.getByRole('option', { name: /30 días/ }))
+    expect(onChange).toHaveBeenCalledWith('Last30Days')
+    rerender(<PeriodFilter value="Last30Days" onChange={onChange} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar filtro' }))
+    expect(onChange).toHaveBeenLastCalledWith('ThisMonth')
   })
 })

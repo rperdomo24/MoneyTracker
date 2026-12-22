@@ -1,7 +1,8 @@
 'use client'
-import { ChevronDown, Tag, Wallet } from 'lucide-react'
+import { CalendarDays, ChevronDown, Tag, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Btn, ChipTrigger, ComboShell, OptionList } from '@/components/ui'
+import { PERIODS, type Filters } from '@/lib/filters'
 import type { Account, Category } from '@/lib/api/types'
 import { accountOptions, categoryOptions, chipLabel, type ComboItem } from '@/lib/combo'
 
@@ -33,6 +34,19 @@ export function AccFilter({ value, onChange, accounts, counts }: { value: number
   const items = useMemo(() => accountOptions(accounts, { counts, withHidden: true }), [accounts, counts])
   const name = (id: number) => accounts.find(a => a.id === id)?.name ?? 'Cuenta'
   return <MultiFilter value={value} onChange={onChange} items={items} title="Filtrar por cuenta" icon={Wallet} empty="Cuenta" one={name} many={n => `${n} cuentas`} placeholder="Buscar por nombre o banco" width={390} />
+}
+
+// Single choice, no search: seven fixed periods. Anything but "Este mes" counts as an active filter.
+export function PeriodFilter({ value, onChange }: { value: Filters['period']; onChange: (v: Filters['period']) => void }) {
+  const [open, setOpen] = useState(false)
+  const items = useMemo<ComboItem[]>(() => PERIODS.map(([, label], i) => ({ id: i, label, group: '' })), [])
+  const index = PERIODS.findIndex(([v]) => v === value)
+  return (
+    <ComboShell open={open} setOpen={setOpen} title="Periodo" width={240}
+      trigger={<ChipTrigger icon={CalendarDays} label={PERIODS[index]?.[1] ?? 'Este mes'} active={value !== 'ThisMonth'} onClear={() => onChange('ThisMonth')} aria-label="Periodo" />}>
+      <OptionList items={items} value={index} searchable={false} placeholder="Periodo" onPick={i => { setOpen(false); onChange(PERIODS[i]![0]) }} />
+    </ComboShell>
+  )
 }
 
 // Bulk actions: pick one option and it applies at once.

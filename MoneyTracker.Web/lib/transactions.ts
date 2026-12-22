@@ -57,3 +57,14 @@ export function transferLabel(t: Transaction, byId: ReadonlyMap<number, Transact
 // manual entries are saved at local midnight while imports keep their real time.
 export const byRecency = (a: Transaction, b: Transaction): number =>
   txDay(b).localeCompare(txDay(a)) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || (b.id ?? 0) - (a.id ?? 0)
+
+// One row per transfer: when both legs are in the list the incoming one is hidden (the label already says "A → B").
+// A leg whose pair is not in the list (an account filter, a cut-off) stays, so nothing disappears.
+export function collapseTransfers(txs: Transaction[]): Transaction[] {
+  const byId = new Map(txs.map(t => [t.id!, t] as const))
+  return txs.filter(t => {
+    if (kindOf(t) !== 'transfer' || !t.transferPairId || isOutgoing(t)) return true
+    const pair = byId.get(t.transferPairId)
+    return !pair || !isOutgoing(pair)
+  })
+}
