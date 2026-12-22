@@ -2,7 +2,8 @@
 import { Search } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
-import { Btn, Card } from '@/components/ui'
+import { Btn, Card, usePdfExport } from '@/components/ui'
+import { exportTransactionsPdf } from '@/lib/api/pdf'
 import type { Transaction } from '@/lib/api/types'
 import { useAccounts, useCategories, useTransactions } from '@/lib/api/queries'
 import { countByAccount, countByCategory } from '@/lib/combo'
@@ -55,6 +56,9 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
   const filtered = !!(q || filters.kind || filters.cat.length || (!accountId && filters.acc.length) || filters.period !== defaults.period)
   const clear = () => { setQ(''); apply({ ...defaults, acc: accountId ? [accountId] : [] }) }
   const accounts = useAccounts()
+  const pdf = usePdfExport()
+  const accountName = accountId ? accounts.data?.find(a => a.id === accountId)?.name : undefined
+  const title = accountName ? `Movimientos · ${accountName}` : undefined
   const categories = useCategories()
   const txs = useTransactions(useMemo(() => toApiFilter(filters), [filters]))
   const s = txs.data
@@ -66,6 +70,7 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
 
   return (
     <div>
+      {pdf.preview}
       {!accountId && <div className="mb-5"><ImportTray /></div>}
       <FiltersBar value={{ ...filters, q }} onChange={f => (f.q !== q ? setQ(f.q) : apply(f))} accounts={accounts.data ?? []} hideAccount={!!accountId} onClear={filtered ? clear : undefined} categories={categories.data ?? []} catCounts={catCounts} accCounts={accCounts} />
       {s && (
@@ -93,11 +98,15 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
               <CatAction categories={categories.data ?? []} disabled={busy || !picked.size} onPick={id => { const category = categories.data?.find(c => c.id === id); if (category) void run(l => retarget(l, { category })) }} />
               <AccAction accounts={accounts.data ?? []} disabled={busy || !picked.size} onPick={id => void run(l => retarget(l, { accountId: id }))} />
               <Btn size="sm" disabled={busy || picked.size !== 1} onClick={() => void run(l => duplicateTx(l[0]!))}>Duplicar</Btn>
+              <Btn size="sm" disabled={busy || pdf.busy || !picked.size} onClick={() => void pdf.run(() => exportTransactionsPdf({ ids: [...picked.keys()] }))}>{pdf.busy ? 'Generando…' : 'PDF'}</Btn>
               <Btn size="sm" v="danger" disabled={busy || !picked.size} onClick={() => void run(deleteTxs)}>Eliminar</Btn>
               <Btn size="sm" v="ghost" disabled={busy} onClick={() => setPicked(null)}>Cancelar</Btn>
             </Card>
           ) : (
-            <div className="flex justify-end mb-2"><Btn size="sm" v="ghost" onClick={() => setPicked(new Map())}>Seleccionar</Btn></div>
+            <div className="flex justify-end gap-1 mb-2">
+              <Btn size="sm" v="ghost" disabled={pdf.busy} onClick={() => void pdf.run(() => exportTransactionsPdf({ title, filter: toApiFilter(filters) }))}>{pdf.busy ? 'Generando…' : 'Exportar PDF'}</Btn>
+              <Btn size="sm" v="ghost" onClick={() => setPicked(new Map())}>Seleccionar</Btn>
+            </div>
           )}
           <TxRows txs={s.transactions} onOpen={openDetail} selection={picked ? { ids: new Set(picked.keys()), toggle } : undefined} />
         </div>

@@ -15,13 +15,16 @@ public class TransactionPrintService(ITimeZoneService timeZone) : ITransactionPr
     public const int MaxRows = 5000;
 
     public Task<OperationResult<byte[]>> GenerateReportAsync(IList<TransactionDto> transactions, string title)
+        => GenerateReportAsync(transactions, new PdfContext(title));
+
+    public Task<OperationResult<byte[]>> GenerateReportAsync(IList<TransactionDto> transactions, PdfContext context)
     {
         if (transactions.Count > MaxRows)
             return Task.FromResult(OperationResult<byte[]>.Fail($"El reporte admite hasta {MaxRows} movimientos."));
-        return Task.FromResult(OperationResult<byte[]>.Ok(Render(TransactionReport.Build(transactions), string.IsNullOrWhiteSpace(title) ? "Movimientos" : title.Trim())));
+        return Task.FromResult(OperationResult<byte[]>.Ok(Render(TransactionReport.Build(transactions), context with { Title = string.IsNullOrWhiteSpace(context.Title) ? "Movimientos" : context.Title.Trim() })));
     }
 
-    private byte[] Render(TransactionReport report, string title)
+    private byte[] Render(TransactionReport report, PdfContext ctx)
     {
         PdfTheme.Init();
         var now = timeZone.GetLocalTimeInConfiguredTimeZone();
@@ -43,11 +46,15 @@ public class TransactionPrintService(ITimeZoneService timeZone) : ITransactionPr
                     r.RelativeItem().Column(h =>
                     {
                         h.Item().Text("● MoneyTracker").FontSize(10).ExtraBold().FontColor(PdfTheme.Brand);
-                        h.Item().PaddingTop(4).Text(title).FontSize(22).Bold();
+                        h.Item().PaddingTop(4).Text(ctx.Title).FontSize(22).Bold();
                         h.Item().Text(period + count).FontSize(10).FontColor(PdfTheme.Secondary);
+                        if (ctx.Filters is { Count: > 0 })
+                            h.Item().PaddingTop(5).Text(string.Join("   |   ", ctx.Filters)).FontSize(8).SemiBold().FontColor(PdfTheme.Secondary);
                     });
                     r.ConstantItem(170).AlignRight().Column(m =>
                     {
+                        if (!string.IsNullOrWhiteSpace(ctx.UserName))
+                            m.Item().AlignRight().Text(ctx.UserName).FontSize(8).SemiBold().FontColor(PdfTheme.Secondary);
                         m.Item().AlignRight().Text($"Generado el {SpanishDateFormatter.FormatDate(now)}").FontSize(8).FontColor(PdfTheme.Secondary);
                         m.Item().AlignRight().Text($"a las {SpanishDateFormatter.FormatTime(now)} (hora de El Salvador)").FontSize(8).FontColor(PdfTheme.Secondary);
                     });

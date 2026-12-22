@@ -1,3 +1,5 @@
+using MoneyTracker.Application.Common;
+using MoneyTracker.Application.Common.Reports;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace MoneyTracker.Api.Endpoints;
@@ -7,6 +9,9 @@ public record FeedbackRequest(AiUserFeedback Feedback);
 public record AiAnalysisRequest<T>(T Report, bool ForceRefresh);
 public record TransactionsPdfRequest(string Title, List<TransactionDto> Transactions);
 public record LoansPdfRequest(List<LoanDto> Loans);
+/// <summary>Server-side movements export: the criteria of /transactions/search, or the ids the user selected.</summary>
+public record TransactionsExportRequest(string? Title, TransactionFilterDto? Filter, List<int>? Ids);
+public record LoanStatementRequest(string Contact);
 
 public static class InsightsEndpoints
 {
@@ -46,6 +51,59 @@ public static class InsightsEndpoints
             r.Loans.Count > MaxPdfRows
                 ? Results.Problem("Too many rows.", statusCode: StatusCodes.Status400BadRequest)
                 : (await s.GenerateReportAsync(r.Loans)).ToPdf("loans.pdf"));
+
+        // The server reads the data itself (tenant filter applies) and computes the totals; the client only sends criteria.
+        g.MapPost("/transactions/export", async (TransactionsExportRequest r, ITransactionService tx, IUserProfileService profile, ITransactionPrintService print) =>
+        {
+            if (r.Title is { Length: > 200 } || (r.Ids is null && r.Filter is null) || r.Ids is { Count: > MaxPdfRows })
+                return Results.Problem("Solicitud inválida.", statusCode: StatusCodes.Status400BadRequest);
+
+            List<TransactionDto> rows;
+            IReadOnlyList<string>? chips = null;
+            if (r.Ids is { Count: > 0 })
+            {
+                rows = [];
+                foreach (var id in r.Ids.Distinct())
+                {
+                    var one = await tx.GetByIdAsync(id);
+                    if (one.Success && one.Data is not null) rows.Add(one.Data);
+                }
+            }
+            else
+            {
+                var found = await tx.GetFilteredAsync(r.Filter ?? new TransactionFilterDto());
+                if (!found.Success) return Results.Problem(found.Message, statusCode: StatusCodes.Status400BadRequest);
+                rows = found.Data!.Transactions;
+                chips = ReportFilterChips.From(r.Filter!);
+            }
+
+            var name = (await profile.GetCurrentProfileAsync()).Data?.DisplayName;
+            var title = string.IsNullOrWhiteSpace(r.Title) ? (r.Ids is { Count: > 0 } ? "Movimientos seleccionados" : "Movimientos") : r.Title.Trim();
+            var file = PdfFileNames.Transactions(rows.Count > 0 ? rows.Min(t => t.Date) : null, rows.Count > 0 ? rows.Max(t => t.Date) : null);
+            return (await print.GenerateReportAsync(rows, new PdfContext(title, name, chips))).ToPdf(file);
+        });
+
+        g.MapPost("/loans/statement", async (LoanStatementRequest r, ILoanService loans, IUserProfileService profile, ILoanPrintService print, ITimeZoneService tz) =>
+        {
+            if (string.IsNullOrWhiteSpace(r.Contact) || r.Contact.Length > 200)
+                return Results.Problem("Solicitud inválida.", statusCode: StatusCodes.Status400BadRequest);
+
+            var all = await loans.GetAllAsync();
+            if (!all.Success) return Results.Problem(all.Message, statusCode: StatusCodes.Status400BadRequest);
+
+            // The list view may omit installments and payments, so each loan is read whole, as the Blazor page does.
+            var full = new List<LoanDto>();
+            foreach (var l in all.Data!.Where(l => string.Equals(l.ContactName.Trim(), r.Contact.Trim(), StringComparison.OrdinalIgnoreCase)).OrderBy(l => l.StartDate))
+            {
+                var one = await loans.GetByIdAsync(l.Id);
+                if (one.Success && one.Data is not null) full.Add(one.Data);
+            }
+            if (full.Count == 0) return Results.Problem(OperationMessages.NotFound, statusCode: StatusCodes.Status404NotFound);
+
+            var name = (await profile.GetCurrentProfileAsync()).Data?.DisplayName;
+            var file = PdfFileNames.LoanStatement(full[0].ContactName, tz.GetLocalTimeInConfiguredTimeZone());
+            return (await print.GenerateReportAsync(full, name)).ToPdf(file);
+        });
         return app;
     }
 

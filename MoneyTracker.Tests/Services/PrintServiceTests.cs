@@ -140,4 +140,20 @@ public class PrintServiceTests
         Assert.Equal("movimientos_2026-12-01_a_2026-12-21.pdf", PdfFileNames.Transactions(new DateTime(2026, 12, 1), new DateTime(2026, 12, 21)));
         Assert.Equal("estado-de-cuenta_juan-perez_2026-12-22.pdf", PdfFileNames.LoanStatement("Juan Pérez", Now));
     }
+
+    [Fact]
+    public void Filter_chips_describe_the_filter_in_spanish()
+    {
+        var chips = ReportFilterChips.From(new TransactionFilterDto { AccountIds = [1, 2], Types = [CategoryTypeEnum.Expense], SearchText = " uber " });
+        Assert.Equal(["Este mes", "2 cuentas", "Todas las categorías", "Gastos", "“uber”"], chips);
+    }
+
+    [Fact]
+    public async Task Pdf_with_context_and_prepared_by_succeeds()
+    {
+        var tx = await new TransactionPrintService(Clock()).GenerateReportAsync(Sample(), new PdfContext("Movimientos seleccionados", "Roberto", ["Este mes"]));
+        var loan = await new LoanPrintService(Clock()).GenerateReportAsync([Loan()], "Roberto");
+        Assert.True(tx.Success);
+        Assert.True(loan.Success);
+    }
 }

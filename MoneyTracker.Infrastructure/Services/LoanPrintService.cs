@@ -12,14 +12,16 @@ namespace MoneyTracker.Infrastructure.Services;
 /// <summary>Loan statement PDF (A5), design/pdfs/README.md: one contact, one card per loan.</summary>
 public class LoanPrintService(ITimeZoneService timeZone) : ILoanPrintService
 {
-    public Task<OperationResult<byte[]>> GenerateReportAsync(IList<LoanDto> loans)
+    public Task<OperationResult<byte[]>> GenerateReportAsync(IList<LoanDto> loans) => GenerateReportAsync(loans, null);
+
+    public Task<OperationResult<byte[]>> GenerateReportAsync(IList<LoanDto> loans, string? preparedBy)
     {
         if (loans.Count == 0) return Task.FromResult(OperationResult<byte[]>.Fail("No hay préstamos para el estado de cuenta."));
         var now = timeZone.GetLocalTimeInConfiguredTimeZone();
-        return Task.FromResult(OperationResult<byte[]>.Ok(Render(LoanStatement.Build(loans, now), now)));
+        return Task.FromResult(OperationResult<byte[]>.Ok(Render(LoanStatement.Build(loans, now), now, preparedBy)));
     }
 
-    private static byte[] Render(LoanStatement s, DateTime now)
+    private static byte[] Render(LoanStatement s, DateTime now, string? preparedBy)
     {
         PdfTheme.Init();
         return Document.Create(doc => doc.Page(page =>
@@ -36,7 +38,7 @@ public class LoanPrintService(ITimeZoneService timeZone) : ILoanPrintService
                 {
                     h.Item().Text("● MoneyTracker").FontSize(10).ExtraBold().FontColor(Colors.White);
                     h.Item().PaddingTop(6).Text($"Estado de cuenta · {s.Contact}").FontSize(16).Bold().FontColor(Colors.White);
-                    h.Item().Text($"Preparado el {SpanishDateFormatter.FormatDate(now)}").FontSize(8.5f).FontColor(Colors.White);
+                    h.Item().Text(string.IsNullOrWhiteSpace(preparedBy) ? $"Preparado el {SpanishDateFormatter.FormatDate(now)}" : $"Preparado por {preparedBy.Trim()} · {SpanishDateFormatter.FormatDate(now)}").FontSize(8.5f).FontColor(Colors.White);
                     h.Item().PaddingTop(8).Row(r =>
                     {
                         Sum(r, "Total prestado", s.TotalLent);

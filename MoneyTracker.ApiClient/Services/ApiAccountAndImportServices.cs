@@ -1,4 +1,5 @@
 using MoneyTracker.Application.Common;
+using MoneyTracker.Application.Common.Reports;
 using MoneyTracker.Application.DTOs.Auth;
 using MoneyTracker.Application.DTOs.Gmail;
 using static MoneyTracker.ApiClient.ApiHttpClient;
@@ -90,12 +91,17 @@ public class ApiTransactionPrintService(ApiHttpClient api) : ITransactionPrintSe
 {
     public Task<OperationResult<byte[]>> GenerateReportAsync(IList<TransactionDto> transactions, string title) =>
         api.SendForBytesAsync(HttpMethod.Post, "reports/transactions/pdf", new { title, transactions });
+
+    public Task<OperationResult<byte[]>> GenerateReportAsync(IList<TransactionDto> transactions, PdfContext context) =>
+        GenerateReportAsync(transactions, context.Title);
 }
 
 public class ApiLoanPrintService(ApiHttpClient api) : ILoanPrintService
 {
     public Task<OperationResult<byte[]>> GenerateReportAsync(IList<LoanDto> loans) =>
         api.SendForBytesAsync(HttpMethod.Post, "reports/loans/pdf", new { loans });
+
+    public Task<OperationResult<byte[]>> GenerateReportAsync(IList<LoanDto> loans, string? preparedBy) => GenerateReportAsync(loans);
 }
 
 public class ApiReportPreferenceService(ApiHttpClient api) : IReportPreferenceService

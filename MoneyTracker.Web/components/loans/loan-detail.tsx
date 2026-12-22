@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Bar, Btn, Card, Confirm, IconBtn, Pill, Sheet } from '@/components/ui'
+import { Bar, Btn, Card, Confirm, IconBtn, Pill, Sheet, usePdfExport } from '@/components/ui'
+import { exportLoanStatementPdf } from '@/lib/api/pdf'
 import { deleteLoan, deletePayment, forgiveLoan, markPaidOff, reopenLoan, restorePayment, type Installment, type Loan } from '@/lib/api/loans'
 import { keys } from '@/lib/api/queries'
 import { fdate } from '@/lib/dates'
@@ -23,6 +24,7 @@ function installmentState(i: Installment): { label: string; tone?: 'pos' | 'warn
 export function LoanDetail({ loan, close, onCollect }: { loan: Loan; close: () => void; onCollect: () => void }) {
   const qc = useQueryClient()
   const [ask, setAsk] = useState<Ask>(null)
+  const pdf = usePdfExport()
   const [busy, setBusy] = useState(false)
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: keys.loans }), qc.invalidateQueries({ queryKey: keys.calendar })])
   const payments = [...loan.payments].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
@@ -100,9 +102,11 @@ export function LoanDetail({ loan, close, onCollect }: { loan: Loan; close: () =
                 <Btn size="sm" disabled={busy} onClick={() => setAsk('forgive')}>Condonar</Btn>
               </>
             : <Btn size="sm" disabled={busy} onClick={() => void run(() => reopenLoan(loan.id), 'Préstamo reabierto', undefined, true)}>Reabrir</Btn>}
+          <Btn size="sm" disabled={pdf.busy} onClick={() => void pdf.run(() => exportLoanStatementPdf(loan.contactName))}>{pdf.busy ? 'Generando…' : 'Estado de cuenta (PDF)'}</Btn>
           <Btn size="sm" v="danger" disabled={busy} onClick={() => setAsk('delete')}>Eliminar</Btn>
         </div>
       </div>
+      {pdf.preview}
       <Confirm open={ask === 'forgive'} onOpenChange={o => !o && setAsk(null)} title={`¿Condonar lo que falta de ${loan.contactName}?`} body="Deja de contar como dinero por cobrar. Puedes reabrirlo después." ok="Condonar" cancel="Cancelar" danger onOk={() => void run(() => forgiveLoan(loan.id), 'Préstamo condonado', () => reopenLoan(loan.id), true)} />
       <Confirm open={ask === 'delete'} onOpenChange={o => !o && setAsk(null)} title="¿Eliminar este préstamo?" body="Dejará de aparecer, junto con sus cuotas y cobros. No se puede deshacer desde aquí." ok="Eliminar" cancel="Cancelar" danger onOk={() => void run(() => deleteLoan(loan.id), 'Préstamo eliminado', undefined, true)} />
     </Sheet>
