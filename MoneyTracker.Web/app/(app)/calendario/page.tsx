@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Calendario } from '@/components/calendar/calendar'
 
 export default function Page() {
-  return <Stub name="El calendario" />
+  return <Calendario />
 }

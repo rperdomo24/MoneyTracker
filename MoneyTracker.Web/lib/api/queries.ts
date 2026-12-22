@@ -24,6 +24,10 @@ export const keys = {
   goals: ['goals'] as const,
   recurring: ['recurring'] as const,
   loans: ['loans'] as const,
+  calendar: ['calendar'] as const,
+  reports: ['reports'] as const,
+  rules: ['rules'] as const,
+  benefits: ['benefits'] as const,
 }
 
 export const useAccounts = () =>
