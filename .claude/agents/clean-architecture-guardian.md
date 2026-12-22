@@ -1,5 +1,6 @@
 ---
 name: clean-architecture-guardian
+model: sonnet
 description: Use when reviewing code changes for architecture boundary violations, OperationResult misuse, mapping anti-patterns, validation placement errors, or business logic leaking into the wrong layer. Invoke before committing cross-layer changes or when something "feels wrong" structurally.
 ---
 

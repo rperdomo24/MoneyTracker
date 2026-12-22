@@ -1,5 +1,6 @@
 ---
 name: ef-core-postgres-reviewer
+model: sonnet
 description: Use when reviewing EF Core queries, repository implementations, DbContext changes, migrations, or any data access code. Invoke before committing Infrastructure changes or new migrations.
 ---
 
