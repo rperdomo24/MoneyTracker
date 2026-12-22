@@ -104,3 +104,15 @@ describe('Calendario', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar')
   })
 })
+
+describe('Calendario legend', () => {
+  it('hides an event type from the day list when its legend chip is turned off', async () => {
+    wrap()
+    expect(await screen.findByText('Netflix')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Recurrente' }))
+    expect(screen.queryByText('Netflix')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^15 de diciembre de 2026, 1 evento$/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Recurrente' }))
+    expect(screen.getByText('Netflix')).toBeInTheDocument()
+  })
+})

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 import { Async, Btn, Card, IconBtn } from '@/components/ui'
-import { useCalendarEvents, useDayTotals, useReminders, type CalendarEvent, type Reminder } from '@/lib/api/calendar'
+import { useCalendarEvents, useDayTotals, useReminders, type CalendarEvent, type EventType, type Reminder } from '@/lib/api/calendar'
 import { monthLabel, shiftMonth } from '@/lib/budgets'
 import { dayKey, eventColor, eventHref, eventSubtitle, monthGrid, EVENT_META } from '@/lib/calendar'
 import { cx } from '@/lib/cx'
@@ -19,6 +19,8 @@ export function Calendario() {
   const [ym, setYm] = useState(() => ({ year: Number(now.slice(0, 4)), month: Number(now.slice(5, 7)) }))
   const [selected, setSelected] = useState(() => Number(now.slice(8, 10)))
   const [sheet, setSheet] = useState<Sheet>(null)
+  const [off, setOff] = useState<ReadonlySet<EventType>>(new Set())
+  const toggle = (t: EventType) => setOff(s => { const n = new Set(s); if (!n.delete(t)) n.add(t); return n })
   const events = useCalendarEvents(ym.year, ym.month)
   const totals = useDayTotals(ym.year, ym.month)
   const reminders = useReminders(ym.year, ym.month)
@@ -42,7 +44,21 @@ export function Calendario() {
         <Btn size="sm" v="primary" onClick={() => setSheet({ day: key })}><Plus size={15} />Recordatorio</Btn>
       </div>
       <Async query={events}>
-        {byDay => (
+        {all => {
+          // The legend only lists what the month has; turning a type off hides it from the dots and the day list.
+          const present = [...new Set(Object.values(all).flat().map(e => e.type))]
+          const byDay = Object.fromEntries(Object.entries(all).map(([d, l]) => [d, l.filter(e => !off.has(e.type))]))
+          return (
+          <>
+          {present.length > 1 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Tipos de evento">
+              {present.map(t => (
+                <button key={t} type="button" aria-pressed={!off.has(t)} onClick={() => toggle(t)} className={cx('h-8 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-2', off.has(t) ? 'bg-soft text-mute line-through' : 'bg-soft')}>
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: EVENT_META[t]?.color }} aria-hidden="true" />{EVENT_META[t]?.label ?? t}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="grid lg:grid-cols-[1fr_380px] gap-5 items-start">
             <Card className="p-3 sm:p-5">
               <div className="grid grid-cols-7 text-center text-[12px] font-semibold text-mute mb-2">{WEEKDAYS.map(w => <div key={w}>{w}</div>)}</div>
@@ -69,7 +85,9 @@ export function Calendario() {
               <DayEvents list={byDay[String(day)] ?? []} reminders={reminders.data ?? []} onEdit={r => setSheet({ reminder: r, day: key })} />
             </Card>
           </div>
-        )}
+          </>
+          )
+        }}
       </Async>
       {sheet && <ReminderFormSheet key={sheet.reminder?.id ?? 'new'} reminder={sheet.reminder} day={sheet.day} close={() => setSheet(null)} />}
     </div>
