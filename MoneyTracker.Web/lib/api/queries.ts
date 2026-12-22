@@ -19,6 +19,7 @@ export const keys = {
   categories: ['categories'] as const,
   merchants: ['merchants'] as const,
   transactions: ['transactions'] as const,
+  dashboard: ['dashboard'] as const,
 }
 
 export const useAccounts = () =>

@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Home } from '@/components/home/home'
 
 export default function Page() {
-  return <Stub name="Inicio" />
+  return <Home />
 }

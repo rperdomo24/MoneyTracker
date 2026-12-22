@@ -85,7 +85,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
     return find(fresh)
   }
 
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: keys.transactions }), qc.invalidateQueries({ queryKey: keys.accounts }), qc.invalidateQueries({ queryKey: keys.merchants })])
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: keys.transactions }), qc.invalidateQueries({ queryKey: keys.accounts }), qc.invalidateQueries({ queryKey: keys.merchants }), qc.invalidateQueries({ queryKey: keys.dashboard })])
 
   async function save(another: boolean) {
     const found = validateForm(shown)
