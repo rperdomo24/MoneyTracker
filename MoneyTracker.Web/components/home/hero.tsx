@@ -14,7 +14,7 @@ const mask = (hide: boolean, v: string) => (hide ? '••••' : v)
 
 export function Hero({ hide, setHide }: { hide: boolean; setHide: (v: boolean) => void }) {
   const router = useRouter()
-  const { openNew } = useTxForm()
+  const { openNew, openSms } = useTxForm()
   const summary = useDashboardSummary()
   const accounts = useAccounts()
   const counted = accounts.data?.filter(a => a.includeInNetWorth).length
@@ -38,7 +38,7 @@ export function Hero({ hide, setHide }: { hide: boolean; setHide: (v: boolean) =
       </Async>
       <div className="grid grid-cols-4 gap-2 sm:flex sm:gap-3 mt-7">
         {QUICK_ACTIONS.filter(a => HERO_ACTIONS.includes(a.key)).map(a => (
-          <button key={a.key} type="button" onClick={() => a.run({ go: router.push, openForm: openNew })} className="flex flex-col sm:flex-row items-center gap-2 sm:h-11 sm:px-4 sm:rounded-2xl sm:bg-white/10 sm:hover:bg-white/15 text-[12px] sm:text-[14px] font-semibold">
+          <button key={a.key} type="button" onClick={() => a.run({ go: router.push, openForm: openNew, openSms })} className="flex flex-col sm:flex-row items-center gap-2 sm:h-11 sm:px-4 sm:rounded-2xl sm:bg-white/10 sm:hover:bg-white/15 text-[12px] sm:text-[14px] font-semibold">
             <span className="grid place-items-center w-12 h-12 sm:w-auto sm:h-auto rounded-full bg-white/12 sm:bg-transparent"><a.icon size={20} /></span>{a.label}
           </button>
         ))}

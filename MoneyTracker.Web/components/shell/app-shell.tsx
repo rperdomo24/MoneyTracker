@@ -31,9 +31,9 @@ function ShellBody({ children }: { children: ReactNode }) {
   const [search, setSearch] = useState(false)
   const [more, setMore] = useState(false)
   const [fab, setFab] = useState(false)
-  const { openNew } = useTxForm()
+  const { openNew, openSms } = useTxForm()
   const go = (href: string) => router.push(href)
-  const run = (a: QuickAction) => a.run({ go, openForm: openNew })
+  const run = (a: QuickAction) => a.run({ go, openForm: openNew, openSms })
   const newMovement = () => run(QUICK_ACTIONS[0]!)
 
   useEffect(() => {
