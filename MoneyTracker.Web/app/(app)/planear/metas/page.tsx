@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Metas } from '@/components/plan/goals'
 
 export default function Page() {
-  return <Stub name="Metas" />
+  return <Metas />
 }
