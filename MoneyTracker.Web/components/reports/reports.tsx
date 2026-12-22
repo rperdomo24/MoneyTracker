@@ -44,9 +44,9 @@ function CardList({ cards, report, colors }: { cards: CardRow[]; report: Report;
             <div className="w-12 h-8 rounded-lg shrink-0" style={{ background: cardSkin(colors.get(c.accountId)) }} aria-hidden />
             <div className="flex-1 min-w-0">
               <div className="font-semibold text-[14px] truncate">{c.cardName || c.accountName}</div>
-              <div className="text-mute text-[12px]">{c.transactionCount} {c.transactionCount === 1 ? 'compra' : 'compras'}{top ? ` · más en ${top}` : ''}</div>
+              <div className="text-mute text-[12px] truncate">{c.transactionCount} {c.transactionCount === 1 ? 'compra' : 'compras'}{top ? ` · más en ${top}` : ''}</div>
             </div>
-            <div className="text-right">
+            <div className="text-right shrink-0">
               <div className="num font-bold">{money(Math.abs(c.totalSpent))}</div>
               {c.estimatedBenefit > 0 && <div className="num text-[12px] text-pos font-semibold">+{money(c.estimatedBenefit)} beneficio</div>}
             </div>
@@ -95,13 +95,13 @@ function Content({ period, report: r }: { period: Period; report: Report }) {
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {stats.map(([label, value, cls]) => <Card key={label} className="p-4"><div className="text-mute text-[13px] font-semibold">{label}</div><div className={cx('num text-[20px] font-extrabold', cls)}>{value}</div></Card>)}
       </div>
-      <div className="grid lg:grid-cols-5 gap-6">
-        <Card className="p-6 lg:col-span-3">
+      <div className="grid lg:grid-cols-2 gap-6">
+        <Card className="p-6">
           <h3 className="font-bold mb-2">Por categoría</h3>
           {r.categorySummary.length ? <CategoryChart rows={r.categorySummary} /> : <p className="text-mute text-[14px]">Sin gastos en el período.</p>}
         </Card>
         {period.kind === 'month' && (
-          <Card className="p-6 lg:col-span-2">
+          <Card className="p-6">
             <h3 className="font-bold mb-4">Por tarjeta</h3>
             {cards.length ? <CardList cards={cards} report={r} colors={colors} /> : <p className="text-mute text-[14px]">Sin gastos con tarjeta.</p>}
           </Card>
