@@ -61,3 +61,10 @@ export function perDay(remaining: number, range: readonly [DateKey, DateKey], no
   if (remaining <= 0 || now < range[0] || now > range[1]) return null
   return remaining / (daysBetween(now, range[1]) + 1)
 }
+
+// Expense categories with spending this month and no budget of their own (nor a parent budget that includes them).
+export function unbudgeted(spent: readonly { categoryName: string; totalSpent: number }[], rows: BudgetUsage[]): { categoryName: string; totalSpent: number }[] {
+  const names = new Set(rows.filter(r => r.budget.id > 0).map(r => r.category.name))
+  const covered = new Set(rows.filter(r => r.budget.id > 0 && r.budget.includeChildren).flatMap(r => rows.filter(c => c.category.parentId === r.category.id).map(c => c.category.name)))
+  return spent.filter(s => s.totalSpent !== 0 && !names.has(s.categoryName) && !covered.has(s.categoryName)).sort((a, b) => Math.abs(b.totalSpent) - Math.abs(a.totalSpent))
+}

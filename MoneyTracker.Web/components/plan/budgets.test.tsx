@@ -93,12 +93,20 @@ describe('Presupuestos', () => {
   })
 
   it('copies to the next month and reports how many were copied', async () => {
-    post.mockReturnValue(ok(1))
+    post.mockImplementation((path: string) => (path.includes('reports') ? ok({ categorySummary: [] }) : ok(1)))
     wrap()
     await userEvent.click(await screen.findByRole('button', { name: 'Copiar al mes siguiente' }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('1 presupuesto copiado al mes siguiente'))
-    const sent = post.mock.calls[0]![1].body
+    const sent = post.mock.calls.find(c => !String(c[0]).includes('reports'))![1].body
     expect(sent.toMonth).toBe(sent.fromMonth === 12 ? 1 : sent.fromMonth + 1)
+  })
+
+  it('lists spent categories that have no budget', async () => {
+    post.mockImplementation(() => ok({ categorySummary: [{ categoryName: 'Comida', totalSpent: 120 }, { categoryName: 'Taxi', totalSpent: 45 }] }))
+    wrap()
+    expect(await screen.findByText('Con gasto y sin presupuesto')).toBeInTheDocument()
+    expect(screen.getByText('Taxi')).toBeInTheDocument()
+    expect(screen.getByText('$45.00')).toBeInTheDocument()
   })
 
   it('moves between months and fortnights', async () => {

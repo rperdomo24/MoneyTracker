@@ -5,9 +5,10 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Async, Avatar, Bar, Btn, Card, IconBtn, Pill, Ring, Seg } from '@/components/ui'
 import { copyBudgets, useBudgets, type BudgetUsage } from '@/lib/api/budgets'
+import { useMonthlyReport } from '@/lib/api/reports'
 import { CATEGORY_ICONS, FALLBACK_CATEGORY_ICON } from '@/lib/api/icons'
 import { keys } from '@/lib/api/queries'
-import { monthLabel, perDay, periodRange, shiftMonth, stateOf, summarize, timeElapsed, visibleBudgets, type Half } from '@/lib/budgets'
+import { monthLabel, perDay, periodRange, shiftMonth, stateOf, summarize, timeElapsed, unbudgeted, visibleBudgets, type Half } from '@/lib/budgets'
 import { today } from '@/lib/dates'
 import { money } from '@/lib/money'
 import { BudgetForm } from './budget-form'
@@ -62,6 +63,8 @@ export function Presupuestos() {
   const query = useBudgets(ym.year, ym.month, half)
   // The form needs every category (also those without a budget), whatever the fortnight filter shows.
   const allMonth = useBudgets(ym.year, ym.month, 0)
+  const report = useMonthlyReport(ym.year, ym.month)
+  const missing = half === 0 && allMonth.data && report.data ? unbudgeted(report.data.categorySummary, allMonth.data).slice(0, 5) : []
   const elapsed = timeElapsed(periodRange(ym.year, ym.month, half), now)
   const go = (delta: number) => setYm(m => shiftMonth(m.year, m.month, delta))
 
@@ -122,6 +125,15 @@ export function Presupuestos() {
           )
         }}
       </Async>
+
+      {missing.length > 0 && (
+        <Card className="p-5">
+          <h3 className="font-bold">Con gasto y sin presupuesto</h3>
+          <ul className="mt-3 flex flex-col gap-2">
+            {missing.map(m => <li key={m.categoryName} className="flex justify-between text-[14px]"><span className="font-semibold truncate">{m.categoryName}</span><span className="num text-mute">{money(Math.abs(m.totalSpent))}</span></li>)}
+          </ul>
+        </Card>
+      )}
 
       {form && allMonth.data && <BudgetForm key={form.editing?.budget.id ?? 'new'} year={ym.year} month={ym.month} rows={allMonth.data} editing={form.editing} close={() => setForm(null)} />}
     </div>

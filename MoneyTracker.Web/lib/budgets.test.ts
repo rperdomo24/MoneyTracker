@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BudgetUsage } from './api/budgets'
-import { monthLabel, perDay, periodRange, shiftMonth, stateOf, summarize, timeElapsed, visibleBudgets } from './budgets'
+import { monthLabel, perDay, periodRange, shiftMonth, stateOf, summarize, timeElapsed, unbudgeted, visibleBudgets } from './budgets'
 
 const row = (over: { id?: number; categoryId?: number; amount?: number; used?: number; type?: 'Expense' | 'Income'; parentId?: number | null; includeChildren?: boolean; paycheck?: 'Both' | 'FirstOnly' | 'SecondOnly' }): BudgetUsage => ({
   budget: { id: over.id ?? 1, categoryId: over.categoryId ?? 1, year: 2026, month: 12, amount: over.amount ?? 100, includeChildren: over.includeChildren ?? false, rolloverEnabled: false, rolloverMode: 'None', paycheckPeriod: over.paycheck ?? 'Both' },
@@ -78,5 +78,15 @@ describe('perDay', () => {
     expect(perDay(0, range, '2026-12-22')).toBeNull()
     expect(perDay(50, range, '2027-01-02')).toBeNull()
     expect(perDay(50, range, '2026-11-30')).toBeNull()
+  })
+})
+
+describe('unbudgeted', () => {
+  const row = (id: number, catId: number, name: string, parentId: number | null = null, includeChildren = false) =>
+    ({ budget: { id, categoryId: catId, includeChildren }, category: { id: catId, name, parentId } }) as unknown as BudgetUsage
+  it('lists spent categories without a budget, biggest first, skipping ones a parent budget covers', () => {
+    const rows = [row(1, 1, 'Comida'), row(2, 2, 'Hogar', null, true), row(0, 3, 'Luz', 2), row(0, 4, 'Ocio')]
+    const spent = [{ categoryName: 'Comida', totalSpent: 100 }, { categoryName: 'Luz', totalSpent: 40 }, { categoryName: 'Ocio', totalSpent: 25 }, { categoryName: 'Taxi', totalSpent: 60 }, { categoryName: 'Cero', totalSpent: 0 }]
+    expect(unbudgeted(spent, rows).map(s => s.categoryName)).toEqual(['Taxi', 'Ocio'])
   })
 })
