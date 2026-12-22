@@ -105,6 +105,25 @@ services:
       - moneytracker-network
       - jobordermanager_default
 
+  # New Next.js frontend. Loopback only: the reverse proxy (Traefik/nginx) publishes it. Keep moneytracker-web (Blazor) until the final domain switch.
+  moneytracker-next:
+    container_name: moneytracker-next
+    restart: unless-stopped
+    build:
+      context: ./MoneyTracker.Web
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8093:8093"
+    environment:
+      MT_API_BASE_URL: http://moneytracker-api:8092
+      # Only for plain-http testing (no TLS in front); leave unset in production so cookies stay Secure.
+      MT_INSECURE_COOKIES: ${MT_INSECURE_COOKIES:-}
+    depends_on:
+      - moneytracker-api
+    networks:
+      - moneytracker-network
+      - jobordermanager_default
+
 volumes:
   moneytracker-postgres-data:
   moneytracker-dpkeys:
