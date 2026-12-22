@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using MoneyTracker.Application.Common;
 using MoneyTracker.Application.DTOs.Auth;
 using MoneyTracker.Application.Interfaces;
+using MoneyTracker.Application.Mappers;
 using MoneyTracker.Domain.Entities;
 using MoneyTracker.Domain.Interfaces;
 
@@ -126,6 +127,25 @@ namespace MoneyTracker.Application.Services
                 _logger.LogError(ex, "Error creating invitation for {Email}", maskedEmail);
                 await _errorLogService.LogExceptionAsync(ex, $"Error creating invitation for {maskedEmail}.", cancellationToken: cancellationToken);
                 return OperationResult<UserInvitationResultDto>.Fail(OperationMessages.UnexpectedError);
+            }
+        }
+
+        public async Task<OperationResult<IReadOnlyList<UserInvitationDto>>> ListAsync(CancellationToken cancellationToken = default)
+        {
+            if (!_currentUserService.IsAuthenticated)
+                return OperationResult<IReadOnlyList<UserInvitationDto>>.Fail("You must be signed in to send invitations.");
+
+            try
+            {
+                var now = DateTime.UtcNow;
+                var invitations = await _repository.ListRecentAsync(200, cancellationToken);
+                return OperationResult<IReadOnlyList<UserInvitationDto>>.Ok(invitations.Select(i => i.MapToDto(now)).ToList());
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error listing invitations.");
+                await _errorLogService.LogExceptionAsync(ex, "Error listing invitations.", cancellationToken: cancellationToken);
+                return OperationResult<IReadOnlyList<UserInvitationDto>>.Fail(OperationMessages.UnexpectedError);
             }
         }
 

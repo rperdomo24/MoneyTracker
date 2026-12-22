@@ -32,6 +32,35 @@ namespace MoneyTracker.Tests.Services
             => new(_repository.Object, _currentUserService.Object, _emailSenderService.Object, _templates.Object, _errorLogService.Object, _validator.Object, _logger.Object);
 
         [Fact]
+        public async Task ListAsync_WhenSignedIn_ReturnsEachStatus()
+        {
+            _currentUserService.SetupGet(x => x.IsAuthenticated).Returns(true);
+            _repository.Setup(x => x.ListRecentAsync(200, It.IsAny<CancellationToken>())).ReturnsAsync(new[]
+            {
+                new UserInvitation { Email = "a@x.co", ExpiresAtUtc = DateTime.UtcNow.AddDays(1) },
+                new UserInvitation { Email = "b@x.co", ExpiresAtUtc = DateTime.UtcNow.AddDays(-1) },
+                new UserInvitation { Email = "c@x.co", ExpiresAtUtc = DateTime.UtcNow.AddDays(-1), AcceptedAtUtc = DateTime.UtcNow },
+            });
+
+            var result = await CreateService().ListAsync();
+
+            result.Success.Should().BeTrue();
+            result.Data!.Select(i => i.Status).Should().Equal("Pending", "Expired", "Accepted");
+        }
+
+        [Fact]
+        public async Task ListAsync_WhenRepositoryThrows_Fails()
+        {
+            _currentUserService.SetupGet(x => x.IsAuthenticated).Returns(true);
+            _repository.Setup(x => x.ListRecentAsync(200, It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException());
+
+            var result = await CreateService().ListAsync();
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(OperationMessages.UnexpectedError);
+        }
+
+        [Fact]
         public async Task CreateOrResendAsync_WhenValidationFails_ReturnsFirstValidationError()
         {
             _validator.Setup(x => x.ValidateAsync(It.IsAny<CreateUserInvitationDto>(), It.IsAny<CancellationToken>()))

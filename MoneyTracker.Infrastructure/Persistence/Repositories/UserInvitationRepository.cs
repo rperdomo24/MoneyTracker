@@ -58,6 +58,12 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
             }
         }
 
+        // No catch: an empty list would look like "nobody was invited"; the service reports the failure.
+        public async Task<IReadOnlyList<UserInvitation>> ListRecentAsync(int take, CancellationToken cancellationToken = default) =>
+            await _context.UserInvitations.AsNoTracking()
+                .OrderByDescending(x => x.UpdatedAtUtc).Take(take)
+                .ToListAsync(cancellationToken);
+
         public async Task AddAsync(UserInvitation invitation, CancellationToken cancellationToken = default)
         {
             _context.UserInvitations.Add(invitation);

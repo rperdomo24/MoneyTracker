@@ -1,12 +1,12 @@
 'use client'
-import { Gift, Plug, Store, Tag, User, Wand2, type LucideIcon } from 'lucide-react'
+import { Gift, Plug, Store, Tag, User, UserPlus, Wand2, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cx } from '@/lib/cx'
 
 export const SETTINGS_ITEMS: readonly (readonly [href: string, label: string, icon: LucideIcon])[] = [
   ['/configuracion/categorias', 'Categorías', Tag], ['/configuracion/comercios', 'Comercios', Store], ['/configuracion/reglas', 'Reglas', Wand2],
-  ['/configuracion/beneficios', 'Beneficios', Gift], ['/configuracion/integraciones', 'Integraciones', Plug], ['/configuracion/perfil', 'Perfil', User],
+  ['/configuracion/beneficios', 'Beneficios', Gift], ['/configuracion/integraciones', 'Integraciones', Plug], ['/configuracion/perfil', 'Perfil', User], ['/configuracion/invitar', 'Invitar', UserPlus],
 ]
 
 // Vertical menu on large screens, a scrolling row on small ones.

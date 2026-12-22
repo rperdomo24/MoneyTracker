@@ -23,6 +23,9 @@ public class ApiUserInvitationService(ApiHttpClient api) : IUserInvitationServic
     public Task<OperationResult<UserInvitationResultDto>> CreateOrResendAsync(CreateUserInvitationDto dto, CancellationToken cancellationToken = default) =>
         api.SendAsync<UserInvitationResultDto>(HttpMethod.Post, "invitations", dto);
 
+    public Task<OperationResult<IReadOnlyList<UserInvitationDto>>> ListAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<UserInvitationDto>>("invitations");
+
     public Task<OperationResult<UserInvitationDetailsDto>> GetValidInvitationAsync(string token, CancellationToken cancellationToken = default) =>
         api.GetAsync<UserInvitationDetailsDto>($"auth/invitations/{Uri.EscapeDataString(token)}");
 

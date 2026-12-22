@@ -44,7 +44,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserInvitationDto"][];
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -6040,6 +6059,16 @@ export interface components {
             displayName: string;
             password: string;
             confirmPassword: string;
+        };
+        UserInvitationDto: {
+            email?: string;
+            status?: string;
+            /** Format: date-time */
+            lastSentAtUtc?: null | string;
+            /** Format: date-time */
+            expiresAtUtc?: string;
+            /** Format: date-time */
+            acceptedAtUtc?: null | string;
         };
         InviteRequest: {
             email: string;

@@ -112,10 +112,8 @@ public static class PublicAuthEndpoints
             IOptions<ApplicationSettings> app, IOptions<CorsSettings> cors, IValidator<CreateUserInvitationDto> validator,
             ICurrentUserService current, UserManager<ApplicationUser> users) =>
         {
-            var me = current.UserId is { } id ? await users.FindByIdAsync(id.ToString()) : null;
-            var admins = app.Value.InvitationAdmins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (me?.Email is null || !admins.Contains(me.Email, StringComparer.OrdinalIgnoreCase))
-                return Results.Problem("You are not allowed to send invitations.", statusCode: StatusCodes.Status403Forbidden);
+            if (!await IsInvitationAdmin(app.Value, current, users))
+                return NotInvitationAdmin();
 
             // The invite link is emailed from our domain: only allow links that point at our own frontends.
             var allowed = cors.Value.AllowedOrigins.Append(app.Value.PublicBaseUrl)
@@ -135,8 +133,23 @@ public static class PublicAuthEndpoints
                 : result.ToHttp();
         }).RequireAuthorization().RequireRateLimiting("auth").RequireNonBlankStrings().WithTags("Invitations");
 
+        app.MapGet("/api/v1/invitations", async (IUserInvitationService invitations, IOptions<ApplicationSettings> app,
+            ICurrentUserService current, UserManager<ApplicationUser> users) =>
+            !await IsInvitationAdmin(app.Value, current, users) ? NotInvitationAdmin() : (await invitations.ListAsync()).ToHttp())
+            .RequireAuthorization().Produces<IReadOnlyList<UserInvitationDto>>().WithTags("Invitations");
+
         return app;
     }
+
+    private static async Task<bool> IsInvitationAdmin(ApplicationSettings app, ICurrentUserService current, UserManager<ApplicationUser> users)
+    {
+        var me = current.UserId is { } id ? await users.FindByIdAsync(id.ToString()) : null;
+        var admins = app.InvitationAdmins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return me?.Email is not null && admins.Contains(me.Email, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static IResult NotInvitationAdmin() =>
+        Results.Problem("You are not allowed to send invitations.", statusCode: StatusCodes.Status403Forbidden);
 
     private static IResult Invalid(FluentValidation.Results.ValidationResult v) => ValidationFilter.ValidationProblem(v.Errors);
 }
