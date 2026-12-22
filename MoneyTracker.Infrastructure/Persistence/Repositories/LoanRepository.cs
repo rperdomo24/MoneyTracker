@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using MoneyTracker.Domain.Enums.Loans;
 using MoneyTracker.Domain.Entities;
 using MoneyTracker.Domain.Interfaces;
 
@@ -158,6 +159,7 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
                 {
                     payment.IsDeleted = true;
                     payment.DeletedAt = nowUtc;
+                    payment.DeletedWithTransaction = true;
                 }
                 await _context.SaveChangesAsync();
             }
@@ -168,18 +170,18 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
             }
         }
 
-        // shortcut: brings back every deleted payment linked to the transaction, also one deleted by hand earlier. Match on DeletedAt if that matters.
         public async Task RestorePaymentsByTransactionIdAsync(int transactionId)
         {
             try
             {
                 var payments = await _context.LoanPayments.IgnoreQueryFilters()
-                    .Where(p => p.TransactionId == transactionId && p.IsDeleted && _context.Loans.Any(l => l.Id == p.LoanId))
+                    .Where(p => p.TransactionId == transactionId && p.IsDeleted && p.DeletedWithTransaction && _context.Loans.Any(l => l.Id == p.LoanId))
                     .ToListAsync();
                 foreach (var payment in payments)
                 {
                     payment.IsDeleted = false;
                     payment.DeletedAt = null;
+                    payment.DeletedWithTransaction = false;
                 }
                 if (payments.Count > 0) await _context.SaveChangesAsync();
             }
@@ -196,7 +198,7 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
             {
                 // The filter hides deleted rows, so it is bypassed; the loan lookup keeps the tenant check (Loan has its own filter).
                 var payment = await _context.LoanPayments.IgnoreQueryFilters()
-                    .FirstOrDefaultAsync(p => p.Id == paymentId && p.IsDeleted && _context.Loans.Any(l => l.Id == p.LoanId));
+                    .FirstOrDefaultAsync(p => p.Id == paymentId && p.IsDeleted && _context.Loans.Any(l => l.Id == p.LoanId && l.Status == LoanStatus.Active));
                 if (payment is null) return false;
 
                 payment.IsDeleted = false;

@@ -170,7 +170,7 @@ namespace MoneyTracker.Infrastructure.Jobs
                 var loans = await context.Loans
                     .IgnoreQueryFilters()
                     .Include(l => l.Installments)
-                    .Include(l => l.Payments)
+                    .Include(l => l.Payments.Where(p => !p.IsDeleted))
                     .Where(l => !l.IsDeleted
                              && l.Status == LoanStatus.Active
                              && l.Installments.Any(i => i.DueDate.Date >= today.Date && i.DueDate.Date <= lookAheadDays.Date))
