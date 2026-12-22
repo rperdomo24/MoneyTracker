@@ -50,7 +50,7 @@ describe('Home', () => {
     expect(screen.getByText('2 de 2 cuentas incluidas')).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /Visa/ })).toHaveAttribute('href', '/cuentas/2')
     expect(await screen.findByText('$640.50')).toBeInTheDocument()
-    expect(screen.getByText('$600.00')).toBeInTheDocument()
+    expect(screen.getByText('$600')).toBeInTheDocument()
     expect(screen.getByText(/62%|63%/)).toBeInTheDocument()
     expect(await screen.findByText('Almuerzo')).toBeInTheDocument()
     expect(screen.queryByText('Alertas')).not.toBeInTheDocument()
@@ -102,5 +102,15 @@ describe('Home', () => {
 describe('cumulative', () => {
   it('adds up the daily amounts', () => {
     expect(cumulative(widgets.spendingTrend).map(p => p.total)).toEqual([10, 15])
+  })
+})
+
+describe('Home budget card over budget', () => {
+  it('shows what is left in red as exceeded, and flags a category with spending but no budget', async () => {
+    route({ w: { ...widgets, budgetSummary: { ...widgets.budgetSummary, totalBudgeted: 100, totalUsed: 250, totalRemaining: -150, progressPercent: 250, topCategories: [{ categoryName: 'Taxi', categoryColor: '#123456', budgetAmount: 0, usedAmount: 50, remainingAmount: -50, progressPercent: 0, isOverBudget: true, isNearLimit: false }] } } })
+    wrap()
+    expect(await screen.findByText('−$150')).toHaveClass('text-neg')
+    expect(screen.getByText('excedido')).toBeInTheDocument()
+    expect(screen.getByText('$50 / $0')).toHaveClass('text-neg')
   })
 })
