@@ -1,5 +1,5 @@
-import { Stub } from '@/components/shell/stub'
+import { Recurrentes } from '@/components/plan/recurring'
 
 export default function Page() {
-  return <Stub name="Recurrentes" />
+  return <Recurrentes />
 }
