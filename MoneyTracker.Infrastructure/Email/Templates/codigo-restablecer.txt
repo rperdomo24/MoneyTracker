@@ -1,0 +1,6 @@
+Restablece tu contraseña
+
+Código: {{Code}}
+Vence {{ExpiresAt}} ({{MinutesValid}} min).
+
+Si no pediste este cambio, ignora el correo: tu contraseña sigue igual.

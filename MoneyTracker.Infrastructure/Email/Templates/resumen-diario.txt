@@ -1,0 +1,6 @@
+Tu resumen de hoy: {{AlertCount}}
+
+Hola {{DisplayName}}. Esto es lo que necesita tu atención:
+
+{{SectionsText}}
+Abrir MoneyTracker: {{AppUrl}}

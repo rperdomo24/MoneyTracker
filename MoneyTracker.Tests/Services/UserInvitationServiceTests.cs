@@ -17,12 +17,19 @@ namespace MoneyTracker.Tests.Services
         private readonly Mock<IUserInvitationRepository> _repository = new();
         private readonly Mock<ICurrentUserService> _currentUserService = new();
         private readonly Mock<IEmailSenderService> _emailSenderService = new();
+        private readonly Mock<IEmailTemplateRenderer> _templates = new();
         private readonly Mock<IErrorLogService> _errorLogService = new();
         private readonly Mock<IValidator<CreateUserInvitationDto>> _validator = new();
         private readonly Mock<ILogger<UserInvitationService>> _logger = new();
 
+        public UserInvitationServiceTests()
+        {
+            _templates.Setup(x => x.Render(It.IsAny<EmailTemplate>(), It.IsAny<IReadOnlyDictionary<string, object?>>()))
+                .Returns(new RenderedEmail("Asunto", "<p>html</p>", "texto"));
+        }
+
         private UserInvitationService CreateService()
-            => new(_repository.Object, _currentUserService.Object, _emailSenderService.Object, _errorLogService.Object, _validator.Object, _logger.Object);
+            => new(_repository.Object, _currentUserService.Object, _emailSenderService.Object, _templates.Object, _errorLogService.Object, _validator.Object, _logger.Object);
 
         [Fact]
         public async Task CreateOrResendAsync_WhenValidationFails_ReturnsFirstValidationError()
@@ -64,7 +71,7 @@ namespace MoneyTracker.Tests.Services
             _currentUserService.SetupGet(x => x.UserId).Returns(Guid.NewGuid());
             _repository.Setup(x => x.GetByNormalizedEmailAsync("beta@example.com", It.IsAny<CancellationToken>()))
                 .ReturnsAsync((UserInvitation?)null);
-            _emailSenderService.Setup(x => x.SendAsync("beta@example.com", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            _emailSenderService.Setup(x => x.SendAsync("beta@example.com", It.IsAny<RenderedEmail>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(OperationResult.Ok("sent"));
             var service = CreateService();
 
@@ -79,6 +86,8 @@ namespace MoneyTracker.Tests.Services
             result.Data!.Email.Should().Be("beta@example.com");
             result.Data.EmailSent.Should().BeTrue();
             result.Data.InviteUrl.Should().StartWith("https://localhost/invite/register?token=");
+            _templates.Verify(x => x.Render(EmailTemplate.Invitacion, It.Is<IReadOnlyDictionary<string, object?>>(v =>
+                ((string?)v["InviteUrl"])!.StartsWith("https://localhost/invite/register?token=") && v["ExpiresAt"] is EmailDay)), Times.Once);
             _repository.Verify(x => x.AddAsync(It.Is<UserInvitation>(i => i.NormalizedEmail == "beta@example.com"), It.IsAny<CancellationToken>()), Times.Once);
         }
 
@@ -91,7 +100,7 @@ namespace MoneyTracker.Tests.Services
             _currentUserService.SetupGet(x => x.UserId).Returns(Guid.NewGuid());
             _repository.Setup(x => x.GetByNormalizedEmailAsync("beta@example.com", It.IsAny<CancellationToken>()))
                 .ReturnsAsync((UserInvitation?)null);
-            _emailSenderService.Setup(x => x.SendAsync("beta@example.com", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            _emailSenderService.Setup(x => x.SendAsync("beta@example.com", It.IsAny<RenderedEmail>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(OperationResult.Fail("smtp missing"));
             var service = CreateService();
 

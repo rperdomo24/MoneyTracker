@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Código para restablecer tu contraseña: {{Code}}</title>
+<style>
+  body{margin:0;padding:0;width:100%!important;-webkit-text-size-adjust:100%;}
+  a{color:#2C5CD2;}
+  @media (max-width:600px){ .px{padding-left:20px!important;padding-right:20px!important;} .h1{font-size:21px!important;} .code{font-size:30px!important;letter-spacing:8px!important;} }
+  @media (prefers-color-scheme:dark){
+    .bg{background:#090C16!important;} .card{background:#131826!important;} .ink{color:#E9EEF8!important;} .mute{color:#94A0B8!important;}
+    .soft{background:#1E2538!important;} .line{border-color:#283046!important;} .lnk{color:#8CB0FF!important;}
+  }
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background:#E5E9F0;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Pediste cambiar tu contraseña. Vence en {{MinutesValid}} minutos.&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>
+<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#E5E9F0;">
+<tr><td align="center" style="padding:32px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="background:#243EB0;border-radius:20px 20px 0 0;padding:22px 32px;" class="px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.2px;">
+          <span style="display:inline-block;width:12px;height:12px;border-radius:6px;background:#7DD3FC;margin-right:8px;vertical-align:1px;"></span>MoneyTracker
+        </td>
+      </tr></table>
+    </td></tr>
+    <tr><td class="card px" style="background:#FFFFFF;border-radius:0 0 20px 20px;padding:32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<h1 class="ink h1" style="margin:0 0 12px;font-size:24px;line-height:30px;font-weight:800;color:#161E30;letter-spacing:-0.3px;">Restablece tu contraseña</h1><p class="ink" style="margin:0 0 16px;font-size:15px;line-height:24px;color:#161E30;">Usa este código en la pantalla de MoneyTracker para crear una contraseña nueva:</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;"><tr>
+  <td class="soft" align="center" style="background:#EEF2FB;border-radius:16px;padding:22px 12px;">
+    <div class="ink code" style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:36px;font-weight:800;letter-spacing:12px;color:#161E30;padding-left:12px;">{{Code}}</div>
+    <div class="mute" style="margin-top:8px;font-size:13px;color:#525E76;">Vence {{ExpiresAt}} ({{MinutesValid}} min)</div>
+  </td></tr></table><p class="mute" style="margin:0 0 0px;font-size:13px;line-height:20px;color:#525E76;">Si no pediste este cambio, ignora el correo: tu contraseña sigue igual.</p>
+    </td></tr>
+    <tr><td style="padding:20px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#525E76;text-align:center;" class="mute px">
+      Recibes este correo porque tienes una cuenta en MoneyTracker.<br>
+      <a class="lnk" href="{{SettingsUrl}}" style="color:#525E76;text-decoration:underline;">Preferencias de notificaciones</a> · <a class="lnk" href="{{AppUrl}}" style="color:#525E76;text-decoration:underline;">Abrir MoneyTracker</a>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

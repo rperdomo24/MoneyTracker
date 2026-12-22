@@ -1,103 +1,93 @@
-using System.Net;
 using System.Text;
+using MoneyTracker.Application.Common;
+using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Domain.Entities;
 using MoneyTracker.Domain.Enums;
 
 namespace MoneyTracker.Infrastructure.Jobs
 {
     /// <summary>
-    /// Builds a single daily digest email grouping every notification created
-    /// by <see cref="NotificationGeneratorJob"/> in one run, instead of one email per alert.
+    /// Builds the single daily summary email from every notification <see cref="NotificationGeneratorJob"/> created in one run:
+    /// alerts grouped by section (design/emails/README.md), rendered through the resumen-diario template.
     /// </summary>
     public static class NotificationDigestEmailBuilder
     {
-        private static readonly (NotificationType Type, string Section, string Accent, int Order)[] SectionMap =
-        [
-            (NotificationType.BudgetAlert, "Budgets", "#E53935", 1),
-            (NotificationType.LoanReminder, "Loans", "#1976D2", 2),
-            (NotificationType.CreditCardCut, "Credit Cards", "#1976D2", 3),
-            (NotificationType.CreditCardDue, "Credit Cards", "#1976D2", 3),
-            (NotificationType.CalendarReminder, "Reminders", "#6366f1", 4),
-            (NotificationType.GoalContributionReminder, "Savings Goals", "#10b981", 5),
-            (NotificationType.General, "General", "#2143B5", 6),
-        ];
+        private sealed record Section(string Name, string Color, string Tint, int Order);
 
-        public static string BuildSubject(int count) =>
-            count == 1 ? "MoneyTracker daily summary — 1 alert" : $"MoneyTracker daily summary — {count} alerts";
+        private static readonly Section Budgets = new("Presupuestos", "#BA2222", "#FBE7E7", 1);
+        private static readonly Section Loans = new("Préstamos", "#036C4E", "#E3F3EC", 2);
+        private static readonly Section Cards = new("Tarjetas de crédito", "#2C5CD2", "#E7EEFC", 3);
+        private static readonly Section Reminders = new("Recordatorios", "#925000", "#FBF1E2", 4);
+        private static readonly Section Goals = new("Metas de ahorro", "#0E7490", "#E2F3F7", 5);
+        private static readonly Section ToReview = new("Movimientos por revisar", "#6D28D9", "#EFE9FD", 6);
+        private static readonly Section General = new("General", "#243EB0", "#E7EBF8", 7);
 
-        public static string Build(IReadOnlyList<AppNotification> notifications, string? publicBaseUrl)
+        public static string AlertCountLabel(int count) => count == 1 ? "1 alerta" : $"{count} alertas";
+
+        public static RenderedEmail Build(IEmailTemplateRenderer renderer, IReadOnlyList<AppNotification> notifications, string? displayName, string? publicBaseUrl)
         {
-            var baseUrl = publicBaseUrl?.TrimEnd('/');
+            var baseUrl = publicBaseUrl?.Trim().TrimEnd('/') ?? string.Empty;
 
             var sections = notifications
                 .GroupBy(n => SectionFor(n.Type))
                 .OrderBy(g => g.Key.Order)
                 .ToList();
 
-            var sb = new StringBuilder();
-            sb.Append($$"""
-                <!DOCTYPE html>
-                <html>
-                <body style="font-family:'Segoe UI',sans-serif;background:#f4f7f6;margin:0;padding:32px;">
-                  <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
-                    <div style="background:#2143B5;padding:24px;text-align:center;">
-                      <h2 style="color:#fff;margin:0;">MoneyTracker — Daily Summary</h2>
-                      <p style="color:rgba(255,255,255,0.85);margin:6px 0 0;">{{notifications.Count}} alert(s) today</p>
-                    </div>
-                    <div style="padding:8px 32px 24px;">
-                """);
+            var html = new StringBuilder();
+            var text = new List<string>();
 
             foreach (var section in sections)
             {
-                var accent = section.Key.Accent;
-                sb.Append($"""
-                      <h3 style="color:{accent};font-size:15px;margin:20px 0 8px;text-transform:uppercase;letter-spacing:0.5px;">{Encode(section.Key.Section)}</h3>
-                """);
+                html.Append(renderer.RenderFragment(EmailFragment.ResumenSeccion, new Dictionary<string, object?>
+                {
+                    ["SectionName"] = section.Key.Name,
+                    ["SectionColor"] = section.Key.Color,
+                    ["SectionTint"] = section.Key.Tint,
+                    ["SectionCount"] = section.Count()
+                }));
 
+                var lines = new List<string> { section.Key.Name.ToUpperInvariant() };
                 foreach (var n in section)
                 {
-                    var link = BuildLink(baseUrl, n.Link);
-                    sb.Append($"""
-                          <div style="background:#f8f9fa;border-left:4px solid {accent};border-radius:4px;padding:12px 16px;margin-bottom:10px;">
-                            <p style="margin:0;font-weight:600;color:#2A364E;font-size:14px;">{Encode(n.Title)}</p>
-                            <p style="margin:4px 0 0;color:#555;font-size:13px;">{Encode(n.Message)}</p>
-                            {(link is null ? "" : $"<a href=\"{link}\" style=\"display:inline-block;margin-top:8px;font-size:12px;font-weight:600;color:{accent};text-decoration:none;\">View &rarr;</a>")}
-                          </div>
-                    """);
+                    var url = UrlFor(baseUrl, n.Link);
+                    html.Append(renderer.RenderFragment(EmailFragment.ResumenAlerta, new Dictionary<string, object?>
+                    {
+                        ["Title"] = n.Title,
+                        ["Message"] = n.Message,
+                        ["Url"] = url,
+                        ["SectionColor"] = section.Key.Color
+                    }));
+
+                    lines.Add($"- {n.Title} — {n.Message}");
+                    if (baseUrl.Length > 0 && !string.IsNullOrWhiteSpace(n.Link)) lines.Add($"  Ver: {url}");
                 }
+
+                text.Add(string.Join("\n", lines) + "\n");
             }
 
-            sb.Append("""
-                    </div>
-                    <div style="background:#f4f7f6;padding:16px;text-align:center;">
-                      <p style="margin:0;font-size:12px;color:#999;">MoneyTracker &mdash; Daily notification summary</p>
-                    </div>
-                  </div>
-                </body>
-                </html>
-                """);
-
-            return sb.ToString();
-        }
-
-        private static (string Section, string Accent, int Order) SectionFor(NotificationType type)
-        {
-            foreach (var entry in SectionMap)
+            return renderer.Render(EmailTemplate.ResumenDiario, new Dictionary<string, object?>
             {
-                if (entry.Type == type)
-                    return (entry.Section, entry.Accent, entry.Order);
-            }
-
-            return ("General", "#2143B5", 99);
+                ["AlertCount"] = AlertCountLabel(notifications.Count),
+                ["TopAlertTitle"] = sections.FirstOrDefault()?.First().Title ?? string.Empty,
+                ["DisplayName"] = string.IsNullOrWhiteSpace(displayName) ? "ahí" : displayName,
+                ["Sections"] = html.ToString(),
+                ["SectionsText"] = string.Join("\n", text)
+            });
         }
 
-        private static string? BuildLink(string? baseUrl, string? link)
+        // Without a link on the alert, "Ver" opens the app itself.
+        private static string UrlFor(string baseUrl, string? link) =>
+            string.IsNullOrWhiteSpace(link) ? baseUrl : $"{baseUrl}{link}";
+
+        private static Section SectionFor(NotificationType type) => type switch
         {
-            if (string.IsNullOrWhiteSpace(link)) return null;
-            if (string.IsNullOrWhiteSpace(baseUrl)) return null;
-            return $"{baseUrl}{link}";
-        }
-
-        private static string Encode(string value) => WebUtility.HtmlEncode(value);
+            NotificationType.BudgetAlert => Budgets,
+            NotificationType.LoanReminder => Loans,
+            NotificationType.CreditCardCut or NotificationType.CreditCardDue => Cards,
+            NotificationType.CalendarReminder => Reminders,
+            NotificationType.GoalContributionReminder => Goals,
+            NotificationType.EmailTransactionsFound => ToReview,
+            _ => General
+        };
     }
 }

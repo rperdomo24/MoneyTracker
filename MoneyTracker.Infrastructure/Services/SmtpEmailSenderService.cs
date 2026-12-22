@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Mail;
+using System.Net.Mime;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MoneyTracker.Application.Common;
@@ -62,7 +64,7 @@ namespace MoneyTracker.Infrastructure.Services
             return OperationResult.Ok("SMTP settings are configured.");
         }
 
-        public async Task<OperationResult> SendAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken = default)
+        public async Task<OperationResult> SendAsync(string toEmail, RenderedEmail email, CancellationToken cancellationToken = default)
         {
             var validation = ValidateConfiguration();
             if (!validation.Success)
@@ -72,15 +74,7 @@ namespace MoneyTracker.Infrastructure.Services
                 return validation;
             }
 
-            using var message = new MailMessage
-            {
-                From = new MailAddress(_settings.SenderEmail, _settings.SenderName),
-                Subject = subject,
-                Body = htmlBody,
-                IsBodyHtml = true
-            };
-
-            message.To.Add(toEmail);
+            using var message = BuildMessage(new MailAddress(_settings.SenderEmail, _settings.SenderName), toEmail, email);
 
             using var client = new SmtpClient(_settings.Host, _settings.Port)
             {
@@ -95,10 +89,27 @@ namespace MoneyTracker.Infrastructure.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to send email to {ToEmail}. Subject: {Subject}", toEmail, subject);
-                await _errorLogService.LogExceptionAsync(ex, $"Failed to send email. Subject: {subject}");
+                _logger.LogError(ex, "Failed to send email to {ToEmail}. Subject: {Subject}", toEmail, email.Subject);
+                await _errorLogService.LogExceptionAsync(ex, $"Failed to send email. Subject: {email.Subject}");
                 return OperationResult.Fail("Unable to send email with current SMTP settings.");
             }
+        }
+
+        /// <summary>multipart/alternative: the plain text is the body and the HTML is its alternative view, so clients pick the richer one.</summary>
+        public static MailMessage BuildMessage(MailAddress from, string toEmail, RenderedEmail email)
+        {
+            var message = new MailMessage
+            {
+                From = from,
+                Subject = email.Subject,
+                SubjectEncoding = Encoding.UTF8,
+                Body = email.Text,
+                BodyEncoding = Encoding.UTF8,
+                IsBodyHtml = false
+            };
+            message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(email.Html, Encoding.UTF8, MediaTypeNames.Text.Html));
+            message.To.Add(toEmail);
+            return message;
         }
     }
 }

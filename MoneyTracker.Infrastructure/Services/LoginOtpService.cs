@@ -13,6 +13,7 @@ namespace MoneyTracker.Infrastructure.Services
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IVerificationCodeService _verificationCodeService;
         private readonly IEmailSenderService _emailSenderService;
+        private readonly IEmailTemplateRenderer _emailTemplates;
         private readonly IAuthAuditService _authAuditService;
         private readonly IErrorLogService _errorLogService;
 
@@ -21,6 +22,7 @@ namespace MoneyTracker.Infrastructure.Services
             SignInManager<ApplicationUser> signInManager,
             IVerificationCodeService verificationCodeService,
             IEmailSenderService emailSenderService,
+            IEmailTemplateRenderer emailTemplates,
             IAuthAuditService authAuditService,
             IErrorLogService errorLogService)
         {
@@ -28,6 +30,7 @@ namespace MoneyTracker.Infrastructure.Services
             _signInManager = signInManager;
             _verificationCodeService = verificationCodeService;
             _emailSenderService = emailSenderService;
+            _emailTemplates = emailTemplates;
             _authAuditService = authAuditService;
             _errorLogService = errorLogService;
         }
@@ -111,10 +114,7 @@ namespace MoneyTracker.Infrastructure.Services
                     new OtpResendResultDto { ErrorMessage = string.IsNullOrEmpty(codeResult.Message) ? "Failed to issue verification code." : codeResult.Message });
             }
 
-            var sendResult = await _emailSenderService.SendAsync(
-                user.Email!,
-                "Your MoneyTracker login code",
-                $"<p>Your OTP code is:</p><h2>{codeResult.Data.Code}</h2><p>The code expires at {codeResult.Data.ExpiresAtUtc:u} UTC.</p>");
+            var sendResult = await _emailSenderService.SendAsync(user.Email!, _emailTemplates.Render(EmailTemplate.CodigoAcceso, new Dictionary<string, object?> { ["Code"] = codeResult.Data.Code, ["ExpiresAt"] = codeResult.Data.ExpiresAtUtc }));
 
             if (!sendResult.Success)
             {

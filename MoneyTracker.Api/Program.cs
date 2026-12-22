@@ -123,6 +123,7 @@ services.AddSingleton<ITimeZoneService, TimeZoneService>();
 services.AddScoped<IErrorLogService, ErrorLogService>();
 services.AddScoped<IAuthAuditService, AuthAuditService>();
 services.AddScoped<IEmailSenderService, SmtpEmailSenderService>();
+services.AddSingleton<IEmailTemplateRenderer, EmailTemplateRenderer>();
 services.AddScoped<ITimeRangeService, TimeRangeService>();
 
 services.AddScoped<ICategoryRepository, CategoryRepository>();

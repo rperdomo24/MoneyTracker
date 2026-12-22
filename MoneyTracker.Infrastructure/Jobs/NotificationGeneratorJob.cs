@@ -1,9 +1,11 @@
+using System.Globalization;
 using Hangfire;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MoneyTracker.Application.Common;
 using MoneyTracker.Application.Constants.Configuration;
 using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Application.Mappers;
@@ -22,6 +24,7 @@ namespace MoneyTracker.Infrastructure.Jobs
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly INotificationRepository _notificationRepo;
         private readonly IEmailSenderService _emailSender;
+        private readonly IEmailTemplateRenderer _emailTemplates;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ITimeZoneService _timeZoneService;
         private readonly ApplicationSettings _applicationSettings;
@@ -31,6 +34,7 @@ namespace MoneyTracker.Infrastructure.Jobs
             IServiceScopeFactory scopeFactory,
             INotificationRepository notificationRepo,
             IEmailSenderService emailSender,
+            IEmailTemplateRenderer emailTemplates,
             UserManager<ApplicationUser> userManager,
             ITimeZoneService timeZoneService,
             IOptions<ApplicationSettings> applicationSettings,
@@ -39,6 +43,7 @@ namespace MoneyTracker.Infrastructure.Jobs
             _scopeFactory = scopeFactory;
             _notificationRepo = notificationRepo;
             _emailSender = emailSender;
+            _emailTemplates = emailTemplates;
             _userManager = userManager;
             _timeZoneService = timeZoneService;
             _applicationSettings = applicationSettings.Value;
@@ -80,10 +85,9 @@ namespace MoneyTracker.Infrastructure.Jobs
                     if (user?.Email is null) continue;
 
                     var items = group.ToList();
-                    var subject = NotificationDigestEmailBuilder.BuildSubject(items.Count);
-                    var html = NotificationDigestEmailBuilder.Build(items, _applicationSettings.PublicBaseUrl);
+                    var email = NotificationDigestEmailBuilder.Build(_emailTemplates, items, user.DisplayName ?? user.Email, _applicationSettings.PublicBaseUrl);
 
-                    var result = await _emailSender.SendAsync(user.Email, subject, html);
+                    var result = await _emailSender.SendAsync(user.Email, email);
                     if (!result.Success)
                         _logger.LogWarning("Notification digest email failed for tenant {TenantId}. Reason: {Reason}", group.Key, result.Message);
                 }
@@ -134,13 +138,13 @@ namespace MoneyTracker.Infrastructure.Jobs
                         if (await _notificationRepo.ExistsByDuplicateKeyAsync(key)) continue;
 
                         var percent = budget.Amount > 0 ? (int)Math.Round(spending / budget.Amount * 100) : 100;
-                        var categoryName = budget.Category?.Name ?? "Budget";
+                        var categoryName = budget.Category?.Name ?? "Presupuesto";
 
                         var notification = new AppNotification
                         {
                             TenantId = budget.TenantId,
-                            Title = $"Budget exceeded: {categoryName}",
-                            Message = $"You've used {percent}% of your {categoryName} budget (${spending:N2} / ${budget.Amount:N2}).",
+                            Title = $"Presupuesto excedido: {categoryName}",
+                            Message = $"Llevas el {percent} % de tu presupuesto de {categoryName} ({Money(spending)} de {Money(budget.Amount)}).",
                             Type = NotificationType.BudgetAlert,
                             Link = "/budgets",
                             DuplicateKey = key
@@ -189,14 +193,14 @@ namespace MoneyTracker.Infrastructure.Jobs
                             if (await _notificationRepo.ExistsByDuplicateKeyTodayAsync(key)) continue;
 
                             var daysUntilDue = (installment.DueDate.Date - today.Date).Days;
-                            var dueLabel = daysUntilDue == 0 ? "today" : $"in {daysUntilDue} day(s)";
+                            var dueLabel = DayLabel(daysUntilDue);
                             var contactName = loan.ContactName;
 
                             var notification = new AppNotification
                             {
                                 TenantId = loan.TenantId,
-                                Title = $"Loan payment due {dueLabel}",
-                                Message = $"Installment #{installment.InstallmentNumber} for {contactName} (${installment.ExpectedAmount:N2}) is due on {installment.DueDate:MMM dd, yyyy}.",
+                                Title = $"Cuota de préstamo {dueLabel}",
+                                Message = $"La cuota {installment.InstallmentNumber} de {contactName} ({Money(installment.ExpectedAmount)}) vence el {EmailDateFormatter.FormatDate(installment.DueDate)}.",
                                 Type = NotificationType.LoanReminder,
                                 Link = "/loans",
                                 DuplicateKey = key
@@ -244,12 +248,17 @@ namespace MoneyTracker.Infrastructure.Jobs
                                 var key = $"credit-cut-{account.TenantId}-{account.Id}-{today.Year}-{today.Month:D2}";
                                 if (!await _notificationRepo.ExistsByDuplicateKeyAsync(key))
                                 {
-                                    var label = daysUntil == 0 ? "today" : $"in {daysUntil} day(s)";
+                                    var label = DayLabel(daysUntil);
                                     var notification = new AppNotification
                                     {
                                         TenantId = account.TenantId,
-                                        Title = $"Statement closes {label}: {account.Name}",
-                                        Message = $"Your statement for '{account.Name}' closes {label} (day {account.CutDay}, {cutDate:MMM dd}). Review your charges.",
+                                        Title = daysUntil switch
+                                        {
+                                            0 => $"Hoy cierra el corte: {account.Name}",
+                                            1 => $"Mañana cierra el corte: {account.Name}",
+                                            _ => $"El corte cierra en {daysUntil} días: {account.Name}"
+                                        },
+                                        Message = $"El corte de '{account.Name}' cierra {label} (día {account.CutDay}, {EmailDateFormatter.FormatDate(cutDate)}). Revisa tus cargos.",
                                         Type = NotificationType.CreditCardCut,
                                         Link = $"/accounts/{account.Id}",
                                         DuplicateKey = key
@@ -269,14 +278,20 @@ namespace MoneyTracker.Infrastructure.Jobs
                                 var key = $"credit-due-{account.TenantId}-{account.Id}-{today.Year}-{today.Month:D2}";
                                 if (!await _notificationRepo.ExistsByDuplicateKeyAsync(key))
                                 {
-                                    var label = daysUntil < 0 ? $"was due {Math.Abs(daysUntil)}d ago (OVERDUE)"
-                                              : daysUntil == 0 ? "is due today"
-                                              : $"is due in {daysUntil} day(s)";
+                                    var overdueDays = Math.Abs(daysUntil);
+                                    var label = daysUntil < 0 ? $"venció hace {overdueDays} {(overdueDays == 1 ? "día" : "días")}"
+                                              : $"vence {DayLabel(daysUntil)}";
                                     var notification = new AppNotification
                                     {
                                         TenantId = account.TenantId,
-                                        Title = $"Credit card payment {label}: {account.Name}",
-                                        Message = $"Payment of ${Math.Abs(account.Balance):N2} {label} for '{account.Name}' (day {account.PaymentDay}, {dueDate:MMM dd}).",
+                                        Title = daysUntil switch
+                                        {
+                                            < 0 => $"Pago de tarjeta vencido hace {overdueDays} {(overdueDays == 1 ? "día" : "días")}: {account.Name}",
+                                            0 => $"Pago de tarjeta hoy: {account.Name}",
+                                            1 => $"Pago de tarjeta mañana: {account.Name}",
+                                            _ => $"Pago de tarjeta en {daysUntil} días: {account.Name}"
+                                        },
+                                        Message = $"El pago de {Money(Math.Abs(account.Balance))} de '{account.Name}' {label} (día {account.PaymentDay}, {EmailDateFormatter.FormatDate(dueDate)}).",
                                         Type = NotificationType.CreditCardDue,
                                         Link = $"/accounts/{account.Id}",
                                         DuplicateKey = key
@@ -325,9 +340,9 @@ namespace MoneyTracker.Infrastructure.Jobs
                         var notification = new AppNotification
                         {
                             TenantId = reminder.TenantId,
-                            Title = $"Reminder: {reminder.Title}",
+                            Title = $"Recordatorio: {reminder.Title}",
                             Message = string.IsNullOrWhiteSpace(reminder.Notes)
-                                ? $"You have a reminder today: {reminder.Title}"
+                                ? $"Tienes un recordatorio hoy: {reminder.Title}"
                                 : $"{reminder.Title} — {reminder.Notes}",
                             Type = NotificationType.CalendarReminder,
                             Link = "/calendar",
@@ -371,14 +386,14 @@ namespace MoneyTracker.Infrastructure.Jobs
                         if (await _notificationRepo.ExistsByDuplicateKeyAsync(key)) continue;
 
                         var amountText = goal.ContributionReminderAmount.HasValue
-                            ? $"${goal.ContributionReminderAmount.Value:N2}"
-                            : "your planned amount";
+                            ? Money(goal.ContributionReminderAmount.Value)
+                            : "el monto que planeaste";
 
                         var notification = new AppNotification
                         {
                             TenantId = goal.TenantId,
-                            Title = $"Savings reminder: {goal.Name}",
-                            Message = $"Time to save {amountText} toward your goal '{goal.Name}'.",
+                            Title = $"Hora de ahorrar: {goal.Name}",
+                            Message = $"Toca apartar {amountText} para tu meta “{goal.Name}”.",
                             Type = NotificationType.GoalContributionReminder,
                             Link = "/goals",
                             DuplicateKey = key
@@ -398,6 +413,11 @@ namespace MoneyTracker.Infrastructure.Jobs
                 _logger.LogError(ex, "Error in savings goal contribution reminder check");
             }
         }
+
+        // Notification texts are Spanish and use "." for decimals regardless of the server culture.
+        private static string Money(decimal value) => "$" + value.ToString("N2", CultureInfo.InvariantCulture);
+
+        private static string DayLabel(int days) => days switch { 0 => "hoy", 1 => "mañana", _ => $"en {days} días" };
 
         private static bool IsOccurrenceToday(DateTime reminderDate, RecurringFrequency frequency, DateTime today)
         {

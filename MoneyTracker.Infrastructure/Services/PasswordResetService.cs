@@ -11,17 +11,20 @@ namespace MoneyTracker.Infrastructure.Services
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IVerificationCodeService _verificationCodeService;
         private readonly IEmailSenderService _emailSenderService;
+        private readonly IEmailTemplateRenderer _emailTemplates;
         private readonly IErrorLogService _errorLogService;
 
         public PasswordResetService(
             UserManager<ApplicationUser> userManager,
             IVerificationCodeService verificationCodeService,
             IEmailSenderService emailSenderService,
+            IEmailTemplateRenderer emailTemplates,
             IErrorLogService errorLogService)
         {
             _userManager = userManager;
             _verificationCodeService = verificationCodeService;
             _emailSenderService = emailSenderService;
+            _emailTemplates = emailTemplates;
             _errorLogService = errorLogService;
         }
 
@@ -50,10 +53,7 @@ namespace MoneyTracker.Infrastructure.Services
                 return OperationResult<bool>.Fail(string.IsNullOrEmpty(codeResult.Message) ? "Failed to issue reset code." : codeResult.Message);
             }
 
-            var sendResult = await _emailSenderService.SendAsync(
-                user.Email!,
-                "MoneyTracker password reset code",
-                $"<p>Your reset code is:</p><h2>{codeResult.Data.Code}</h2><p>Expires at {codeResult.Data.ExpiresAtUtc:u} UTC.</p>");
+            var sendResult = await _emailSenderService.SendAsync(user.Email!, _emailTemplates.Render(EmailTemplate.CodigoRestablecer, new Dictionary<string, object?> { ["Code"] = codeResult.Data.Code, ["ExpiresAt"] = codeResult.Data.ExpiresAtUtc }));
 
             if (!sendResult.Success)
             {

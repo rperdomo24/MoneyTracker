@@ -19,6 +19,7 @@ namespace MoneyTracker.Tests.Services
             Mock.Of<IUserStore<ApplicationUser>>(), null!, null!, null!, null!, null!, null!, null!, null!);
         private readonly Mock<IVerificationCodeService> _codes = new();
         private readonly Mock<IEmailSenderService> _email = new();
+        private readonly Mock<IEmailTemplateRenderer> _templates = new();
         private readonly Mock<ITokenService> _tokens = new();
         private readonly FakeRefreshTokenRepository _refresh = new();
         private readonly ApplicationUser _user = new() { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Email = "jane@example.com" };
@@ -32,14 +33,16 @@ namespace MoneyTracker.Tests.Services
             _users.Setup(x => x.IsEmailConfirmedAsync(_user)).ReturnsAsync(true);
             _codes.Setup(x => x.IssueCodeAsync(_user.Id, _user.TenantId, It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>()))
                 .ReturnsAsync(OperationResult<VerificationCodeIssueDto>.Ok(new VerificationCodeIssueDto { Code = "123456", ExpiresAtUtc = DateTime.UtcNow.AddMinutes(10) }));
-            _email.Setup(x => x.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            _templates.Setup(x => x.Render(It.IsAny<EmailTemplate>(), It.IsAny<IReadOnlyDictionary<string, object?>>()))
+                .Returns(new RenderedEmail("Asunto", "<p>html</p>", "texto"));
+            _email.Setup(x => x.SendAsync(It.IsAny<string>(), It.IsAny<RenderedEmail>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(OperationResult.Ok());
             _tokens.SetupGet(x => x.RefreshTokenLifetime).Returns(TimeSpan.FromDays(30));
             _tokens.Setup(x => x.CreateAccessToken(_user.Id, _user.TenantId, _user.Email, _user.DisplayName)).Returns(("access", DateTime.UtcNow.AddMinutes(15)));
             _tokens.Setup(x => x.CreateChallengeToken(_user.Id)).Returns(("challenge", DateTime.UtcNow.AddMinutes(10)));
             _tokens.Setup(x => x.ValidateChallengeToken("challenge")).Returns(_user.Id);
 
-            _sut = new TokenAuthService(_users.Object, _codes.Object, _email.Object,
+            _sut = new TokenAuthService(_users.Object, _codes.Object, _email.Object, _templates.Object,
                 Mock.Of<IAuthAuditService>(), Mock.Of<IErrorLogService>(), _refresh, _tokens.Object);
         }
 
@@ -52,7 +55,8 @@ namespace MoneyTracker.Tests.Services
 
             result.Success.Should().BeTrue();
             result.Data!.ChallengeToken.Should().Be("challenge");
-            _email.Verify(x => x.SendAsync("jane@example.com", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            _email.Verify(x => x.SendAsync("jane@example.com", It.Is<RenderedEmail>(e => e.Subject == "Asunto"), It.IsAny<CancellationToken>()), Times.Once);
+            _templates.Verify(x => x.Render(EmailTemplate.CodigoAcceso, It.Is<IReadOnlyDictionary<string, object?>>(v => (string?)v["Code"] == "123456" && v["ExpiresAt"] is DateTime)), Times.Once);
         }
 
         [Fact]
@@ -65,7 +69,7 @@ namespace MoneyTracker.Tests.Services
             result.Success.Should().BeFalse();
             result.Message.Should().Be("Invalid email or password.");
             _users.Verify(x => x.AccessFailedAsync(_user), Times.Once);
-            _email.Verify(x => x.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _email.Verify(x => x.SendAsync(It.IsAny<string>(), It.IsAny<RenderedEmail>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]

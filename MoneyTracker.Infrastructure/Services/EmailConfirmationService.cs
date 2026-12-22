@@ -10,11 +10,13 @@ namespace MoneyTracker.Infrastructure.Services
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IEmailSenderService _emailSenderService;
+        private readonly IEmailTemplateRenderer _emailTemplates;
 
-        public EmailConfirmationService(UserManager<ApplicationUser> userManager, IEmailSenderService emailSenderService)
+        public EmailConfirmationService(UserManager<ApplicationUser> userManager, IEmailSenderService emailSenderService, IEmailTemplateRenderer emailTemplates)
         {
             _userManager = userManager;
             _emailSenderService = emailSenderService;
+            _emailTemplates = emailTemplates;
         }
 
         public async Task<OperationResult> ConfirmEmailAsync(string? userId, string? code, CancellationToken cancellationToken = default)
@@ -48,10 +50,12 @@ namespace MoneyTracker.Infrastructure.Services
             var encodedToken = Base64UrlEncode(Encoding.UTF8.GetBytes(token));
             var confirmationUrl = $"{publicBaseUrl.TrimEnd('/')}/confirm-email?userId={Uri.EscapeDataString(user.Id.ToString())}&code={Uri.EscapeDataString(encodedToken)}";
 
-            var sendResult = await _emailSenderService.SendAsync(
-                user.Email!,
-                "Confirm your MoneyTracker email",
-                $"<p>Confirm your account:</p><p><a href=\"{confirmationUrl}\">{confirmationUrl}</a></p>");
+            var email = _emailTemplates.Render(EmailTemplate.ConfirmarCorreo, new Dictionary<string, object?>
+            {
+                ["DisplayName"] = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email : user.DisplayName,
+                ["ConfirmUrl"] = confirmationUrl
+            });
+            var sendResult = await _emailSenderService.SendAsync(user.Email!, email);
 
             if (!sendResult.Success)
                 return OperationResult<bool>.Fail(string.IsNullOrEmpty(sendResult.Message) ? "Failed to send confirmation email." : sendResult.Message);

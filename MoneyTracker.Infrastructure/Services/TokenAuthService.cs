@@ -23,6 +23,7 @@ namespace MoneyTracker.Infrastructure.Services
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IVerificationCodeService _verificationCodeService;
         private readonly IEmailSenderService _emailSenderService;
+        private readonly IEmailTemplateRenderer _emailTemplates;
         private readonly IAuthAuditService _authAuditService;
         private readonly IErrorLogService _errorLogService;
         private readonly IRefreshTokenRepository _refreshTokens;
@@ -32,6 +33,7 @@ namespace MoneyTracker.Infrastructure.Services
             UserManager<ApplicationUser> userManager,
             IVerificationCodeService verificationCodeService,
             IEmailSenderService emailSenderService,
+            IEmailTemplateRenderer emailTemplates,
             IAuthAuditService authAuditService,
             IErrorLogService errorLogService,
             IRefreshTokenRepository refreshTokens,
@@ -40,6 +42,7 @@ namespace MoneyTracker.Infrastructure.Services
             _userManager = userManager;
             _verificationCodeService = verificationCodeService;
             _emailSenderService = emailSenderService;
+            _emailTemplates = emailTemplates;
             _authAuditService = authAuditService;
             _errorLogService = errorLogService;
             _refreshTokens = refreshTokens;
@@ -213,10 +216,7 @@ namespace MoneyTracker.Infrastructure.Services
                     string.IsNullOrEmpty(codeResult.Message) ? "Failed to issue verification code." : codeResult.Message);
             }
 
-            var send = await _emailSenderService.SendAsync(
-                user.Email!,
-                "Your MoneyTracker login code",
-                $"<p>Your OTP code is:</p><h2>{codeResult.Data.Code}</h2><p>The code expires at {codeResult.Data.ExpiresAtUtc:u} UTC.</p>");
+            var send = await _emailSenderService.SendAsync(user.Email!, _emailTemplates.Render(EmailTemplate.CodigoAcceso, new Dictionary<string, object?> { ["Code"] = codeResult.Data.Code, ["ExpiresAt"] = codeResult.Data.ExpiresAtUtc }));
 
             if (!send.Success)
             {

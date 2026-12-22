@@ -5,6 +5,8 @@ namespace MoneyTracker.Application.Interfaces
     public interface IEmailSenderService
     {
         OperationResult ValidateConfiguration();
-        Task<OperationResult> SendAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken = default);
+
+        /// <summary>Sends one multipart/alternative message: plain text plus HTML.</summary>
+        Task<OperationResult> SendAsync(string toEmail, RenderedEmail email, CancellationToken cancellationToken = default);
     }
 }
