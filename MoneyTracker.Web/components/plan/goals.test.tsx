@@ -66,7 +66,7 @@ describe('Metas', () => {
     await userEvent.type(await screen.findByLabelText('Nombre'), 'Casa')
     await userEvent.type(screen.getByLabelText('Monto'), '10')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-    expect(await screen.findByText('Target amount must be greater than zero.')).toBeInTheDocument()
+    expect(await screen.findByText('La meta debe ser mayor que cero.')).toBeInTheDocument()
     expect(toastSuccess).not.toHaveBeenCalled()
   })
 

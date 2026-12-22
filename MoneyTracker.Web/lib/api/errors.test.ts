@@ -12,6 +12,12 @@ describe('messages', () => {
     expect(await problemMessage(new Response('nope', { status: 500 }))).toMatch(/Algo salió mal/)
   })
 
+  it('translates known API messages and leaves unknown ones', async () => {
+    expect(await problemMessage(Response.json({ detail: 'Invalid email or password.' }, { status: 401 }))).toBe('Correo o contraseña incorrectos.')
+    expect(await problemMessage(Response.json({ detail: 'Something new' }, { status: 400 }))).toBe('Something new')
+    expect(operationMessage(new Response('', { headers: { 'x-operation-message': 'Verification%20code%20expired.' } }))).toMatch(/venció/)
+  })
+
   it('decodes the URL-encoded operation message', () => {
     expect(operationMessage(new Response('', { headers: { 'x-operation-message': 'Contrase%C3%B1a%20actualizada' } }))).toBe('Contraseña actualizada')
     expect(operationMessage(new Response(''))).toBeUndefined()

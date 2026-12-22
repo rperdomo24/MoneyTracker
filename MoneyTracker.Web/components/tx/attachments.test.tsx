@@ -53,7 +53,7 @@ describe('Attachments', () => {
     await screen.findByRole('link', { name: 'recibo.pdf' })
     fetchMock.mockImplementationOnce(() => Promise.resolve(Response.json({ detail: 'File exceeds maximum size of 10 MB' }, { status: 400 })))
     await userEvent.upload(screen.getByLabelText('Elegir archivo'), new File(['x'], 'foto.png', { type: 'image/png' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('File exceeds maximum size of 10 MB')
+    expect(await screen.findByRole('alert')).toHaveTextContent('El archivo supera el máximo de 10 MB.')
   })
 
   it('removes a file', async () => {

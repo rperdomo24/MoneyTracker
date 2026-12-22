@@ -77,7 +77,7 @@ describe('Recurrentes', () => {
     wrap()
     await userEvent.click(await screen.findByRole('button', { name: 'Editar Netflix' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
-    expect(await screen.findByText('Amount cannot be zero.')).toBeInTheDocument()
+    expect(await screen.findByText('El monto no puede ser cero.')).toBeInTheDocument()
     expect(toastSuccess).not.toHaveBeenCalled()
   })
 
