@@ -54,3 +54,12 @@ describe('validateContribution', () => {
     expect(validateContribution('0', '2026-12-01').amount).toMatch(/mayor que cero/)
   })
 })
+
+describe('goal reminder', () => {
+  const form = { name: 'Viaje', target: '100', date: '', color: '#000', notes: '' }
+  it('needs a real day, and a day when there is an amount', () => {
+    expect(validateGoal({ ...form, day: '15', amount: '20' })).toEqual({})
+    expect(validateGoal({ ...form, day: '32' }).day).toBeDefined()
+    expect(validateGoal({ ...form, day: '', amount: '20' }).day).toBeDefined()
+  })
+})

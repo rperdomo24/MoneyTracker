@@ -1,12 +1,13 @@
 'use client'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Async, Btn, Card, Err, Field, Input, Seg, Switch, UserAvatar } from '@/components/ui'
 import { useTheme } from '@/components/theme/use-theme'
 import { api } from '@/lib/api/client'
 import { send } from '@/lib/api/queries'
 import { useProfile, type Profile } from '@/lib/api/use-profile'
+import { removeAvatar, uploadAvatar } from '@/lib/avatar'
 import { validatePassword, type PasswordErrors } from '@/lib/profile'
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
@@ -16,6 +17,20 @@ function NameCard({ profile }: { profile: Profile }) {
   const [name, setName] = useState(profile.displayName ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const file = useRef<HTMLInputElement>(null)
+  async function photo(action: () => Promise<unknown>, done: string) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+      await qc.invalidateQueries({ queryKey: ['profile'] })
+      toast.success(done)
+    } catch (e) {
+      setError(message(e, 'No se pudo cambiar la foto.'))
+    } finally {
+      setBusy(false)
+    }
+  }
   async function save() {
     setBusy(true)
     setError('')
@@ -31,7 +46,15 @@ function NameCard({ profile }: { profile: Profile }) {
   }
   return (
     <Card className="p-6 flex flex-col gap-5">
-      <div className="flex items-center gap-3"><UserAvatar name={profile.displayName || profile.email} src={profile.avatarDataUrl} size={56} /><h3 className="font-bold">Tu cuenta</h3></div>
+      <div className="flex items-center gap-3 flex-wrap">
+        <UserAvatar name={profile.displayName || profile.email} src={profile.avatarDataUrl} size={56} />
+        <h3 className="font-bold flex-1">Tu cuenta</h3>
+        <div className="flex gap-2 w-full sm:w-auto">
+        <input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp" aria-label="Elegir foto" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void photo(() => uploadAvatar(f), 'Foto actualizada') }} />
+        <Btn size="sm" disabled={busy} onClick={() => file.current?.click()}>{profile.avatarDataUrl ? 'Cambiar foto' : 'Subir foto'}</Btn>
+        {profile.avatarDataUrl && <Btn size="sm" v="ghost" disabled={busy} onClick={() => void photo(removeAvatar, 'Foto quitada')}>Quitar</Btn>}
+        </div>
+      </div>
       <Field label="Correo"><Input aria-label="Correo" value={profile.email ?? ''} readOnly disabled /></Field>
       <Field label="Nombre"><Input aria-label="Nombre" value={name} maxLength={100} onChange={e => { setName(e.target.value); setError('') }} /></Field>
       <Err>{error}</Err>

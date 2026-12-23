@@ -29,6 +29,36 @@ namespace MoneyTracker.Tests.Services
                 _systemCategoryResolver.Object);
 
         [Fact]
+        public async Task GetHistoryAsync_WalksTheBalanceBackFromToday()
+        {
+            var today = new DateTime(2026, 12, 23);
+            _timeZoneService.Setup(x => x.GetLocalTimeInConfiguredTimeZone()).Returns(today.AddHours(10));
+            _timeZoneService.Setup(x => x.ConvertToUtc(It.IsAny<DateTime>())).Returns((DateTime d) => d);
+            _timeZoneService.Setup(x => x.ConvertFromUtc(It.IsAny<DateTime>())).Returns((DateTime d) => d);
+            _accountRepo.Setup(x => x.GetByIdAsync(1)).ReturnsAsync(new Account { Id = 1, Balance = 130m });
+            Transaction Move(int days, decimal amount, string? code = null) => new() { Date = today.AddDays(days), Amount = amount, Category = new Category { SystemCategoryCode = code } };
+            _transactionRepo.Setup(x => x.GetFilteredAsync(today.AddDays(-2), null, It.IsAny<List<int>>(), It.IsAny<List<int>>(), true))
+                .ReturnsAsync([Move(0, -20m), Move(-1, 50m, SystemCategoryCodes.TransferIn), Move(-1, 10m, SystemCategoryCodes.BalanceAdjustmentIncome), Move(5, -10m)]);
+
+            var result = await CreateService().GetHistoryAsync(1, 3);
+
+            // The movement dated next week is already in the stored balance, not in today's.
+            result.Data!.Points.Select(p => p.Balance).Should().Equal(100m, 160m, 140m);
+            result.Data.In.Should().Be(50m);
+            result.Data.Out.Should().Be(20m);
+            result.Data.Count.Should().Be(2);
+        }
+
+        [Fact]
+        public async Task GetHistoryAsync_OfAnUnknownAccount_Fails()
+        {
+            var result = await CreateService().GetHistoryAsync(99);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(OperationMessages.NotFound);
+        }
+
+        [Fact]
         public async Task GetUsageAsync_AsksTheRepositoryForTheLastNinetyDaysAndReturnsTheCounts()
         {
             var now = new DateTime(2026, 12, 21, 12, 0, 0, DateTimeKind.Utc);

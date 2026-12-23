@@ -12,7 +12,7 @@ import { GOAL_COLORS, goalDay, validateGoal, type GoalErrors, type GoalForm as F
 
 export function GoalForm({ goal, close }: { goal?: Goal; close: () => void }) {
   const qc = useQueryClient()
-  const initial: Form = { name: goal?.name ?? '', target: goal ? goal.targetAmount.toFixed(2) : '', date: goalDay(goal?.targetDate ?? null), color: goal?.color ?? GOAL_COLORS[0], notes: goal?.notes ?? '' }
+  const initial: Form = { name: goal?.name ?? '', target: goal ? goal.targetAmount.toFixed(2) : '', date: goalDay(goal?.targetDate ?? null), color: goal?.color ?? GOAL_COLORS[0], notes: goal?.notes ?? '', day: String(goal?.contributionReminderDay ?? ''), amount: goal?.contributionReminderAmount?.toFixed(2) ?? '' }
   const [start] = useState(initial)
   const [f, setF] = useState(initial)
   const [errors, setErrors] = useState<GoalErrors>({})
@@ -30,8 +30,7 @@ export function GoalForm({ goal, close }: { goal?: Goal; close: () => void }) {
         name: f.name.trim(), targetAmount: Number(parseMoney(f.target)), color: f.color, notes: f.notes.trim() || null,
         // a date-only value goes as midnight; the API keeps it as typed
         targetDate: f.date ? `${f.date}T00:00:00` : null,
-        // reminders are edited elsewhere; keep whatever the goal already has
-        contributionReminderDay: goal?.contributionReminderDay ?? null, contributionReminderAmount: goal?.contributionReminderAmount ?? null,
+        contributionReminderDay: f.day ? Number(f.day) : null, contributionReminderAmount: f.amount?.trim() ? Number(parseMoney(f.amount)) : null,
       }
       if (goal) await updateGoal(goal.id, body)
       else await createGoal(body)
@@ -64,6 +63,10 @@ export function GoalForm({ goal, close }: { goal?: Goal; close: () => void }) {
             ))}
           </div>
         </Field>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field label="Recordarme el día (opcional)"><Input inputMode="numeric" aria-label="Día del recordatorio" placeholder="Ej. 15" maxLength={2} value={f.day} onChange={e => set({ day: e.target.value })} invalid={!!errors.day} /><Err>{errors.day}</Err></Field>
+          <Field label="Cuánto aportar (opcional)"><MoneyIn aria-label="Monto del recordatorio" value={f.amount ?? ''} onChange={amount => set({ amount })} invalid={!!errors.amount} /><Err>{errors.amount}</Err></Field>
+        </div>
         <Field label="Nota (opcional)"><Input aria-label="Nota" value={f.notes} maxLength={500} onChange={e => set({ notes: e.target.value })} /></Field>
         <Err>{serverError}</Err>
         <button type="submit" hidden />

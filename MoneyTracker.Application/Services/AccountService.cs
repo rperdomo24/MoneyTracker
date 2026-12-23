@@ -83,6 +83,46 @@ namespace MoneyTracker.Application.Services
             return OperationResult<Dictionary<int, int>>.Ok(counts, OperationMessages.DataRetrieved);
         }
 
+        public async Task<OperationResult<AccountHistoryDto>> GetHistoryAsync(int accountId, int days = 30)
+        {
+            try
+            {
+                var account = await _repository.GetByIdAsync(accountId);
+                if (account is null)
+                    return OperationResult<AccountHistoryDto>.Fail(OperationMessages.NotFound);
+
+                days = Math.Clamp(days, 1, 366);
+                var today = _timeZoneService.GetLocalTimeInConfiguredTimeZone().Date;
+                var from = today.AddDays(1 - days);
+                var movements = await _transactionRepository.GetFilteredAsync(_timeZoneService.ConvertToUtc(from), null, [accountId], [], skipSorting: true);
+                var dated = movements.Select(t => (Day: _timeZoneService.ConvertFromUtc(t.Date).Date, t.Amount, Code: t.Category?.SystemCategoryCode)).ToList();
+
+                var history = new AccountHistoryDto();
+                // Walks back from the stored balance; movements dated after today are already inside it.
+                var balance = account.Balance - dated.Where(t => t.Day > today).Sum(t => t.Amount);
+                var byDay = dated.Where(t => t.Day <= today).ToLookup(t => t.Day);
+                for (var day = today; day >= from; day = day.AddDays(-1))
+                {
+                    history.Points.Add(new AccountBalancePointDto(DateOnly.FromDateTime(day), balance));
+                    balance -= byDay[day].Sum(t => t.Amount);
+                }
+                history.Points.Reverse();
+
+                // Transfers count as money in or out of this account; opening balances and adjustments do not.
+                var flows = dated.Where(t => t.Day <= today && t.Day >= from && (!SystemCategoryCodes.IsNeutral(t.Code) || SystemCategoryCodes.IsTransfer(t.Code))).ToList();
+                history.In = flows.Where(t => t.Amount > 0).Sum(t => t.Amount);
+                history.Out = -flows.Where(t => t.Amount < 0).Sum(t => t.Amount);
+                history.Count = flows.Count;
+
+                return OperationResult<AccountHistoryDto>.Ok(history, OperationMessages.DataRetrieved);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, OperationMessages.UnexpectedError);
+                return OperationResult<AccountHistoryDto>.Fail(OperationMessages.UnexpectedError);
+            }
+        }
+
         public async Task<OperationResult<AccountDto>> GetByIdAsync(int id)
         {
             var account = await _repository.GetByIdAsync(id);

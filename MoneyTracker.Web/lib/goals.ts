@@ -21,8 +21,8 @@ export function goalCaption(g: Goal): string {
   return g.monthlyPaceNeeded ? `${money(g.monthlyPaceNeeded, { whole: true })} al mes hasta ${when}` : `Hasta ${when}`
 }
 
-export type GoalForm = { name: string; target: string; date: string; color: string; notes: string }
-export type GoalErrors = Partial<Record<'name' | 'target' | 'date', string>>
+export type GoalForm = { name: string; target: string; date: string; color: string; notes: string; day?: string; amount?: string }
+export type GoalErrors = Partial<Record<'name' | 'target' | 'date' | 'day' | 'amount', string>>
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 export function validateGoal(f: GoalForm): GoalErrors {
@@ -32,6 +32,9 @@ export function validateGoal(f: GoalForm): GoalErrors {
   if (!target) e.target = f.target.trim() ? 'Usa solo números, por ejemplo 500.00' : 'Escribe el monto a juntar'
   else if (Number(target) <= 0) e.target = 'El monto debe ser mayor que cero'
   if (f.date && !DAY.test(f.date)) e.date = 'Elige una fecha válida'
+  if (f.day && !(/^\d{1,2}$/.test(f.day) && Number(f.day) >= 1 && Number(f.day) <= 31)) e.day = 'Escribe un día del 1 al 31'
+  if (f.amount?.trim() && !(Number(parseMoney(f.amount)) > 0)) e.amount = 'El monto debe ser mayor que cero'
+  else if (f.amount?.trim() && !f.day) e.day = 'Elige el día del recordatorio'
   return e
 }
 

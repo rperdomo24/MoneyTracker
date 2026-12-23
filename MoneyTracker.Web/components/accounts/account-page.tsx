@@ -7,6 +7,7 @@ import { useAccounts } from '@/lib/api/queries'
 import { money } from '@/lib/money'
 import { Movimientos } from '@/components/tx/movimientos'
 import { useTxForm } from '@/components/tx/tx-form-context'
+import { BalanceHistory } from './balance-history'
 
 const Stat = ({ label, value, cls = '' }: { label: string; value: string; cls?: string }) => (
   <Card className="p-4">
@@ -59,6 +60,8 @@ export function AccountPage({ id }: { id: number }) {
         <Btn onClick={() => openNew('expense', id)}><Plus size={17} />Movimiento</Btn>
         <Btn onClick={() => openNew('transfer', id)}><ArrowLeftRight size={17} />Transferir</Btn>
       </div>
+
+      <BalanceHistory id={id} credit={credit} />
 
       <section aria-label="Movimientos de la cuenta">
         <h2 className="font-bold text-[17px] mb-3">Movimientos de la cuenta</h2>

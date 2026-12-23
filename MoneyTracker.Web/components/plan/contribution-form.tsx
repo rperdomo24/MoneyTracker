@@ -13,7 +13,7 @@ import { money, parseMoney } from '@/lib/money'
 // Records money set aside for a goal. It does not move money between accounts: the API only keeps the record.
 export function ContributionForm({ goal, contribution, close }: { goal: Goal; contribution?: Contribution; close: () => void }) {
   const qc = useQueryClient()
-  const initial = { amount: contribution ? contribution.amount.toFixed(2) : '', date: contribution ? goalDay(contribution.date) : today(), notes: contribution?.notes ?? '' }
+  const initial = { amount: contribution ? contribution.amount.toFixed(2) : goal.contributionReminderAmount?.toFixed(2) ?? '', date: contribution ? goalDay(contribution.date) : today(), notes: contribution?.notes ?? '' }
   const [start] = useState(initial)
   const [f, setF] = useState(initial)
   const [errors, setErrors] = useState<ContributionErrors>({})

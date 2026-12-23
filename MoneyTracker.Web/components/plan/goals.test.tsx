@@ -74,7 +74,10 @@ describe('Metas', () => {
     post.mockReturnValue(ok())
     wrap()
     await userEvent.click(await screen.findByRole('button', { name: 'Aportar' }))
-    await userEvent.type(await screen.findByLabelText('Monto'), '40')
+    const amount = await screen.findByLabelText('Monto')
+    expect(amount).toHaveValue('20.00') // the reminder amount is offered
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '40')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/goals/contributions', { body: expect.objectContaining({ goalId: 1, amount: 40, notes: null, date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T00:00:00$/) }) }))
   })

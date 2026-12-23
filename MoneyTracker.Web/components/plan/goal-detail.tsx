@@ -51,6 +51,7 @@ export function GoalDetail({ goal, close, onContribute, onEdit }: Props) {
             <div className="text-mute text-[13px] mt-1">{goalCaption(goal)}</div>
           </div>
         </div>
+        {goal.contributionReminderDay && !goal.isCompleted ? <p className="text-[14px] text-mute -mt-2">Recordatorio el día {goal.contributionReminderDay} de cada mes{goal.contributionReminderAmount ? ` · ${money(goal.contributionReminderAmount)}` : ''}</p> : null}
         <div className="grid grid-cols-2 gap-3">
           <Card className="p-4"><div className="text-mute text-[12px] font-semibold">Falta</div><div className="num text-[18px] font-extrabold">{money(goal.amountRemaining)}</div></Card>
           <Card className="p-4"><div className="text-mute text-[12px] font-semibold">Fecha límite</div><div className="text-[18px] font-extrabold">{day ? fdate(day, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</div></Card>

@@ -14,6 +14,7 @@ public static class AccountEndpoints
         group.MapGet("/", async (IAccountService s) => (await s.GetAccountsWithBalancesAsync()).ToHttp()).Produces<List<AccountDto>>();
         group.MapGet("/basic", async (IAccountService s) => (await s.GetAllAsync()).ToHttp()).Produces<List<AccountDto>>();
         group.MapGet("/{id:int}", async (int id, IAccountService s) => (await s.GetByIdAsync(id)).ToHttp()).Produces<AccountDto>();
+        group.MapGet("/{id:int}/history", async (int id, int? days, IAccountService s) => (await s.GetHistoryAsync(id, days ?? 30)).ToHttp()).Produces<AccountHistoryDto>();
         group.MapGet("/usage", async (int? days, IAccountService s) => (await s.GetUsageAsync(days ?? 90)).ToHttp()).Produces<Dictionary<int, int>>();
         group.MapGet("/exists-by-type/{type}", async (AccountType type, IAccountService s) => (await s.HasAccountByType(type)).ToHttp());
         group.MapPost("/", async (AccountDto dto, IAccountService s) => (await s.CreateAsync(dto)).ToHttp()).Validate<AccountDto>();

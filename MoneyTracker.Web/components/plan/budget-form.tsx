@@ -23,6 +23,10 @@ export function BudgetForm({ year, month, rows, editing, close }: Props) {
   const [errors, setErrors] = useState<{ category?: string; amount?: string }>({})
   const [serverError, setServerError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [unit, setUnit] = useState<'month' | 'half'>('month')
+  const perHalf = unit === 'half' && f.paycheck === 'Both'
+  // In cents, so doubling never adds a float tail.
+  const monthly = (amount: number) => (Math.round(amount * 100) * (perHalf ? 2 : 1)) / 100
   const set = (patch: Partial<typeof f>) => { setF(s => ({ ...s, ...patch })); setErrors({}); setServerError('') }
   const [requestClose, discard] = useDirtyClose(JSON.stringify(f) !== JSON.stringify(start), close)
 
@@ -41,8 +45,8 @@ export function BudgetForm({ year, month, rows, editing, close }: Props) {
     if (Object.keys(found).length) return setErrors(found)
     setBusy(true)
     try {
-      await saveBudget(body(Number(f.categoryId), Number(amount), { includeChildren: f.includeChildren, rolloverEnabled: f.rollover, rolloverMode: prev?.rolloverMode ?? 'None', paycheckPeriod: f.paycheck }))
-      toast.success(`Presupuesto de ${money(Number(amount))} guardado`)
+      await saveBudget(body(Number(f.categoryId), monthly(Number(amount)), { includeChildren: f.includeChildren, rolloverEnabled: f.rollover, rolloverMode: prev?.rolloverMode ?? 'None', paycheckPeriod: f.paycheck }))
+      toast.success(`Presupuesto de ${money(monthly(Number(amount)))} guardado`)
       await refresh()
       close()
     } catch (e) {
@@ -83,8 +87,15 @@ export function BudgetForm({ year, month, rows, editing, close }: Props) {
           </>
         )}
         <Field label="Monto del presupuesto">
+          {f.paycheck === 'Both' && <Seg value={unit} onChange={u => {
+            // Switching keeps the same monthly budget, written the other way.
+            const n = Number(parseMoney(f.amount) ?? 0)
+            if (u !== unit && n > 0) set({ amount: (u === 'half' ? Math.round(n * 50) / 100 : (Math.round(n * 100) * 2) / 100).toFixed(2) })
+            setUnit(u)
+          }} options={[['month', 'Por mes'], ['half', 'Por quincena']] as const} className="w-full [&>button]:flex-1 mb-2" />}
           <MoneyIn aria-label="Monto" autoFocus value={f.amount} onChange={amount => set({ amount })} invalid={!!errors.amount} />
           <Err>{errors.amount}</Err>
+          {perHalf && Number(parseMoney(f.amount) ?? 0) > 0 && <p className="text-[13px] text-mute mt-1" role="status">{money(monthly(Number(parseMoney(f.amount))))} al mes</p>}
         </Field>
         <Field label="Aplica a">
           <Seg value={f.paycheck} onChange={paycheck => set({ paycheck })} options={PAYCHECK} className="w-full [&>button]:flex-1" />

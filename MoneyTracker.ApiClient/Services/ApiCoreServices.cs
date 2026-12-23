@@ -21,6 +21,7 @@ public class ApiAccountService(ApiHttpClient api) : IAccountService
     public Task<OperationResult<int>> SyncAllBalancesAsync() => api.SendAsync<int>(HttpMethod.Post, "accounts/sync-balances");
     public Task<OperationResult<bool>> ToggleNetWorthAsync(int id) => api.SendAsync<bool>(HttpMethod.Post, $"accounts/{id}/toggle-net-worth");
     public Task<OperationResult<Dictionary<int, int>>> GetUsageAsync(int days = 90) => api.GetAsync<Dictionary<int, int>>(Url("accounts/usage", ("days", days)));
+    public Task<OperationResult<AccountHistoryDto>> GetHistoryAsync(int accountId, int days = 30) => api.GetAsync<AccountHistoryDto>(Url($"accounts/{accountId}/history", ("days", days)));
 }
 
 public class ApiCategoryService(ApiHttpClient api) : ICategoryService

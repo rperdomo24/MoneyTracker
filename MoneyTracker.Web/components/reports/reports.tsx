@@ -2,12 +2,13 @@
 import { Check, ChevronLeft, ChevronRight, Download, RefreshCw, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Bar as RBar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Async, Btn, Card, IconBtn, Input, Seg } from '@/components/ui'
+import { Async, Bar, Btn, Card, IconBtn, Input, Seg } from '@/components/ui'
 import { Markdown } from '@/components/ui/markdown'
 import { cardSkin } from '@/lib/accounts'
 import { useAnalyze, useCachedAnalysis, useReport, type CardRow, type CategoryRow, type Period, type Report } from '@/lib/api/reports'
 import { useAccounts, useCategories } from '@/lib/api/queries'
-import { monthLabel, shiftMonth } from '@/lib/budgets'
+import { useBudgets } from '@/lib/api/budgets'
+import { monthLabel, shiftMonth, stateOf, visibleBudgets } from '@/lib/budgets'
 import { addDays, fdate, today } from '@/lib/dates'
 import { cx } from '@/lib/cx'
 import { money } from '@/lib/money'
@@ -77,6 +78,26 @@ function Analysis({ period, report }: { period: Period; report: Report }) {
   )
 }
 
+function BudgetStatus({ year, month }: { year: number; month: number }) {
+  const data = useBudgets(year, month, 0).data
+  const rows = visibleBudgets(Array.isArray(data) ? data : [], 0).filter(r => r.category.type !== 'Income').map(r => ({ r, s: stateOf(r) })).sort((a, b) => b.s.ratio - a.s.ratio)
+  if (!rows.length) return null
+  return (
+    <Card className="p-6">
+      <h3 className="font-bold mb-4">Presupuestos</h3>
+      <ul className="flex flex-col gap-4">
+        {rows.map(({ r, s }) => (
+          <li key={r.budget.id}>
+            <div className="flex items-baseline justify-between gap-3 text-[14px]"><span className="font-semibold truncate">{systemName(r.category.name ?? '')}</span><span className="num shrink-0">{money(r.used)} <span className="text-mute">de {money(r.budget.amount)}</span></span></div>
+            <Bar value={s.ratio} tone={s.tone} className="my-1.5" label={`${r.category.name}: ${s.label}`} />
+            <div className="text-mute text-[12px]">{s.label}</div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 function Content({ period, report: r }: { period: Period; report: Report }) {
   const accounts = useAccounts()
   const colors = useMemo(() => new Map((accounts.data ?? []).map(a => [a.id ?? 0, a.color ?? null] as const)), [accounts.data])
@@ -123,6 +144,7 @@ function Content({ period, report: r }: { period: Period; report: Report }) {
           </Card>
         )}
         <Analysis period={period} report={r} />
+        {period.kind === 'month' && <BudgetStatus year={period.year} month={period.month} />}
         {r.transactions.length > 0 && <TxTable txs={r.transactions} />}
       </div>
       {(merchants.length > 0 || r.incomeCategorySummary.length > 0) && (
