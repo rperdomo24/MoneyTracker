@@ -7,9 +7,9 @@ import { CategoryGrid } from '@/components/tx/category-grid'
 import { useDirtyClose } from '@/components/tx/use-dirty-close'
 import { createRecurring, deleteRecurring, setRecurringStatus, updateRecurring, type Recurring } from '@/lib/api/recurring'
 import { keys, useAccounts, useCategories } from '@/lib/api/queries'
-import { today } from '@/lib/dates'
+import { fdate, today } from '@/lib/dates'
 import { money, parseMoney } from '@/lib/money'
-import { FREQUENCIES, recurringDay, toInstant, validateRecurring, type EndMode, type RecurringErrors, type RecurringForm as Form } from '@/lib/recurring'
+import { FREQUENCIES, recurringDay, toInstant, validateRecurring, type EndMode, type RecurringErrors, type RecurringForm as Form, nextDates } from '@/lib/recurring'
 
 type Kind = 'expense' | 'income'
 
@@ -79,6 +79,8 @@ export function RecurringFormSheet({ item, close }: { item?: Recurring; close: (
   }
 
   const next = item ? recurringDay(item.nextDate) : ''
+  const total = f.endMode === 'count' && Number(f.count) > 0 ? Number(f.count) : Infinity
+  const dates = nextDates(editing ? next : f.startDate, f.frequency, { until: f.endMode === 'date' ? f.endDate : '', left: total - (item?.occurrencesGenerated ?? 0) })
   return (
     <Sheet open onOpenChange={o => { if (!o) requestClose() }} onEscapeKeyDown={e => { e.preventDefault(); requestClose() }} title={editing ? 'Editar recurrente' : 'Nuevo recurrente'}
       footer={<>{editing && <Btn v="danger" disabled={busy} onClick={() => setAsking('delete')}>Eliminar</Btn>}<Btn v="primary" disabled={busy} onClick={() => void save()} className="flex-1 sm:flex-none">Guardar</Btn></>}>
@@ -104,6 +106,9 @@ export function RecurringFormSheet({ item, close }: { item?: Recurring; close: (
           {f.endMode === 'count' && <div className="mt-3"><Input inputMode="numeric" aria-label="Cuotas" placeholder="12" value={f.count} onChange={e => set({ count: e.target.value })} invalid={!!errors.count} /><Err>{errors.count}</Err></div>}
           {f.endMode === 'date' && <div className="mt-3"><Input type="date" aria-label="Último cobro" value={f.endDate} onChange={e => set({ endDate: e.target.value })} invalid={!!errors.endDate} /><Err>{errors.endDate}</Err></div>}
         </Field>
+        {dates.length > 0 && item?.status !== 'Completed' && (
+          <p className="text-[13px] text-mute" aria-label="Próximas fechas">Próximas fechas: <span className="font-semibold text-ink">{dates.map(d => fdate(d, { day: 'numeric', month: 'short', year: 'numeric' })).join(' · ')}</span></p>
+        )}
         <Field label="Nota (opcional)"><Input aria-label="Nota" value={f.notes} maxLength={500} onChange={e => set({ notes: e.target.value })} /></Field>
         {editing && item.status !== 'Completed' && <div><Btn size="sm" disabled={busy} onClick={() => setAsking('complete')}>Marcar como terminado</Btn></div>}
         <Err>{serverError}</Err>

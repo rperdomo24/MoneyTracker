@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Calendario } from './calendar'
 
+vi.mock('@/components/tx/tx-form-context', () => ({ useTxForm: () => ({ openNew: vi.fn() }) }))
+
 const toastSuccess = vi.fn()
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: (...a: unknown[]) => toastSuccess(...a), error: vi.fn() }) }))
 

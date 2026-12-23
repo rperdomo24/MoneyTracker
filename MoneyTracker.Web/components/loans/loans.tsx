@@ -1,5 +1,6 @@
 'use client'
 import { Plus } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { Async, Avatar, Bar, Btn, Card, Pill, Seg } from '@/components/ui'
 import { useLoans, type Loan } from '@/lib/api/loans'
@@ -16,7 +17,8 @@ type View = { kind: 'new' } | { kind: 'detail'; id: number } | { kind: 'collect'
 export function Prestamos() {
   const query = useLoans()
   const [filter, setFilter] = useState<LoanFilter>('active')
-  const [view, setView] = useState<View | null>(null)
+  const collect = Number(useSearchParams()?.get('cobrar'))
+  const [view, setView] = useState<View | null>(() => (collect ? { kind: 'collect', id: collect, fromDetail: false } : null))
 
   return (
     <div className="flex flex-col gap-5">

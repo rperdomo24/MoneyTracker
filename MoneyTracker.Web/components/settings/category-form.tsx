@@ -11,6 +11,7 @@ import type { CategoryIconName } from '@/lib/api/types'
 import { cx } from '@/lib/cx'
 import { parentChoices, validateCategory, type CategoryKind } from '@/lib/categories'
 import { GOAL_COLORS } from '@/lib/goals'
+import { CategoryMerge } from './category-merge'
 
 const ICONS = Object.keys(CATEGORY_ICONS) as CategoryIconName[]
 
@@ -24,6 +25,7 @@ export function CategoryForm({ item, kind, tops, close }: { item?: CategoryNode;
   const [serverError, setServerError] = useState('')
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [merging, setMerging] = useState(false)
   const set = (patch: Partial<typeof f>) => { setF(s => ({ ...s, ...patch })); setNameError(undefined); setServerError('') }
   const [requestClose, discard] = useDirtyClose(JSON.stringify(f) !== JSON.stringify(start), close)
   const hasChildren = (item?.children?.length ?? 0) > 0
@@ -49,6 +51,8 @@ export function CategoryForm({ item, kind, tops, close }: { item?: CategoryNode;
     const body = { name: f.name.trim(), parentId: f.parentId ? Number(f.parentId) : null, type: item?.type ?? (f.kind === 'income' ? 'Income' as const : 'Expense' as const), icon: f.icon, color: f.color, isHidden: item?.isHidden ?? false }
     return run(() => (item ? updateCategory(item.id!, body) : createCategory(body)), item ? 'Categoría actualizada' : 'Categoría creada')
   }
+
+  if (merging) return <CategoryMerge source={item!} tops={tops} close={close} />
 
   return (
     <Sheet open onOpenChange={o => { if (!o) requestClose() }} onEscapeKeyDown={e => { e.preventDefault(); requestClose() }} title={item ? (system ? item.name ?? 'Categoría' : 'Editar categoría') : 'Nueva categoría'}
@@ -84,7 +88,7 @@ export function CategoryForm({ item, kind, tops, close }: { item?: CategoryNode;
           </>
         )}
         {item && (
-          <div><Btn size="sm" disabled={busy} onClick={() => void run(() => setCategoryHidden(item.id!, !item.isHidden), item.isHidden ? 'Categoría visible' : 'Categoría oculta')}>{item.isHidden ? 'Mostrar en las listas' : 'Ocultar de las listas'}</Btn></div>
+          <div className="flex flex-wrap gap-2">{!system && <Btn size="sm" disabled={busy} onClick={() => setMerging(true)}>Fusionar con otra…</Btn>}<Btn size="sm" disabled={busy} onClick={() => void run(() => setCategoryHidden(item.id!, !item.isHidden), item.isHidden ? 'Categoría visible' : 'Categoría oculta')}>{item.isHidden ? 'Mostrar en las listas' : 'Ocultar de las listas'}</Btn></div>
         )}
         <Err>{serverError}</Err>
         <button type="submit" hidden />

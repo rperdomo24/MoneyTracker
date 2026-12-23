@@ -63,3 +63,20 @@ export function validateRecurring(f: RecurringForm, editing: boolean): Recurring
   }
   return e
 }
+
+// Same stepping as the API (RecurringTransactionMapper.AdvanceNextDate): each date from the previous one, clamped to the month's end.
+const STEP: Record<Frequency, { days?: number; months?: number }> = { Daily: { days: 1 }, Weekly: { days: 7 }, BiWeekly: { days: 14 }, Monthly: { months: 1 }, BiMonthly: { months: 2 }, Quarterly: { months: 3 }, Yearly: { months: 12 } }
+function advance(day: string, f: Frequency): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+  const { days, months } = STEP[f]
+  const last = months ? new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate() : 0
+  const next = months ? Date.UTC(y, m - 1 + months, Math.min(d, last)) : Date.UTC(y, m - 1, d + days!)
+  return new Date(next).toISOString().slice(0, 10)
+}
+
+export function nextDates(from: string, f: Frequency, { max = 5, until = '', left = Infinity }: { max?: number; until?: string; left?: number } = {}): string[] {
+  const out: string[] = []
+  if (!DAY.test(from)) return out
+  for (let day = from; out.length < Math.min(max, left) && !(until && day > until); day = advance(day, f)) out.push(day)
+  return out
+}

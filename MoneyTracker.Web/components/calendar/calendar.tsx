@@ -9,6 +9,7 @@ import { dayKey, eventColor, eventHref, eventSubtitle, monthGrid, EVENT_META } f
 import { cx } from '@/lib/cx'
 import { fdate, today } from '@/lib/dates'
 import { money } from '@/lib/money'
+import { EventAction } from './event-action'
 import { EVENT_ICONS } from './event-icons'
 import { ReminderFormSheet } from './reminder-form'
 
@@ -125,10 +126,11 @@ function DayEvents({ list, reminders, onEdit }: { list: CalendarEvent[]; reminde
         )
         const cls = 'flex items-center gap-3 p-2.5 rounded-2xl hover:bg-soft/60 text-left w-full'
         return (
-          <li key={i}>
+          <li key={i} className="flex items-center gap-2 [&>*:first-child]:flex-1 [&>*:first-child]:min-w-0">
             {reminder ? <button type="button" className={cls} aria-label={`Editar recordatorio ${e.title}`} onClick={() => onEdit(reminder)}>{body}</button>
               : href ? <Link href={href} className={cls}>{body}</Link>
               : <div className={cls}>{body}</div>}
+            <EventAction event={e} />
           </li>
         )
       })}

@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import { EventAction } from '@/components/calendar/event-action'
 import { EVENT_ICONS } from '@/components/calendar/event-icons'
 import { useTxForm } from '@/components/tx/tx-form-context'
 import { Btn, Card, Pill, Section } from '@/components/ui'
@@ -54,7 +55,10 @@ export function UpcomingCard({ hide, className }: { hide: boolean; className?: s
                 </div>
                 <span style={{ color }} aria-hidden="true"><Icon size={18} /></span>
                 <div className="flex-1 min-w-0"><div className="font-semibold text-[15px] truncate">{event.title}</div><div className="text-mute text-[13px] truncate">{[rel(date), eventSubtitle(event)].filter(Boolean).join(' · ')}</div></div>
+                <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                 {event.amount ? <span className={`num font-bold ${incoming ? 'text-pos' : ''}`}>{hide ? '••••' : `${incoming ? '+' : ''}${money(Math.abs(event.amount))}`}</span> : null}
+                <EventAction event={event} />
+                </div>
               </li>
             )
           })}

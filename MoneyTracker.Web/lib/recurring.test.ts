@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Recurring } from './api/recurring'
-import { filterRecurring, frequencyLabel, monthlyEstimate, recurringDay, toInstant, validateRecurring, type RecurringForm } from './recurring'
+import { nextDates, filterRecurring, frequencyLabel, monthlyEstimate, recurringDay, toInstant, validateRecurring, type RecurringForm } from './recurring'
 
 const rec = (over: Partial<Recurring> = {}): Recurring => ({
   id: 1, name: 'Netflix', amount: 12, categoryId: 1, categoryName: 'Ocio', categoryType: 'Expense', accountId: 1, accountName: 'Banco', frequency: 'Monthly',
@@ -51,4 +51,16 @@ describe('validateRecurring', () => {
     expect(validateRecurring({ ...ok, endMode: 'date', endDate: '2027-01-25' }, false)).toEqual({})
   })
   it('does not ask for the start date when editing', () => expect(validateRecurring({ ...ok, startDate: '' }, true)).toEqual({}))
+})
+
+describe('nextDates', () => {
+  it('steps like the API: clamped to the month end, from the previous date', () => {
+    expect(nextDates('2027-01-31', 'Monthly', { max: 3 })).toEqual(['2027-01-31', '2027-02-28', '2027-03-28'])
+    expect(nextDates('2026-12-23', 'BiWeekly', { max: 2 })).toEqual(['2026-12-23', '2027-01-06'])
+  })
+  it('stops at the end date or at the charges left', () => {
+    expect(nextDates('2026-12-01', 'Weekly', { until: '2026-12-10' })).toEqual(['2026-12-01', '2026-12-08'])
+    expect(nextDates('2026-12-01', 'Daily', { left: 1 })).toEqual(['2026-12-01'])
+    expect(nextDates('', 'Daily')).toEqual([])
+  })
 })
