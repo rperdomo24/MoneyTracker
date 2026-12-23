@@ -1,8 +1,10 @@
 'use client'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
-import { Btn, Err, Field, Input, Seg, Sheet } from '@/components/ui'
+import { Btn, DatePick, Err, Field, Input, Required, Seg, Sheet } from '@/components/ui'
 import { api } from '@/lib/api/client'
 import { keys, send, unwrap, useAccounts, useCategories, useMerchants } from '@/lib/api/queries'
 import type { Category, Transaction } from '@/lib/api/types'
@@ -11,11 +13,11 @@ import { cleanMoney, money } from '@/lib/money'
 import { useAccountUsage, useCategoryUsage } from '@/lib/api/usage'
 import { kindOf } from '@/lib/transactions'
 import {
-  amountNumber, emptyForm, formFromTransaction, isDirty, quickDates, toTransactionBody, toTransferBody, validateForm, type FormErrors, type FormState, type TxType,
+  amountNumber, emptyForm, formFromTransaction, isDirty, toTransactionBody, toTransferBody, validateForm, type FormErrors, type FormState, type TxType,
 } from '@/lib/tx-form'
 import { Attachments } from './attachments'
 import { AccountPick, QuickAccounts } from './account-pick'
-import { NO_EXTRAS, NewTxExtras, saveExtras, type Extras } from './new-tx-extras'
+import { AttachNew, LinkPick, NO_EXTRAS, saveExtras, type Extras } from './new-tx-extras'
 import { CategoryPick } from './category-pick'
 import { MerchantInput } from './merchant-input'
 import { useDirtyClose } from './use-dirty-close'
@@ -56,6 +58,11 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
   const [serverError, setServerError] = useState('')
   const [busy, setBusy] = useState(false)
   const [extras, setExtras] = useState<Extras>(NO_EXTRAS)
+  // null = not touched: the section is open when something inside has a value.
+  const [more, setMore] = useState<boolean | null>(null)
+  const [addingNote, setAddingNote] = useState(false)
+  const titleInput = useRef<HTMLInputElement>(null)
+  const suggested = useRef('')
 
   const visibleAccounts = (accounts.data ?? []).filter(a => !a.isHidden || String(a.id) === state.accountId)
   // Defaults are derived while rendering, so they still apply if accounts finish loading after the form opened.
@@ -77,6 +84,14 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
     if (!(editingKind === 'transfer' && !sourceIsThisRow)) return set(patch)
     const { accountId, toAccountId, ...rest } = patch
     set({ ...rest, ...(accountId !== undefined ? { toAccountId: accountId } : {}), ...(toAccountId !== undefined ? { accountId: toAccountId } : {}) })
+  }
+
+  // Choosing a merchant offers its name as the description, selected so typing replaces it.
+  function suggestTitle(name: string, focus: boolean) {
+    if (shown.title.trim() && shown.title !== suggested.current) return
+    suggested.current = name
+    flushSync(() => patchShown({ title: name }))
+    if (focus) { titleInput.current?.focus(); titleInput.current?.select() }
   }
 
   async function resolveMerchantId(name: string): Promise<number | null> {
@@ -139,7 +154,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
       try { localStorage.setItem(LAST_ACCOUNT, shown.accountId) } catch { /* not persisted in private mode */ }
       await refresh()
       if (!editing) request.onSaved?.()
-      if (another && !editing) { const next = { ...eff, amount: '', merchant: '', notes: '', title: '' }; setState(next); setStart(next); setErrors({}); setExtras(NO_EXTRAS) } else close()
+      if (another && !editing) { const next = { ...eff, amount: '', merchant: '', notes: '', title: '' }; setState(next); setStart(next); setErrors({}); setExtras(NO_EXTRAS); setMore(null); setAddingNote(false) } else close()
     } catch (e) {
       setServerError(e instanceof Error ? e.message : 'No se pudo guardar. Inténtalo de nuevo.')
     } finally {
@@ -157,6 +172,8 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
 
   const isTransfer = shown.type === 'transfer'
   const lockedAccounts = editingKind === 'transfer'
+  const canExtend = !editing && !request.recurring && !isTransfer
+  const moreOpen = more ?? !!(shown.notes || extras.link)
   const title = editing ? (isTransfer ? 'Editar transferencia' : 'Editar movimiento') : 'Nuevo movimiento'
 
   return (
@@ -173,6 +190,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save(false) }}>
         {!editing && !request.recurring && <Seg value={shown.type} onChange={type => { set({ type, categoryId: '' }); setExtras(x => ({ ...x, link: '' })) }} options={[['expense', 'Gasto'], ['income', 'Ingreso'], ['transfer', 'Transferencia']] as const} className="w-full [&>button]:flex-1" />}
         <div>
+          <div className="text-center text-[13px] font-semibold text-mute" aria-hidden="true">Monto<Required /></div>
           <label className="block text-center">
             <span className="sr-only">Monto</span>
             <div className="flex items-baseline justify-center gap-1">
@@ -182,8 +200,10 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
             </div>
           </label>
           <div className="text-center"><Err>{errors.amount}</Err></div>
+          {canExtend && <AttachNew value={extras} onChange={setExtras} />}
         </div>
-        <Field label={isTransfer ? 'Desde' : 'Cuenta'}>
+        {editing?.id && <Field label="Adjuntos"><Attachments transactionId={editing.id} /></Field>}
+        <Field label={isTransfer ? 'Desde' : 'Cuenta'} required>
           <div className={cx(lockedAccounts && 'pointer-events-none opacity-60')}>
             <AccountPick label={isTransfer ? 'Cuenta de origen' : 'Cuenta'} value={shown.accountId} onChange={id => patchShown({ accountId: id })} accounts={accounts.data ?? []} usage={accountUsage} exclude={isTransfer ? shown.toAccountId : undefined} />
             {!isTransfer && !lockedAccounts && <QuickAccounts value={shown.accountId} onChange={id => patchShown({ accountId: id })} accounts={accounts.data ?? []} usage={accountUsage} />}
@@ -191,32 +211,40 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
           <Err>{errors.account}</Err>
         </Field>
         {isTransfer ? (
-          <Field label="Hacia">
+          <Field label="Hacia" required>
             <div className={cx(lockedAccounts && 'pointer-events-none opacity-60')}><AccountPick label="Cuenta de destino" placeholder="Elige la cuenta destino" value={shown.toAccountId} onChange={id => patchShown({ toAccountId: id })} accounts={accounts.data ?? []} usage={accountUsage} exclude={shown.accountId} /></div>
             <Err>{errors.toAccount}</Err>
           </Field>
         ) : (
           <>
-            <Field label="Categoría">
+            <Field label="Categoría" required>
               <CategoryPick value={shown.categoryId} onChange={id => patchShown({ categoryId: id })} categories={categories.data ?? []} usage={categoryUsage} income={shown.type === 'income'} />
               <Err>{errors.category}</Err>
             </Field>
-            <Field label="Descripción (opcional)"><Input aria-label="Descripción" value={shown.title} onChange={e => patchShown({ title: e.target.value })} maxLength={100} placeholder="Ej. Cena de cumpleaños" /></Field>
-            <Field label="Comercio"><MerchantInput value={shown.merchant} onChange={merchant => patchShown({ merchant })} merchants={merchants.data ?? []} /></Field>
+            <Field label="Descripción"><Input ref={titleInput} aria-label="Descripción" value={shown.title} onChange={e => patchShown({ title: e.target.value })} onFocus={e => { if (e.target.value === suggested.current) e.target.select() }} maxLength={100} placeholder="¿Qué fue? Ej. Cena de cumpleaños" /></Field>
+            <Field label="Comercio"><MerchantInput value={shown.merchant} onChange={merchant => patchShown({ merchant })} onPick={suggestTitle} merchants={merchants.data ?? []} /></Field>
           </>
         )}
         <Field label="Fecha">
-          <div className="flex gap-2 flex-wrap">
-            {quickDates().map(([k, l]) => (
-              <button key={k} type="button" onClick={() => patchShown({ date: k })} className={cx('h-10 px-4 rounded-2xl text-[14px] font-semibold', shown.date === k ? 'bg-brand text-white' : 'bg-soft')}>{l}</button>
-            ))}
-            <Input type="date" aria-label="Otra fecha" value={shown.date} onChange={e => patchShown({ date: e.target.value })} className="h-10 w-auto px-3 rounded-2xl bg-soft shadow-none text-[14px] font-semibold" />
-          </div>
+          <DatePick value={shown.date} onChange={date => patchShown({ date })} />
           <Err>{errors.date}</Err>
         </Field>
-        <Field label="Nota (opcional)"><Input aria-label="Nota" value={shown.notes} onChange={e => patchShown({ notes: e.target.value })} maxLength={255} /></Field>
-        {!editing && !request.recurring && !isTransfer && <NewTxExtras value={extras} onChange={setExtras} income={shown.type === 'income'} />}
-        {editing?.id && <Field label="Adjuntos"><Attachments transactionId={editing.id} /></Field>}
+        <div>
+          <button type="button" aria-expanded={moreOpen} onClick={() => setMore(!moreOpen)} className="flex items-center gap-1.5 text-[14px] font-bold py-2">
+            Más opciones<ChevronDown size={16} aria-hidden="true" className={cx('transition', moreOpen && 'rotate-180')} />
+          </button>
+          {moreOpen && (
+            <div className="flex flex-col gap-4 mt-2">
+              {addingNote || shown.notes ? (
+                <Field label="Nota">
+                  <textarea aria-label="Nota" autoFocus={addingNote} rows={3} value={shown.notes} onChange={e => patchShown({ notes: e.target.value })} maxLength={255}
+                    className="w-full p-4 rounded-2xl bg-card shadow-card ring-1 ring-line outline-none text-[15px] resize-y" />
+                </Field>
+              ) : <button type="button" onClick={() => setAddingNote(true)} className="self-start text-[14px] font-semibold text-brand2 dark:text-lime">+ Agregar nota</button>}
+              {canExtend && <LinkPick value={extras} onChange={setExtras} income={shown.type === 'income'} />}
+            </div>
+          )}
+        </div>
         <Err>{serverError}</Err>
         {/* lets Enter submit from any field */}
         <button type="submit" hidden />

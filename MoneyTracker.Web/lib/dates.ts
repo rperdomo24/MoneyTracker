@@ -39,6 +39,16 @@ export const mEnd = (k: DateKey): DateKey => {
   return dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 0))
 }
 
+export const dmy = (k: DateKey): string => `${k.slice(8, 10)}/${k.slice(5, 7)}/${k.slice(0, 4)}`
+
+// "5/12/2026" -> "2026-12-05"; '' when it is not a real date.
+export const parseDmy = (text: string): DateKey => {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim())
+  if (!m) return ''
+  const d = new Date(+m[3]!, +m[2]! - 1, +m[1]!)
+  return d.getDate() === +m[1]! && d.getMonth() === +m[2]! - 1 && +m[3]! > 1900 ? dateKey(d) : ''
+}
+
 export const fdate = (k: DateKey, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }): string =>
   new Intl.DateTimeFormat('es-SV', options).format(parseDateOnly(k)).replace('.', '')
 

@@ -1,5 +1,5 @@
 import { parseMoney } from './money'
-import { addDays, today } from './dates'
+import { today } from './dates'
 import { txDay } from './transactions'
 import type { Category, Transaction } from './api/types'
 import type { components } from './api/schema'
@@ -80,5 +80,3 @@ export const toTransferBody = (s: FormState): TransferBody => ({
   date: `${s.date}T00:00:00`,
   description: s.notes.trim(),
 })
-
-export const quickDates = (): [string, string][] => [[today(), 'Hoy'], [addDays(today(), -1), 'Ayer']]
