@@ -17,7 +17,9 @@ namespace MoneyTracker.Tests.Services
 
         private readonly Mock<MoneyTracker.Application.Interfaces.ITimeZoneService> _timeZone = new();
 
-        private LoanService CreateService() => new(_repo.Object, _logger.Object, _timeZone.Object);
+        private readonly Mock<ITransactionRepository> _transactions = new();
+
+        private LoanService CreateService() => new(_repo.Object, _logger.Object, _timeZone.Object, _transactions.Object);
 
         // ── GetAllAsync ────────────────────────────────────────────────────────
 
@@ -262,6 +264,21 @@ namespace MoneyTracker.Tests.Services
         }
 
         // ── AddPaymentAsync ────────────────────────────────────────────────────
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task AddPaymentAsync_LinkedMovement_MustBelongToTheUser(bool visible)
+        {
+            _repo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(new Loan { Id = 1, ContactName = "Luis", Status = LoanStatus.Active, Payments = new List<LoanPayment>() });
+            // The repository only returns movements of the current tenant.
+            _transactions.Setup(r => r.GetByIdAsync(55)).ReturnsAsync(visible ? new Transaction { Id = 55 } : null);
+
+            var result = await CreateService().AddPaymentAsync(new AddLoanPaymentDto { LoanId = 1, Amount = 10m, Date = DateTime.UtcNow, TransactionId = 55 });
+
+            result.Success.Should().Be(visible);
+            _repo.Verify(r => r.AddPaymentAsync(It.IsAny<LoanPayment>()), visible ? Times.Once() : Times.Never());
+        }
 
         [Fact]
         public async Task AddPaymentAsync_ValidPayment_AddsAndReturnsSuccess()

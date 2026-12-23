@@ -22,7 +22,24 @@ namespace MoneyTracker.Tests.Services
             _timeZone.Setup(t => t.GetLocalTimeInConfiguredTimeZone()).Returns(Today.AddHours(9));
         }
 
-        private SavingsGoalService CreateService() => new(_repo.Object, _timeZone.Object, _logger.Object);
+        private readonly Mock<ITransactionRepository> _transactions = new();
+
+        private SavingsGoalService CreateService() => new(_repo.Object, _timeZone.Object, _logger.Object, _transactions.Object);
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task AddContributionAsync_LinkedMovement_MustBelongToTheUser(bool visible)
+        {
+            _repo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(new SavingsGoal { Id = 1 });
+            // The repository only returns movements of the current tenant.
+            _transactions.Setup(r => r.GetByIdAsync(55)).ReturnsAsync(visible ? new Transaction { Id = 55 } : null);
+
+            var result = await CreateService().AddContributionAsync(new() { GoalId = 1, Amount = 10m, Date = Today, LinkedTransactionId = 55 });
+
+            result.Success.Should().Be(visible);
+            _repo.Verify(r => r.AddContributionAsync(It.IsAny<SavingsContribution>()), visible ? Times.Once() : Times.Never());
+        }
 
         private static SavingsGoal BuildGoal(
             decimal target,

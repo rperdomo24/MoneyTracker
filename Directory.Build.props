@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Bumped by .githooks/pre-commit together with MoneyTracker.Web/package.json. -->
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <!-- Report vulnerable transitive packages too, not only direct ones. -->
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>

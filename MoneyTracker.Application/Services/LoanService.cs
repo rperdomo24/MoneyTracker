@@ -15,12 +15,18 @@ namespace MoneyTracker.Application.Services
         private readonly ILogger<LoanService> _logger;
         private readonly ITimeZoneService _timeZone;
 
-        public LoanService(ILoanRepository repo, ILogger<LoanService> logger, ITimeZoneService timeZone)
+        private readonly ITransactionRepository _transactions;
+
+        public LoanService(ILoanRepository repo, ILogger<LoanService> logger, ITimeZoneService timeZone, ITransactionRepository transactions)
         {
+            _transactions = transactions;
             _repo = repo;
             _logger = logger;
             _timeZone = timeZone;
         }
+
+        private async Task<bool> IsForeignTransactionAsync(int? transactionId) =>
+            transactionId is { } id && await _transactions.GetByIdAsync(id) is null;
 
         private DateTime LocalToday => _timeZone.GetLocalTimeInConfiguredTimeZone().Date;
 
@@ -210,6 +216,9 @@ namespace MoneyTracker.Application.Services
                 if (loan.Status != LoanStatus.Active)
                     return OperationResult.Fail("Cannot add payments to a closed loan.");
 
+                if (await IsForeignTransactionAsync(dto.TransactionId))
+                    return OperationResult.Fail(OperationMessages.NotFound);
+
                 var payment = new LoanPayment
                 {
                     LoanId = dto.LoanId,
@@ -239,6 +248,9 @@ namespace MoneyTracker.Application.Services
 
                 var payment = await _repo.GetPaymentByIdAsync(dto.Id);
                 if (payment is null)
+                    return OperationResult.Fail(OperationMessages.NotFound);
+
+                if (dto.TransactionId != payment.TransactionId && await IsForeignTransactionAsync(dto.TransactionId))
                     return OperationResult.Fail(OperationMessages.NotFound);
 
                 payment.TransactionId = dto.TransactionId;

@@ -14,12 +14,18 @@ namespace MoneyTracker.Application.Services
         private readonly ITimeZoneService _timeZoneService;
         private readonly ILogger<SavingsGoalService> _logger;
 
-        public SavingsGoalService(ISavingsGoalRepository repo, ITimeZoneService timeZoneService, ILogger<SavingsGoalService> logger)
+        private readonly ITransactionRepository _transactions;
+
+        public SavingsGoalService(ISavingsGoalRepository repo, ITimeZoneService timeZoneService, ILogger<SavingsGoalService> logger, ITransactionRepository transactions)
         {
+            _transactions = transactions;
             _repo = repo;
             _timeZoneService = timeZoneService;
             _logger = logger;
         }
+
+        private async Task<bool> IsForeignTransactionAsync(int? transactionId) =>
+            transactionId is { } id && await _transactions.GetByIdAsync(id) is null;
 
         public async Task<OperationResult<List<SavingsGoalDto>>> GetAllAsync()
         {
@@ -140,6 +146,9 @@ namespace MoneyTracker.Application.Services
                 if (goal is null)
                     return OperationResult.Fail(OperationMessages.NotFound);
 
+                if (await IsForeignTransactionAsync(dto.LinkedTransactionId))
+                    return OperationResult.Fail(OperationMessages.NotFound);
+
                 var contribution = new SavingsContribution
                 {
                     GoalId = dto.GoalId,
@@ -169,6 +178,9 @@ namespace MoneyTracker.Application.Services
 
                 var contribution = await _repo.GetContributionByIdAsync(dto.Id);
                 if (contribution is null)
+                    return OperationResult.Fail(OperationMessages.NotFound);
+
+                if (dto.LinkedTransactionId != contribution.LinkedTransactionId && await IsForeignTransactionAsync(dto.LinkedTransactionId))
                     return OperationResult.Fail(OperationMessages.NotFound);
 
                 contribution.Amount = dto.Amount;
