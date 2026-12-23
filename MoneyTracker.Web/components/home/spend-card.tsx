@@ -1,7 +1,8 @@
 'use client'
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
+import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import { Bar, Card } from '@/components/ui'
-import type { DashboardWidgets } from '@/lib/api/dashboard'
+import { useLastMonthTrend, type DashboardWidgets } from '@/lib/api/dashboard'
+import { today } from '@/lib/dates'
 import { money } from '@/lib/money'
 import { systemName } from '@/lib/system-names'
 
@@ -13,8 +14,19 @@ export function cumulative(points: DashboardWidgets['spendingTrend']) {
   return points.map(p => ({ label: p.label, total: (total += p.amount) }))
 }
 
+// How much more (or less) than last month had been spent by this same day of the month.
+export function versusLastMonth(spent: number, last: DashboardWidgets['spendingTrend'], day: number): number | null {
+  if (!last.length || !last.some(p => p.amount)) return null
+  return Math.round((spent - last.filter(p => Number(p.date.slice(8, 10)) <= day).reduce((s, p) => s + p.amount, 0)) * 100) / 100
+}
+
 export function SpendCard({ w, hide, className }: { w: DashboardWidgets; hide: boolean; className?: string }) {
-  const data = cumulative(w.spendingTrend)
+  const lastMonth = useLastMonthTrend().data
+  const last = Array.isArray(lastMonth) ? lastMonth : []
+  const before = cumulative(last)
+  const diff = versusLastMonth(w.cashFlow.totalExpenses, last, Number(today().slice(8, 10)))
+  // Lined up by day of month.
+  const data = cumulative(w.spendingTrend).map((p, i) => ({ ...p, last: before[i]?.total }))
   const top = [...w.categoryBreakdown].sort((a, b) => b.amount - a.amount).slice(0, 5)
   return (
     <Card className={`p-6 ${className ?? ''}`}>
@@ -22,21 +34,24 @@ export function SpendCard({ w, hide, className }: { w: DashboardWidgets; hide: b
         <div>
           <div className="text-mute text-[14px] font-semibold">Gastado este mes</div>
           <div className="num text-[32px] font-extrabold tracking-tight">{mask(hide, money(w.cashFlow.totalExpenses))}</div>
+          {diff !== null && !hide && <div className={`num text-[13px] font-semibold ${diff > 0 ? 'text-neg' : 'text-pos'}`}>{money(diff, { sign: true })} vs. mes pasado</div>}
         </div>
         <div className="text-right text-[13px]"><div className="text-mute">Ingresos</div><div className="num font-bold text-pos">{mask(hide, money(w.cashFlow.totalIncome, { sign: true }))}</div></div>
       </div>
       {data.length > 1 && !hide && (
         <div className="h-40 mt-4 -mx-2" role="img" aria-label="Gasto acumulado del mes">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 6, right: 8, left: 8, bottom: 0 }}>
+            <ComposedChart data={data} margin={{ top: 6, right: 8, left: 8, bottom: 0 }}>
               <defs><linearGradient id="spendFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="rgb(var(--brand2))" stopOpacity={0.25} /><stop offset="1" stopColor="rgb(var(--brand2))" stopOpacity={0} /></linearGradient></defs>
               <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'rgb(var(--mute))' }} minTickGap={32} />
-              <Tooltip formatter={v => money(Number(v ?? 0))} contentStyle={{ borderRadius: 14, border: 0, background: 'rgb(var(--card))' }} />
+              <Tooltip formatter={(v, name) => [money(Number(v ?? 0)), name === 'last' ? 'Mes pasado' : 'Este mes']} contentStyle={{ borderRadius: 14, border: 0, background: 'rgb(var(--card))' }} />
+              <Line dataKey="last" stroke="rgb(var(--mute))" strokeWidth={1.5} strokeDasharray="4 4" dot={false} />
               <Area dataKey="total" stroke="rgb(var(--brand2))" strokeWidth={2.5} fill="url(#spendFill)" dot={false} />
-            </AreaChart>
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       )}
+      {diff !== null && data.length > 1 && !hide && <p className="text-mute text-[12px] mt-1">Línea punteada: mes pasado.</p>}
       {top.length > 0 && (
         <ul className="mt-5 space-y-3">
           {top.map(c => (

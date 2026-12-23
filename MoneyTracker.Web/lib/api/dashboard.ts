@@ -23,5 +23,8 @@ export const useDashboardSummary = (): UseQueryResult<DashboardSummary> =>
 export const useDashboardWidgets = (): UseQueryResult<DashboardWidgets> =>
   useQuery({ queryKey: [...keys.dashboard, 'widgets'], queryFn: () => unwrapAs<DashboardWidgets>(api.POST('/api/v1/dashboard/widgets', { body: monthFilter })) })
 
+export const useLastMonthTrend = (): UseQueryResult<SpendingPoint[]> =>
+  useQuery({ queryKey: [...keys.dashboard, 'last-month'], queryFn: () => unwrapAs<SpendingPoint[]>(api.POST('/api/v1/dashboard/spending-trend', { body: { ...monthFilter, timePeriod: 'LastMonth' } })) })
+
 export const useDashboardAlerts = (): UseQueryResult<FinancialAlert[]> =>
   useQuery({ queryKey: [...keys.dashboard, 'alerts'], queryFn: () => unwrapAs<FinancialAlert[]>(api.GET('/api/v1/dashboard/alerts')) })

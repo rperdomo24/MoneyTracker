@@ -82,6 +82,25 @@ describe('Metas', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/goals/contributions', { body: expect.objectContaining({ goalId: 1, amount: 40, notes: null, date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T00:00:00$/) }) }))
   })
 
+  it('moves the money first when asked to, then records the contribution', async () => {
+    post.mockReturnValue(ok())
+    get.mockImplementation((path: string) => ok(path.endsWith('accounts') ? [{ id: 1, name: 'Banco', currentBalance: 100 }, { id: 2, name: 'Alcancía', currentBalance: 0 }] : [goal()]))
+    wrap()
+    await userEvent.click(await screen.findByRole('button', { name: 'Aportar' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mover el dinero entre mis cuentas' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText(/Elige de qué cuenta sale/)).toBeInTheDocument()
+    expect(post).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Sale de' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Banco/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Se guarda en' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Alcancía/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    expect(post.mock.calls[0]).toEqual(['/api/v1/transactions/transfers', { body: expect.objectContaining({ fromAccountId: 1, toAccountId: 2, amount: 20 }) }])
+    expect(post.mock.calls[1]![0]).toBe('/api/v1/goals/contributions')
+  })
+
   it('edits a contribution from the detail and returns to it', async () => {
     put.mockReturnValue(ok())
     wrap()

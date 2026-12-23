@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cumulative } from './spend-card'
+import { versusLastMonth } from './spend-card'
 import { Home } from './home'
 
 const openNew = vi.fn()
@@ -10,7 +11,7 @@ const openDetail = vi.fn()
 vi.mock('@/components/tx/tx-form-context', () => ({ useTxForm: () => ({ openNew, openDetail }) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 // jsdom has no layout, so the chart cannot size itself; the data going into it is what is worth testing.
-vi.mock('recharts', () => ({ ResponsiveContainer: ({ children }: { children: unknown }) => <div data-testid="chart">{children as never}</div>, AreaChart: () => null, Area: () => null, XAxis: () => null, Tooltip: () => null }))
+vi.mock('recharts', () => ({ ResponsiveContainer: ({ children }: { children: unknown }) => <div data-testid="chart">{children as never}</div>, ComposedChart: () => null, Area: () => null, Line: () => null, XAxis: () => null, Tooltip: () => null }))
 
 const get = vi.fn()
 const post = vi.fn()
@@ -45,6 +46,12 @@ const wrap = () => render(<QueryClientProvider client={new QueryClient({ default
 beforeEach(() => { get.mockReset(); post.mockReset(); openNew.mockReset(); openDetail.mockReset(); localStorage.clear() })
 
 describe('Home', () => {
+  it('compares spending with last month up to the same day', () => {
+    const last = [{ date: '2026-11-01', label: '1', amount: 100 }, { date: '2026-11-23', label: '23', amount: 20 }, { date: '2026-11-30', label: '30', amount: 500 }]
+    expect(versusLastMonth(94, last, 23)).toBe(-26)
+    expect(versusLastMonth(94, [], 23)).toBeNull()
+  })
+
   it('shows balance, cards, month spending, budget and recent movements from the API', async () => {
     route()
     wrap()
