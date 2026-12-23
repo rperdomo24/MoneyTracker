@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { operationMessage, problemMessage, safeNext } from './errors'
+import { operationMessage, problemMessage, safeNext, translate } from './errors'
 
 describe('safeNext', () => {
   it.each([['/movimientos?x=1', '/movimientos?x=1'], [null, '/'], ['//evil.com', '/'], ['https://evil.com', '/'], ['/\\evil.com', '/'], ['', '/'], ['/\t/evil.com', '/'], ['/\n/evil.com', '/'], ['/\r/evil.com', '/'], ['/a\\..\\evil.com', '/'], ['/.//evil.com', '/'], ['//', '/']])('%s -> %s', (i, o) => expect(safeNext(i)).toBe(o))
@@ -21,5 +21,13 @@ describe('messages', () => {
   it('decodes the URL-encoded operation message', () => {
     expect(operationMessage(new Response('', { headers: { 'x-operation-message': 'Contrase%C3%B1a%20actualizada' } }))).toBe('Contraseña actualizada')
     expect(operationMessage(new Response(''))).toBeUndefined()
+  })
+})
+
+describe('translate', () => {
+  it('translates messages that carry a value or arrive joined, and leaves unknown ones alone', () => {
+    expect(translate('Please wait 16 seconds before requesting another code.')).toBe('Espera 16 segundos antes de pedir otro código.')
+    expect(translate('Email is required. Password is required.')).toBe('Escribe tu correo. Escribe tu contraseña.')
+    expect(translate('Something new.')).toBe('Something new.')
   })
 })
