@@ -1,5 +1,5 @@
 'use client'
-import { Check, ChevronLeft, ChevronRight, Copy, RefreshCw, Sparkles } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Download, RefreshCw, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Bar as RBar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Async, Btn, Card, IconBtn, Input, Seg } from '@/components/ui'
@@ -8,7 +8,7 @@ import { cardSkin } from '@/lib/accounts'
 import { useAnalyze, useCachedAnalysis, useReport, type CardRow, type CategoryRow, type Period, type Report } from '@/lib/api/reports'
 import { useAccounts, useCategories } from '@/lib/api/queries'
 import { monthLabel, shiftMonth } from '@/lib/budgets'
-import { addDays, today } from '@/lib/dates'
+import { addDays, fdate, today } from '@/lib/dates'
 import { cx } from '@/lib/cx'
 import { money } from '@/lib/money'
 import { percent, savingsRate, toCsv, topCategoryByCard } from '@/lib/reports'
@@ -123,6 +123,7 @@ function Content({ period, report: r }: { period: Period; report: Report }) {
           </Card>
         )}
         <Analysis period={period} report={r} />
+        {r.transactions.length > 0 && <TxTable txs={r.transactions} />}
       </div>
       {(merchants.length > 0 || r.incomeCategorySummary.length > 0) && (
         <div className="grid lg:grid-cols-2 gap-6">
@@ -158,11 +159,33 @@ function Content({ period, report: r }: { period: Period; report: Report }) {
   )
 }
 
-async function copyCsv(r: Report): Promise<number> {
+function downloadCsv(r: Report, name: string) {
   const rows: (string | number)[][] = [['Fecha', 'Tipo', 'Comercio', 'Categoría', 'Cuenta', 'Monto']]
   for (const t of r.transactions) rows.push([t.date.slice(0, 10), t.isExpense ? 'Gasto' : 'Ingreso', t.merchant || t.name, t.categoryName, t.accountName, Math.abs(t.amount).toFixed(2)])
-  await navigator.clipboard.writeText(toCsv(rows))
-  return r.transactions.length
+  // The BOM makes Excel read the accents.
+  const url = URL.createObjectURL(new Blob(['\uFEFF', toCsv(rows)], { type: 'text/csv;charset=utf-8' }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+const TX_PAGE = 10
+function TxTable({ txs }: { txs: Report['transactions'] }) {
+  const [all, setAll] = useState(false)
+  return (
+    <Card className="p-6">
+      <h3 className="font-bold mb-2">Movimientos</h3>
+      <ul className="divide-y divide-line">
+        {(all ? txs : txs.slice(0, TX_PAGE)).map((t, i) => (
+          <li key={i} className="flex items-center gap-3 py-2">
+            <div className="flex-1 min-w-0"><div className="font-semibold text-[14px] truncate">{systemName(t.merchant || t.name)}</div><div className="text-mute text-[12px] truncate">{fdate(t.date.slice(0, 10))} · {systemName(t.categoryName)} · {t.accountName}</div></div>
+            <span className={cx('num font-semibold text-[14px]', !t.isExpense && 'text-pos')}>{money((t.isExpense ? -1 : 1) * Math.abs(t.amount), { sign: true })}</span>
+          </li>
+        ))}
+      </ul>
+      {txs.length > TX_PAGE && <Btn size="sm" v="ghost" className="mt-3" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver los ${txs.length}`}</Btn>}
+    </Card>
+  )
 }
 
 export function Reportes() {
@@ -173,7 +196,6 @@ export function Reportes() {
   const [to, setTo] = useState(now)
   const [cats, setCats] = useState<string[]>([])
   const categories = useCategories()
-  const [copied, setCopied] = useState<string | null>(null)
 
   const validRange = !!from && !!to && from <= to
   const period: Period = mode === 'month' ? { kind: 'month', ...ym } : { kind: 'range', from, to, categories: cats }
@@ -181,10 +203,8 @@ export function Reportes() {
   const names = useMemo(() => [...new Set((categories.data ?? []).filter(c => !c.isHidden && c.name && (!c.isSystem || systemName(c.name) === 'Sin categoría')).map(c => c.name as string))].sort((a, b) => a.localeCompare(b, 'es')), [categories.data])
   const toggle = (n: string) => setCats(c => (c.includes(n) ? c.filter(x => x !== n) : [...c, n]))
 
-  const copy = async () => {
-    if (!query.data) return
-    try { setCopied(`CSV copiado: ${await copyCsv(query.data)} filas`) } catch { setCopied('No se pudo copiar') }
-    setTimeout(() => setCopied(null), 3000)
+  const download = () => {
+    if (query.data) downloadCsv(query.data, `movimientos-${mode === 'month' ? `${ym.year}-${String(ym.month).padStart(2, '0')}` : `${from}-a-${to}`}.csv`)
   }
 
   return (
@@ -205,8 +225,7 @@ export function Reportes() {
           </div>
         )}
         <div className="ml-auto flex items-center gap-3">
-          {copied && <span role="status" className="text-[13px] text-mute font-semibold">{copied}</span>}
-          <Btn size="sm" disabled={!query.data?.summary.transactionCount} onClick={() => void copy()}><Copy size={15} />Copiar CSV</Btn>
+          <Btn size="sm" disabled={!query.data?.summary.transactionCount} onClick={download}><Download size={15} />Descargar CSV</Btn>
         </div>
       </div>
       {mode === 'range' && names.length > 0 && (

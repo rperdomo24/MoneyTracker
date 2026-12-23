@@ -58,7 +58,16 @@ describe('request bodies', () => {
 describe('edit prefill and dirty tracking', () => {
   it('prefills from a transaction using its absolute amount', () => {
     const t: Transaction = { id: 1, date: '2026-12-20T09:00:00', amount: -8.25, accountId: 3, categoryId: 4, merchantName: 'Puma', description: 'gas' }
-    expect(formFromTransaction(t, 'expense')).toEqual({ type: 'expense', amount: '8.25', accountId: '3', toAccountId: '', categoryId: '4', merchant: 'Puma', date: '2026-12-20', notes: 'gas' })
+    expect(formFromTransaction(t, 'expense')).toEqual({ type: 'expense', amount: '8.25', accountId: '3', toAccountId: '', categoryId: '4', merchant: 'Puma', date: '2026-12-20', notes: 'gas', title: '' })
+  })
+
+  it('keeps a written description apart from the name filled from merchant or category', () => {
+    const t: Transaction = { id: 1, date: '2026-12-20T09:00:00', amount: -8, accountId: 3, categoryId: 4, merchantName: 'Puma', name: 'Puma' }
+    expect(formFromTransaction(t, 'expense').title).toBe('')
+    expect(formFromTransaction({ ...t, name: 'Viaje al puerto' }, 'expense').title).toBe('Viaje al puerto')
+    const body = (title: string) => toTransactionBody(base({ title, merchant: 'Puma' }), { merchantId: 1 }).name
+    expect(body('Viaje al puerto')).toBe('Viaje al puerto')
+    expect(body('')).toBe('Puma')
   })
 
   it('detects changes', () => {

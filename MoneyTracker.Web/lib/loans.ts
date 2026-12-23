@@ -16,8 +16,8 @@ export const owedToYou = (list: Loan[]): number => list.filter(l => l.status ===
 
 export const nextInstallment = (l: Loan): Installment | undefined => [...l.installments].sort((a, b) => a.installmentNumber - b.installmentNumber).find(i => !i.isPaid)
 
-export type LoanForm = { name: string; what: string; amount: string; rate: string; plan: boolean; count: string; first: string; frequency: LoanFrequency; start: string; notes: string }
-export type LoanErrors = Partial<Record<'name' | 'amount' | 'rate' | 'count' | 'first' | 'start', string>>
+export type LoanForm = { name: string; what: string; amount: string; rate: string; plan: boolean; count: string; first: string; frequency: LoanFrequency; start: string; notes: string; due: string }
+export type LoanErrors = Partial<Record<'name' | 'amount' | 'rate' | 'count' | 'first' | 'start' | 'due', string>>
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 export function validateLoan(f: LoanForm): LoanErrors {
@@ -28,6 +28,7 @@ export function validateLoan(f: LoanForm): LoanErrors {
   else if (Number(amount) <= 0) e.amount = 'El monto debe ser mayor que cero'
   if (f.rate.trim() && !(Number(f.rate) >= 0 && Number.isFinite(Number(f.rate)))) e.rate = 'Usa un número, por ejemplo 5'
   if (!DAY.test(f.start)) e.start = 'Elige la fecha del préstamo'
+  if (!f.plan && f.due && DAY.test(f.start) && f.due < f.start) e.due = 'El vencimiento no puede ser antes del préstamo'
   if (f.plan) {
     if (!(Number.isInteger(Number(f.count)) && Number(f.count) >= 1)) e.count = 'Escribe cuántas cuotas son'
     if (!DAY.test(f.first)) e.first = 'Elige la fecha de la primera cuota'

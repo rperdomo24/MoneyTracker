@@ -26,20 +26,25 @@ export function Categorias() {
   const query = useCategoryTree()
   const [kind, setKind] = useState<CategoryKind>('expense')
   const [open, setOpen] = useState<Open>(null)
+  const [only, setOnly] = useState<'all' | 'unused' | 'duplicate'>('all')
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <Seg value={kind} onChange={setKind} options={[['expense', 'Gastos'], ['income', 'Ingresos']] as const} />
         <Btn size="sm" v="primary" onClick={() => setOpen({})}><Plus size={15} />Categoría</Btn>
       </div>
+      <Seg value={only} onChange={setOnly} options={[['all', 'Todas'], ['unused', 'Sin uso'], ['duplicate', 'Duplicadas']] as const} className="self-start" />
       <Async query={query}>
         {tree => {
-          const list = byKind(tree, kind)
+          const roots = byKind(tree, kind)
+          // Filtered, subcategories are listed on their own.
+          const matches = (c: CategoryNode) => (only === 'unused' ? !c.transactionCount && !c.isSystem && !c.children?.length : !!c.isPossibleDuplicate)
+          const list = only === 'all' ? roots : roots.flatMap(c => [c, ...sortedChildren(c)]).filter(matches)
           return (
             <>
               {list.length
-                ? <Card className="p-1.5">{list.map(c => <div key={c.id}><Row c={c} onOpen={() => setOpen({ item: c })} />{sortedChildren(c).map(ch => <Row key={ch.id} c={ch} child onOpen={() => setOpen({ item: ch })} />)}</div>)}</Card>
-                : <Card className="p-8 text-center text-mute">No hay categorías de este tipo.</Card>}
+                ? <Card className="p-1.5">{list.map(c => <div key={c.id}><Row c={c} onOpen={() => setOpen({ item: c })} />{only === 'all' && sortedChildren(c).map(ch => <Row key={ch.id} c={ch} child onOpen={() => setOpen({ item: ch })} />)}</div>)}</Card>
+                : <Card className="p-8 text-center text-mute">{only === 'all' ? 'No hay categorías de este tipo.' : 'Ninguna.'}</Card>}
               {open && <CategoryForm key={open.item?.id ?? 'new'} item={open.item} kind={kind} tops={tree} close={() => setOpen(null)} />}
             </>
           )

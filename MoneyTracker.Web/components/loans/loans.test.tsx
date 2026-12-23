@@ -14,7 +14,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), usePathname:
 const get = vi.fn()
 const post = vi.fn()
 const del = vi.fn()
-vi.mock('@/lib/api/client', () => ({ api: { GET: (...a: unknown[]) => get(...a), POST: (...a: unknown[]) => post(...a), DELETE: (...a: unknown[]) => del(...a) } }))
+const put = vi.fn()
+vi.mock('@/lib/api/client', () => ({ api: { GET: (...a: unknown[]) => get(...a), POST: (...a: unknown[]) => post(...a), DELETE: (...a: unknown[]) => del(...a), PUT: (...a: unknown[]) => put(...a) } }))
 
 const ok = (data?: unknown) => Promise.resolve({ response: new Response(null, { status: 200 }), data })
 const fail = (detail: string) => Promise.resolve({ response: Response.json({ detail }, { status: 400 }), data: undefined })
@@ -30,7 +31,7 @@ const loans = [loan(), loan({ id: 2, contactName: 'Beto', status: 'PaidOff', bal
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Prestamos /></QueryClientProvider>)
 
 beforeEach(() => {
-  for (const m of [get, post, del, toastSuccess, toastError]) m.mockReset()
+  for (const m of [get, post, put, del, toastSuccess, toastError]) m.mockReset()
   get.mockImplementation(() => ok(loans))
 })
 
@@ -169,5 +170,20 @@ describe('Prestamos from the "Cobrar préstamo" action', () => {
     expect(screen.queryByLabelText('Monto')).not.toBeInTheDocument()
     await userEvent.click(within(sheet).getByRole('button', { name: /Carla/ }))
     expect(await screen.findByLabelText('Monto')).toHaveValue('50.00')
+  })
+})
+
+describe('Prestamos editing', () => {
+  it('saves the name and sends amount and plan back exactly as stored', async () => {
+    put.mockReturnValue(ok())
+    wrap()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver préstamo de Ana' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar' }))
+    const name = await screen.findByLabelText('Nombre')
+    expect(screen.queryByLabelText('Monto')).not.toBeInTheDocument()
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Ana María')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/v1/loans/{id}', { params: { path: { id: 1 } }, body: expect.objectContaining({ contactName: 'Ana María', principalAmount: 100, interestRate: 0, numberOfInstallments: 2, firstPaymentDate: '2099-12-25T00:00:00', paymentFrequency: 'Monthly', startDate: '2026-12-01T00:00:00', status: 'Active' }) }))
   })
 })

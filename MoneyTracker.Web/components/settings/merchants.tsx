@@ -1,5 +1,6 @@
 'use client'
 import { useQueryClient } from '@tanstack/react-query'
+import Link from 'next/link'
 import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -46,6 +47,7 @@ function MerchantForm({ item, close }: { item?: Merchant; close: () => void }) {
       {discard}
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save() }}>
         <Field label="Nombre"><Input aria-label="Nombre" autoFocus value={name} maxLength={100} onChange={e => { setName(e.target.value); setNameError(undefined); setServerError('') }} invalid={!!nameError} /><Err>{nameError}</Err></Field>
+        {!!item?.transactionCount && <Link href={`/movimientos?period=AllTime&q=${encodeURIComponent(item.name ?? '')}`} className="self-start text-[14px] font-semibold text-brand2 dark:text-lime">Ver sus movimientos</Link>}
         {item && <div><Btn size="sm" disabled={busy} onClick={() => void run(() => send(api.PUT('/api/v1/merchants/{id}/hidden', { params: { path: { id: item.id! } }, body: { isHidden: !item.isHidden } })), item.isHidden ? 'Comercio visible' : 'Comercio oculto')}>{item.isHidden ? 'Mostrar en las listas' : 'Ocultar de las listas'}</Btn></div>}
         <Err>{serverError}</Err>
         <button type="submit" hidden />

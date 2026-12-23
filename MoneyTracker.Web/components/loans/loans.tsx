@@ -12,7 +12,7 @@ import { LoanForm } from './loan-form'
 import { PaymentForm } from './payment-form'
 
 const FILTERS = [['active', 'Activos'], ['paid', 'Pagados'], ['forgiven', 'Condonados'], ['all', 'Todos']] as const
-type View = { kind: 'new' } | { kind: 'choose' } | { kind: 'detail'; id: number } | { kind: 'collect'; id: number; fromDetail: boolean }
+type View = { kind: 'new' } | { kind: 'choose' } | { kind: 'detail'; id: number } | { kind: 'edit'; id: number } | { kind: 'collect'; id: number; fromDetail: boolean }
 
 export function Prestamos() {
   const query = useLoans()
@@ -49,7 +49,8 @@ export function Prestamos() {
                 </div>
               ) : <Card className="p-8 text-center text-mute">{all.length ? 'Nada en esta lista.' : 'Aún no has registrado préstamos.'}</Card>}
               {shown?.kind === 'new' && <LoanForm close={close} />}
-              {shown?.kind === 'detail' && current && <LoanDetail loan={current} close={close} onCollect={() => setView({ kind: 'collect', id: current.id, fromDetail: true })} />}
+              {shown?.kind === 'detail' && current && <LoanDetail loan={current} close={close} onCollect={() => setView({ kind: 'collect', id: current.id, fromDetail: true })} onEdit={() => setView({ kind: 'edit', id: current.id })} />}
+              {shown?.kind === 'edit' && current && <LoanForm loan={current} close={() => setView({ kind: 'detail', id: current.id })} />}
               {shown?.kind === 'collect' && current && <PaymentForm loan={current} close={() => (shown.fromDetail ? setView({ kind: 'detail', id: current.id }) : close())} />}
               {shown?.kind === 'choose' && (
                 <Sheet open onOpenChange={o => { if (!o) close() }} title="¿Quién te paga?">

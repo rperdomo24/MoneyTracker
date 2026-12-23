@@ -32,7 +32,7 @@ describe('dates', () => {
 })
 
 describe('validateLoan', () => {
-  const ok: LoanForm = { name: 'Ana', what: '', amount: '100', rate: '5', plan: false, count: '', first: '', frequency: 'Monthly', start: '2026-12-01', notes: '' }
+  const ok: LoanForm = { name: 'Ana', what: '', amount: '100', rate: '5', plan: false, count: '', first: '', frequency: 'Monthly', start: '2026-12-01', notes: '', due: '' }
   it('accepts a complete form', () => expect(validateLoan(ok)).toEqual({}))
   it('asks for what is missing', () => {
     expect(validateLoan({ ...ok, name: '', amount: '' })).toEqual({ name: 'Escribe a quién le prestas', amount: 'Escribe el monto' })

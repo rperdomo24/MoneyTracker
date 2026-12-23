@@ -5,12 +5,12 @@ import type { Category, Transaction } from './api/types'
 import type { components } from './api/schema'
 
 export type TxType = 'expense' | 'income' | 'transfer'
-export type FormState = { type: TxType; amount: string; accountId: string; toAccountId: string; categoryId: string; merchant: string; date: string; notes: string }
+export type FormState = { type: TxType; amount: string; accountId: string; toAccountId: string; categoryId: string; merchant: string; date: string; notes: string; title: string }
 export type FormErrors = Partial<Record<'amount' | 'account' | 'toAccount' | 'category' | 'date', string>>
 type TransactionBody = components['schemas']['TransactionDto']
 type TransferBody = components['schemas']['CreateTransferDto']
 
-export const emptyForm = (type: TxType, date: string = today()): FormState => ({ type, amount: '', accountId: '', toAccountId: '', categoryId: '', merchant: '', date, notes: '' })
+export const emptyForm = (type: TxType, date: string = today()): FormState => ({ type, amount: '', accountId: '', toAccountId: '', categoryId: '', merchant: '', date, notes: '', title: '' })
 
 export function formFromTransaction(t: Transaction, type: TxType, toAccountId = ''): FormState {
   return {
@@ -22,8 +22,12 @@ export function formFromTransaction(t: Transaction, type: TxType, toAccountId = 
     merchant: t.merchantName ?? '',
     date: txDay(t),
     notes: t.description ?? '',
+    title: ownTitle(t),
   }
 }
+
+// The name is filled from the merchant or category when nothing was written: that is not a description.
+export const ownTitle = (t: Transaction): string => (!t.name || [t.merchantName, t.category?.name, 'Movimiento'].includes(t.name) ? '' : t.name)
 
 export const isDirty = (a: FormState, b: FormState) => JSON.stringify(a) !== JSON.stringify(b)
 
@@ -53,7 +57,7 @@ export function toTransactionBody(s: FormState, ctx: { merchantId: number | null
   const o = ctx.original
   return {
     ...(o ? { id: o.id } : {}),
-    name: (s.merchant.trim() || ctx.category?.name || 'Movimiento').slice(0, 100),
+    name: (s.title.trim() || s.merchant.trim() || ctx.category?.name || 'Movimiento').slice(0, 100),
     date: dateTime(s, o),
     amount: amountNumber(s.amount),
     description: s.notes.trim(),

@@ -7,7 +7,7 @@ import type { components } from './schema'
 type S = components['schemas']
 export type LoanStatus = S['LoanStatus']
 export type LoanFrequency = 'Weekly' | 'Biweekly' | 'Monthly'
-export type LoanBody = Pick<S['CreateLoanDto'], 'contactName' | 'description' | 'principalAmount' | 'interestRate' | 'numberOfInstallments' | 'firstPaymentDate' | 'paymentFrequency' | 'startDate' | 'notes'>
+export type LoanBody = Pick<S['CreateLoanDto'], 'contactName' | 'description' | 'principalAmount' | 'interestRate' | 'numberOfInstallments' | 'firstPaymentDate' | 'paymentFrequency' | 'startDate' | 'dueDate' | 'notes'>
 export type PaymentBody = { loanId: number; amount: number; date: string; notes: string | null }
 
 // /loans has no OpenAPI response schema: this mirrors LoanDto, LoanPaymentDto and LoanInstallmentDto.
@@ -23,6 +23,11 @@ export type Loan = {
 export const useLoans = () => useQuery({ queryKey: keys.loans, queryFn: () => unwrapAs<Loan[]>(api.GET('/api/v1/loans')) })
 
 export const createLoan = (b: LoanBody) => send(api.POST('/api/v1/loans', { body: b }))
+// The API compares these with what it has: sending the stored values back leaves the installments alone.
+export const updateLoan = (l: Loan) => send(api.PUT('/api/v1/loans/{id}', { params: { path: { id: l.id } }, body: {
+  id: l.id, contactName: l.contactName, description: l.description, principalAmount: l.principalAmount, interestRate: l.interestRate, numberOfInstallments: l.numberOfInstallments,
+  firstPaymentDate: l.firstPaymentDate, paymentFrequency: l.paymentFrequency, startDate: l.startDate, dueDate: l.dueDate, status: l.status, notes: l.notes,
+} }))
 export const deleteLoan = (id: number) => send(api.DELETE('/api/v1/loans/{id}', { params: { path: { id } } }))
 export const markPaidOff = (id: number) => send(api.POST('/api/v1/loans/{id}/mark-paid-off', { params: { path: { id } } }))
 export const forgiveLoan = (id: number) => send(api.POST('/api/v1/loans/{id}/forgive', { params: { path: { id } }, body: { reason: null } }))

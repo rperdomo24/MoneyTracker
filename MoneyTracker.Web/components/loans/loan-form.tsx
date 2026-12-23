@@ -4,16 +4,18 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Btn, Err, Field, Input, MoneyIn, PctIn, Select, Sheet, Switch } from '@/components/ui'
 import { useDirtyClose } from '@/components/tx/use-dirty-close'
-import { createLoan } from '@/lib/api/loans'
+import { createLoan, updateLoan, type Loan } from '@/lib/api/loans'
 import { keys } from '@/lib/api/queries'
 import { today } from '@/lib/dates'
-import { FREQUENCIES, interestOf, toDateTime, validateLoan, type LoanErrors, type LoanForm as Form } from '@/lib/loans'
+import { FREQUENCIES, interestOf, toDateTime, loanDay, validateLoan, type LoanErrors, type LoanForm as Form } from '@/lib/loans'
 import { money, parseMoney } from '@/lib/money'
 
-// Creates a loan you made to someone. Editing is not offered: changing the amount or the plan makes the API rebuild the installments.
-export function LoanForm({ close }: { close: () => void }) {
+// A loan you made to someone. When editing, amount and plan are fixed: changing them makes the API rebuild the installments.
+export function LoanForm({ loan, close }: { loan?: Loan; close: () => void }) {
   const qc = useQueryClient()
-  const initial: Form = { name: '', what: '', amount: '', rate: '', plan: false, count: '', first: '', frequency: 'Monthly', start: today(), notes: '' }
+  const initial: Form = loan
+    ? { name: loan.contactName, what: loan.description ?? '', amount: loan.principalAmount.toFixed(2), rate: String(loan.interestRate || ''), plan: !!loan.numberOfInstallments, count: String(loan.numberOfInstallments ?? ''), first: loanDay(loan.firstPaymentDate), frequency: loan.paymentFrequency ?? 'Monthly', start: loanDay(loan.startDate), notes: loan.notes ?? '', due: loanDay(loan.dueDate) }
+    : { name: '', what: '', amount: '', rate: '', plan: false, count: '', first: '', frequency: 'Monthly', start: today(), notes: '', due: '' }
   const [start] = useState(initial)
   const [f, setF] = useState(initial)
   const [errors, setErrors] = useState<LoanErrors>({})
@@ -31,12 +33,15 @@ export function LoanForm({ close }: { close: () => void }) {
     if (Object.keys(found).length) return setErrors(found)
     setBusy(true)
     try {
-      await createLoan({
+      const due = !f.plan && f.due ? toDateTime(f.due) : null
+      // An unchanged day keeps the stored value.
+      if (loan) await updateLoan({ ...loan, contactName: f.name.trim(), description: f.what.trim() || null, notes: f.notes.trim() || null, dueDate: f.plan || f.due === loanDay(loan.dueDate) ? loan.dueDate : due })
+      else await createLoan({ dueDate: due,
         contactName: f.name.trim(), description: f.what.trim() || null, principalAmount: principal, interestRate: rate,
         numberOfInstallments: f.plan ? Number(f.count) : null, firstPaymentDate: f.plan ? toDateTime(f.first) : null, paymentFrequency: f.plan ? f.frequency : null,
         startDate: toDateTime(f.start), notes: f.notes.trim() || null,
       })
-      toast.success('Préstamo creado')
+      toast.success(loan ? 'Préstamo actualizado' : 'Préstamo creado')
       await Promise.all([qc.invalidateQueries({ queryKey: keys.loans }), qc.invalidateQueries({ queryKey: keys.calendar })])
       close()
     } catch (e) {
@@ -47,12 +52,13 @@ export function LoanForm({ close }: { close: () => void }) {
   }
 
   return (
-    <Sheet open onOpenChange={o => { if (!o) requestClose() }} onEscapeKeyDown={e => { e.preventDefault(); requestClose() }} title="Nuevo préstamo"
+    <Sheet open onOpenChange={o => { if (!o) requestClose() }} onEscapeKeyDown={e => { e.preventDefault(); requestClose() }} title={loan ? 'Editar préstamo' : 'Nuevo préstamo'}
       footer={<Btn v="primary" disabled={busy} onClick={() => void save()} className="flex-1 sm:flex-none">Guardar</Btn>}>
       {discard}
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save() }}>
         <Field label="¿A quién le prestas?"><Input aria-label="Nombre" autoFocus value={f.name} maxLength={100} onChange={e => set({ name: e.target.value })} invalid={!!errors.name} /><Err>{errors.name}</Err></Field>
         <Field label="¿Para qué? (opcional)"><Input aria-label="Motivo" value={f.what} maxLength={200} onChange={e => set({ what: e.target.value })} /></Field>
+        {!loan && <>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Monto"><MoneyIn aria-label="Monto" value={f.amount} onChange={amount => set({ amount })} invalid={!!errors.amount} /><Err>{errors.amount}</Err></Field>
           <Field label="Interés total"><PctIn value={f.rate} onChange={rate => set({ rate })} invalid={!!errors.rate} /><Err>{errors.rate}</Err></Field>
@@ -70,6 +76,9 @@ export function LoanForm({ close }: { close: () => void }) {
             <Field label="Primera cuota"><Input type="date" aria-label="Primera cuota" value={f.first} onChange={e => set({ first: e.target.value })} /><Err>{errors.first}</Err></Field>
           </div>
         )}
+        </>}
+        {loan && <p className="text-[13px] text-mute">El monto, el interés y las cuotas no se editan aquí.</p>}
+        {!f.plan && <Field label="Vence (opcional)"><Input type="date" aria-label="Vence" value={f.due} onChange={e => set({ due: e.target.value })} invalid={!!errors.due} /><Err>{errors.due}</Err></Field>}
         <Field label="Nota (opcional)"><Input aria-label="Nota" value={f.notes} maxLength={500} onChange={e => set({ notes: e.target.value })} /></Field>
         <Err>{serverError}</Err>
         <button type="submit" hidden />

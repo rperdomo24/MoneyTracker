@@ -79,7 +79,7 @@ describe('Reportes extras', () => {
   it('shows the savings rate and offers a CSV download', async () => {
     wrap()
     expect(await screen.findByText('67%', { selector: '.num' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copiar CSV' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Descargar CSV' })).toBeEnabled()
   })
 
   it('switches to a range, sends the picked categories and hides month-only cards', async () => {

@@ -22,6 +22,10 @@ export function AdjustBalanceSheet({ account, close }: { account: Account; close
   const [busy, setBusy] = useState(false)
   const [requestClose, discard] = useDirtyClose(JSON.stringify(f) !== JSON.stringify(start), close)
 
+  // In cents, so 0.1 + 0.2 style leftovers never show.
+  const typed = parseMoney(f.value)
+  const diff = typed === null ? 0 : (Math.round((credit ? -Number(typed) : Number(typed)) * 100) - Math.round(current * 100)) / 100
+
   async function save() {
     const v = parseMoney(f.value)
     if (v === null) return setError(f.value.trim() ? 'Usa solo números, por ejemplo 100.00' : 'Escribe el saldo')
@@ -46,6 +50,7 @@ export function AdjustBalanceSheet({ account, close }: { account: Account; close
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save() }}>
         <p className="text-[14px] text-mute">{credit ? 'Deuda' : 'Saldo'} actual: <span className="num font-bold text-ink">{money(credit ? Math.max(0, -current) : current)}</span>. Se crea un movimiento de ajuste por la diferencia.</p>
         <Field label={credit ? 'Deuda correcta' : 'Saldo correcto'}><MoneyIn aria-label={credit ? 'Deuda correcta' : 'Saldo correcto'} autoFocus value={f.value} onChange={value => { setF(s => ({ ...s, value })); setError(''); setServerError('') }} invalid={!!error} /><Err>{error}</Err></Field>
+        <p className="text-[14px] text-mute min-h-[21px] -mt-3" role="status">{diff !== 0 && <>Se creará un ajuste de <span className="num font-bold text-ink">{money(diff, { sign: true })}</span>.</>}</p>
         <Field label="Motivo (opcional)"><Input aria-label="Motivo" value={f.reason} maxLength={200} onChange={e => setF(s => ({ ...s, reason: e.target.value }))} /></Field>
         <Err>{serverError}</Err>
         <button type="submit" hidden />

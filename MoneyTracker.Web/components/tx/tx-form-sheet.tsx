@@ -133,7 +133,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
       try { localStorage.setItem(LAST_ACCOUNT, shown.accountId) } catch { /* not persisted in private mode */ }
       await refresh()
       if (!editing) request.onSaved?.()
-      if (another && !editing) { const next = { ...eff, amount: '', merchant: '', notes: '' }; setState(next); setStart(next); setErrors({}) } else close()
+      if (another && !editing) { const next = { ...eff, amount: '', merchant: '', notes: '', title: '' }; setState(next); setStart(next); setErrors({}) } else close()
     } catch (e) {
       setServerError(e instanceof Error ? e.message : 'No se pudo guardar. Inténtalo de nuevo.')
     } finally {
@@ -195,6 +195,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
               <CategoryPick value={shown.categoryId} onChange={id => patchShown({ categoryId: id })} categories={categories.data ?? []} usage={categoryUsage} income={shown.type === 'income'} />
               <Err>{errors.category}</Err>
             </Field>
+            <Field label="Descripción (opcional)"><Input aria-label="Descripción" value={shown.title} onChange={e => patchShown({ title: e.target.value })} maxLength={100} placeholder="Ej. Cena de cumpleaños" /></Field>
             <Field label="Comercio"><MerchantInput value={shown.merchant} onChange={merchant => patchShown({ merchant })} merchants={merchants.data ?? []} /></Field>
           </>
         )}

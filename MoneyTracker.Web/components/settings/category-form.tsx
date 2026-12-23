@@ -1,5 +1,6 @@
 'use client'
 import { useQueryClient } from '@tanstack/react-query'
+import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Btn, Confirm, Err, Field, Input, Select, Seg, Sheet } from '@/components/ui'
@@ -87,6 +88,7 @@ export function CategoryForm({ item, kind, tops, close }: { item?: CategoryNode;
             </Field>
           </>
         )}
+        {!!item?.transactionCount && <Link href={`/movimientos?period=AllTime&cat=${item.id}`} className="self-start text-[14px] font-semibold text-brand2 dark:text-lime">Ver sus movimientos</Link>}
         {item && (
           <div className="flex flex-wrap gap-2">{!system && <Btn size="sm" disabled={busy} onClick={() => setMerging(true)}>Fusionar con otra…</Btn>}<Btn size="sm" disabled={busy} onClick={() => void run(() => setCategoryHidden(item.id!, !item.isHidden), item.isHidden ? 'Categoría visible' : 'Categoría oculta')}>{item.isHidden ? 'Mostrar en las listas' : 'Ocultar de las listas'}</Btn></div>
         )}

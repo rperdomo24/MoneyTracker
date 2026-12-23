@@ -21,7 +21,7 @@ function installmentState(i: Installment): { label: string; tone?: 'pos' | 'warn
   return { label: 'Pendiente' }
 }
 
-export function LoanDetail({ loan, close, onCollect }: { loan: Loan; close: () => void; onCollect: () => void }) {
+export function LoanDetail({ loan, close, onCollect, onEdit }: { loan: Loan; close: () => void; onCollect: () => void; onEdit: () => void }) {
   const qc = useQueryClient()
   const [ask, setAsk] = useState<Ask>(null)
   const pdf = usePdfExport()
@@ -60,7 +60,7 @@ export function LoanDetail({ loan, close, onCollect }: { loan: Loan; close: () =
           <Card className="p-3"><div className="text-mute text-[12px] font-semibold">Cobrado</div><div className="num font-extrabold">{money(loan.totalPaid)}</div></Card>
         </div>
         {loan.overpaymentAmount > 0 && <p className="text-[13px] text-warn">Cobraste {money(loan.overpaymentAmount)} de más.</p>}
-        <p className="text-[13px] text-mute">Prestado el {dateLong(loan.startDate)}{loan.notes ? ` · ${loan.notes}` : ''}</p>
+        <p className="text-[13px] text-mute">Prestado el {dateLong(loan.startDate)}{!loan.installments.length && loan.dueDate ? ` · vence el ${dateLong(loan.dueDate)}` : ''}{loan.notes ? ` · ${loan.notes}` : ''}</p>
         {loan.installments.length > 0 && (
           <section aria-label="Cuotas">
             <h3 className="font-bold mb-2">Cuotas</h3>
@@ -102,6 +102,7 @@ export function LoanDetail({ loan, close, onCollect }: { loan: Loan; close: () =
                 <Btn size="sm" disabled={busy} onClick={() => setAsk('forgive')}>Condonar</Btn>
               </>
             : <Btn size="sm" disabled={busy} onClick={() => void run(() => reopenLoan(loan.id), 'Préstamo reabierto', undefined, true)}>Reabrir</Btn>}
+          <Btn size="sm" disabled={busy} onClick={onEdit}>Editar</Btn>
           <Btn size="sm" disabled={pdf.busy} onClick={() => void pdf.run(() => exportLoanStatementPdf(loan.contactName))}>{pdf.busy ? 'Generando…' : 'Estado de cuenta (PDF)'}</Btn>
           <Btn size="sm" v="danger" disabled={busy} onClick={() => setAsk('delete')}>Eliminar</Btn>
         </div>
