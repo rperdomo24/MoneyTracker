@@ -2,6 +2,7 @@ import { Check } from 'lucide-react'
 import { Amount } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import { fdate, rel, today } from '@/lib/dates'
+import { systemName } from '@/lib/system-names'
 import { collapseTransfers, dayTotals, groupByDay, kindOf, transferLabel, txTime, txTitle } from '@/lib/transactions'
 import { money } from '@/lib/money'
 import type { Transaction } from '@/lib/api/types'
@@ -25,7 +26,7 @@ const subtitle = (t: Transaction, byId: ReadonlyMap<number, Transaction>): strin
   const kind = kindOf(t)
   if (kind === 'adjustment') return `${t.category?.systemCategoryCode?.startsWith('INITIAL_BALANCE') ? 'Saldo inicial' : 'Ajuste'} · no es ingreso ni gasto`
   if (kind === 'transfer') return transferLabel(t, byId)
-  return [t.category?.name, t.account?.name, txTime(t) === '00:00' ? '' : txTime(t)].filter(Boolean).join(' · ')
+  return [systemName(t.category?.name ?? ''), t.account?.name, txTime(t) === '00:00' ? '' : txTime(t)].filter(Boolean).join(' · ')
 }
 
 export function TxRows({ txs, onOpen, selection }: { txs: Transaction[]; onOpen?: (t: Transaction) => void; selection?: Selection }) {

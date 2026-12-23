@@ -92,13 +92,24 @@ describe('Presupuestos', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith('/api/v1/budgets', { body: expect.objectContaining({ categoryId: 1, amount: 300 }) }))
   })
 
-  it('copies to the next month and reports how many were copied', async () => {
-    post.mockImplementation((path: string) => (path.includes('reports') ? ok({ categorySummary: [] }) : ok(1)))
+  it('confirms how many budgets will be copied, and Deshacer removes them', async () => {
+    let copied = false
+    const now = new Date()
+    get.mockImplementation((_: string, o: { params: { query: { month: number } } }) => ok(o.params.query.month === now.getMonth() + 1 || copied ? rows() : [usage(0, 1, 'Comida')]))
+    post.mockImplementation((path: string) => {
+      if (path.includes('reports')) return ok({ categorySummary: [] })
+      copied = true
+      return ok(1)
+    })
+    del.mockReturnValue(ok())
     wrap()
     await userEvent.click(await screen.findByRole('button', { name: 'Copiar al mes siguiente' }))
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('1 presupuesto copiado al mes siguiente'))
-    const sent = post.mock.calls.find(c => !String(c[0]).includes('reports'))![1].body
-    expect(sent.toMonth).toBe(sent.fromMonth === 12 ? 1 : sent.fromMonth + 1)
+    expect(await screen.findByText(/^Copiar 1 presupuesto a /)).toBeInTheDocument()
+    expect(post.mock.calls.some(c => String(c[0]).includes('copy-month'))).toBe(false)
+    await userEvent.click(screen.getByRole('button', { name: 'Copiar' }))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('1 presupuesto copiado', expect.anything()))
+    ;(toastSuccess.mock.calls[0]![1].action.onClick as () => void)()
+    await waitFor(() => expect(del).toHaveBeenCalledWith('/api/v1/budgets/{id}', { params: { path: { id: 5 } } }))
   })
 
   it('lists spent categories that have no budget', async () => {
@@ -109,15 +120,20 @@ describe('Presupuestos', () => {
     expect(screen.getByText('$45.00')).toBeInTheDocument()
   })
 
-  it('moves between months and fortnights', async () => {
+  it('moves between months and shows monthly budgets as half in a fortnight', async () => {
     wrap()
     await screen.findByRole('button', { name: 'Editar presupuesto de Comida' })
     const first = get.mock.calls[0]![1].params.query
     await userEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
     await waitFor(() => expect(get.mock.calls.some(c => c[1].params.query.month !== first.month)).toBe(true))
+    await userEvent.click(screen.getByRole('radio', { name: 'Quincena' }))
     await userEvent.click(screen.getByRole('radio', { name: '1ª quincena' }))
     await waitFor(() => expect(get.mock.calls.some(c => c[1].params.query.halfMonth === 1)).toBe(true))
-    expect(await screen.findByText('No hay presupuestos para esta quincena.')).toBeInTheDocument()
+    expect(await screen.findByText('½ del mensual')).toBeInTheDocument()
+    expect(screen.getByText('$120.00 de $150.00')).toBeInTheDocument()
+    // Editing still edits the monthly amount, not the half shown.
+    await userEvent.click(screen.getByRole('button', { name: 'Editar presupuesto de Comida' }))
+    expect(await screen.findByLabelText('Monto')).toHaveValue('300.00')
   })
 
   it('shows the error with a retry button', async () => {

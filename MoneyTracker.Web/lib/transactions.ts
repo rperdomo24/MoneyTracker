@@ -1,3 +1,4 @@
+import { systemName } from './system-names'
 import type { AmountType } from '@/components/ui'
 import type { Transaction } from './api/types'
 
@@ -14,7 +15,7 @@ export function kindOf(t: Transaction): AmountType {
 // The API already returns local wall-clock time ("2026-12-21T14:30:00"): slice it, never parse it with Date.
 export const txDay = (t: Transaction): string => (t.date ?? '').slice(0, 10)
 export const txTime = (t: Transaction): string => (t.date ?? '').slice(11, 16)
-export const txTitle = (t: Transaction): string => t.merchantName || t.name || t.category?.name || 'Movimiento'
+export const txTitle = (t: Transaction): string => systemName(t.merchantName || t.name || t.category?.name || 'Movimiento')
 
 export type DayGroup = { day: string; items: Transaction[] }
 

@@ -32,7 +32,7 @@ function WalletCard({ a, selected, onClick, style }: { a: Account; selected: boo
       </span>
       <span className="relative mt-auto block">
         <span className="block w-10 h-7 rounded-md bg-gradient-to-br from-[#e9d48a] to-[#b8953e] opacity-90 mb-4" aria-hidden="true" />
-        <span className="flex items-center justify-between text-[12px] text-white/80"><span>Disponible {money(a.availableCredit ?? 0)}</span>{pay ? <span>Pago {fdate(pay)}</span> : null}</span>
+        <span className="flex items-center justify-between text-[12px] text-white/80"><span className="num">Disponible {money(a.availableCredit ?? 0)}</span>{pay ? <span>Pago {fdate(pay)}</span> : null}</span>
         <span className="block h-1 rounded-full bg-white/15 mt-2" role="img" aria-label={`Uso del crédito ${Math.round(use * 100)}%`}><span className={`block h-full rounded-full ${use >= 0.8 ? 'bg-[#ff8f80]' : use >= 0.5 ? 'bg-[#f2b45a]' : 'bg-lime'}`} style={{ width: `${Math.min(100, use * 100)}%` }} /></span>
       </span>
     </button>
@@ -58,7 +58,7 @@ function Detail({ a, benefits, onEdit, onAdjust }: { a: Account; benefits: Benef
         </ul>
       )}
       <div className="flex gap-2">
-        <Btn v="primary" className="flex-1" disabled={!debt} onClick={() => openNew('transfer', undefined, { toAccountId: a.id, amount: debt.toFixed(2) })}>Pagar {money(debt)}</Btn>
+        <Btn v="primary" className="flex-1 num" disabled={!debt} onClick={() => openNew('transfer', undefined, { toAccountId: a.id, amount: debt.toFixed(2) })}>Pagar {money(debt)}</Btn>
         <Link href={`/cuentas/${a.id}`} className="inline-flex items-center gap-1 h-11 px-4 rounded-2xl bg-card shadow-card font-semibold text-[14px]">Movimientos<ChevronRight size={16} aria-hidden="true" /></Link>
       </div>
       <div className="flex gap-2"><Btn size="sm" onClick={onEdit}>Editar</Btn><Btn size="sm" onClick={onAdjust}>Ajustar saldo</Btn></div>

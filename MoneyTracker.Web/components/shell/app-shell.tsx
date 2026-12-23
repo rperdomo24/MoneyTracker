@@ -26,6 +26,9 @@ function ShellBody({ children }: { children: ReactNode }) {
   const [theme] = useTheme()
   const [pinnedRaw, setPinnedRaw] = useLocalPref('mt:pinned', '1')
   const pinned = pinnedRaw !== '0'
+  const [hidden] = useLocalPref('mt:hide-amounts', '0')
+  // On <html> so it also reaches sheets and dialogs, which render outside this tree.
+  useEffect(() => { document.documentElement.classList.toggle('privacy', hidden === '1') }, [hidden])
   const [drawer, setDrawer] = useState(false)
   const [notif, setNotif] = useState(false)
   const [search, setSearch] = useState(false)

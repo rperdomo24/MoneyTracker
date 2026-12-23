@@ -7,7 +7,7 @@ import { api } from '@/lib/api/client'
 import { keys, send, unwrap, useAccounts, useCategories, useMerchants } from '@/lib/api/queries'
 import type { Category, Transaction } from '@/lib/api/types'
 import { cx } from '@/lib/cx'
-import { money } from '@/lib/money'
+import { cleanMoney, money } from '@/lib/money'
 import { useAccountUsage, useCategoryUsage } from '@/lib/api/usage'
 import { kindOf } from '@/lib/transactions'
 import {
@@ -171,7 +171,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
             <span className="sr-only">Monto</span>
             <div className="flex items-baseline justify-center gap-1">
               <span className="text-[28px] font-bold text-mute">$</span>
-              <input autoFocus aria-label="Monto" inputMode="decimal" value={shown.amount} onChange={e => patchShown({ amount: e.target.value })} placeholder="0.00" aria-invalid={!!errors.amount}
+              <input autoFocus aria-label="Monto" inputMode="decimal" value={shown.amount} onChange={e => patchShown({ amount: cleanMoney(e.target.value) })} placeholder="0.00" aria-invalid={!!errors.amount}
                 className="num w-full max-w-[260px] bg-transparent text-center text-[52px] font-extrabold tracking-tight outline-none focus-visible:outline-none placeholder:text-line" />
             </div>
           </label>

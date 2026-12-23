@@ -19,3 +19,13 @@ export function parseMoney(input: string): string | null {
   if (!/^\d+$/.test(whole)) return null
   return `${whole.replace(/^0+(?=\d)/, '')}.${(m[2] ?? '').padEnd(2, '0')}`
 }
+
+// What a money field accepts while typing: digits and one decimal point (a comma becomes a point), two decimals.
+export function cleanMoney(raw: string): string {
+  let s = raw.replace(/[^\d.,]/g, '')
+  // Grouped amounts can only arrive pasted.
+  if (/^\d{1,3}(,\d{3})+\.\d*$/.test(s)) s = s.replace(/,/g, '')
+  else if (/^\d{1,3}(\.\d{3})+,\d*$/.test(s)) s = s.replace(/\./g, '')
+  const [whole, ...rest] = s.replace(/,/g, '.').split('.')
+  return rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole!
+}

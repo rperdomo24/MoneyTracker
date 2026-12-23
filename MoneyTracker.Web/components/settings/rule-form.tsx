@@ -8,6 +8,7 @@ import { useDirtyClose } from '@/components/tx/use-dirty-close'
 import { createRule, deleteRule, updateRule, type ActionType, type Rule, type RuleField } from '@/lib/api/rules'
 import { keys, useCategories, useMerchants } from '@/lib/api/queries'
 import { ACTIONS, defaultOperator, FIELDS, fromRule, operatorsFor, toActions, toConditions, validateRule, type RuleDraft, type RuleErrors } from '@/lib/rules'
+import { systemName } from '@/lib/system-names'
 
 const EMPTY: RuleDraft = { name: '', applyToHistorical: true, conditions: [{ field: 'Name', operator: 'Contains', value: '' }], actions: [{ actionType: 'SetCategory', categoryId: '', merchantId: '', text: '' }] }
 
@@ -23,7 +24,11 @@ export function RuleForm({ rule, nextOrder, close }: { rule?: Rule; nextOrder: n
   const [asking, setAsking] = useState(false)
   const set = (patch: Partial<RuleDraft>) => { setD(s => ({ ...s, ...patch })); setErrors({}); setServerError('') }
   const [requestClose, discard] = useDirtyClose(JSON.stringify(d) !== JSON.stringify(start), close)
-  const cats = (categories.data ?? []).filter(c => !c.isHidden && c.type !== 'Transfer').sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'es'))
+  // shortcut: one "Sin categoría" (the expense one, unless the rule already uses the other); a condition on it misses uncategorized income.
+  const used = new Set([...start.conditions.map(c => c.value), ...start.actions.map(a => a.categoryId)])
+  const spare = (c: { id?: number; name?: string | null; type?: string }) => systemName(c.name ?? '') === 'Sin categoría' && c.type === 'Income' && !used.has(String(c.id))
+  const cats = (categories.data ?? []).filter(c => !c.isHidden && c.type !== 'Transfer' && (!c.isSystem || systemName(c.name ?? '') === 'Sin categoría') && !spare(c))
+    .map(c => ({ ...c, name: systemName(c.name ?? '') })).sort((a, b) => a.name.localeCompare(b.name, 'es'))
   const mers = (merchants.data ?? []).filter(m => !m.isHidden).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'es'))
   const setCond = (i: number, patch: Partial<RuleDraft['conditions'][number]>) => set({ conditions: d.conditions.map((c, j) => (j === i ? { ...c, ...patch } : c)) })
   const setAct = (i: number, patch: Partial<RuleDraft['actions'][number]>) => set({ actions: d.actions.map((a, j) => (j === i ? { ...a, ...patch } : a)) })

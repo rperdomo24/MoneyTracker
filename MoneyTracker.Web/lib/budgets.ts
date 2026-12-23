@@ -27,10 +27,17 @@ export const monthLabel = (year: number, month: number): string => {
 }
 
 // The monthly endpoint returns every category; a row has a budget only when its id is set.
-// A fortnight view lists only budgets made for that fortnight: a monthly amount compared with half a month of spending would mislead.
+// A fortnight view lists its own budgets plus half of each monthly one, against that fortnight's spending.
 export function visibleBudgets(rows: BudgetUsage[], half: Half): BudgetUsage[] {
-  const want = half === 1 ? 'FirstOnly' : half === 2 ? 'SecondOnly' : null
-  return rows.filter(r => r.budget.id > 0 && (want === null || r.budget.paycheckPeriod === want))
+  const budgeted = rows.filter(r => r.budget.id > 0)
+  if (!half) return budgeted
+  const want = half === 1 ? 'FirstOnly' : 'SecondOnly'
+  return budgeted.flatMap(r => {
+    if (r.budget.paycheckPeriod === want) return [r]
+    if (r.budget.paycheckPeriod !== 'Both') return []
+    const amount = Math.round(r.budget.amount * 50) / 100
+    return [{ ...r, budget: { ...r.budget, amount }, remaining: amount - r.used, halved: true }]
+  })
 }
 
 // A child that a parent budget already covers (includeChildren) must not be added to the totals twice.

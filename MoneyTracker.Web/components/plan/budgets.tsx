@@ -3,8 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Async, Avatar, Bar, Btn, Card, IconBtn, Pill, Ring, Seg } from '@/components/ui'
-import { copyBudgets, useBudgets, type BudgetUsage } from '@/lib/api/budgets'
+import { Async, Avatar, Bar, Btn, Card, Confirm, IconBtn, Pill, Ring, Seg } from '@/components/ui'
+import { copyBudgets, deleteBudget, getBudgets, useBudgets, type BudgetUsage } from '@/lib/api/budgets'
 import { useMonthlyReport } from '@/lib/api/reports'
 import { CATEGORY_ICONS, FALLBACK_CATEGORY_ICON } from '@/lib/api/icons'
 import { keys } from '@/lib/api/queries'
@@ -13,7 +13,8 @@ import { today } from '@/lib/dates'
 import { money } from '@/lib/money'
 import { BudgetForm } from './budget-form'
 
-const PERIODS = [['0', 'Mes'], ['1', '1ª quincena'], ['2', '2ª quincena']] as const
+const VIEWS = [['month', 'Mes'], ['fortnight', 'Quincena']] as const
+const HALVES = [['1', '1ª quincena'], ['2', '2ª quincena']] as const
 const PAYCHECK_CHIP = { FirstOnly: '1ª quincena', SecondOnly: '2ª quincena' } as const
 
 type FormState = { editing?: BudgetUsage } | null
@@ -41,9 +42,10 @@ function BudgetCard({ r, elapsed, daily, onOpen }: { r: BudgetUsage; elapsed: nu
         {!income && daily !== null && <div className="mt-3"><Pill>{money(daily)} por día</Pill></div>}
         <Bar value={st.ratio} marker={elapsed} tone={st.tone} className="mt-4" label={`${pct}% ${income ? 'recibido' : 'gastado'}, ${Math.round(elapsed * 100)}% del período`} />
         <div className="flex justify-between mt-2 text-[13px] text-mute num"><span>{pct}%</span><span>{note}</span></div>
-        {(r.budget.paycheckPeriod !== 'Both' || r.budget.includeChildren || r.budget.rolloverEnabled) && (
+        {(r.halved || r.budget.paycheckPeriod !== 'Both' || r.budget.includeChildren || r.budget.rolloverEnabled) && (
           <div className="flex flex-wrap gap-1.5 mt-3">
             {r.budget.paycheckPeriod !== 'Both' && <Pill>{PAYCHECK_CHIP[r.budget.paycheckPeriod]}</Pill>}
+            {r.halved && <Pill>½ del mensual</Pill>}
             {r.budget.includeChildren && <Pill>Con subcategorías</Pill>}
             {r.budget.rolloverEnabled && <Pill>Arrastra el saldo</Pill>}
           </div>
@@ -58,8 +60,11 @@ export function Presupuestos() {
   const now = today()
   const [ym, setYm] = useState(() => ({ year: Number(now.slice(0, 4)), month: Number(now.slice(5, 7)) }))
   const [half, setHalf] = useState<Half>(0)
+  const currentHalf: Half = Number(now.slice(8, 10)) <= 15 ? 1 : 2
   const [form, setForm] = useState<FormState>(null)
   const [copying, setCopying] = useState(false)
+  // Categories the copy would add, asked before confirming.
+  const [pending, setPending] = useState<{ from: typeof ym; to: typeof ym; categories: number[] } | null>(null)
   const query = useBudgets(ym.year, ym.month, half)
   // The form needs every category (also those without a budget), whatever the fortnight filter shows.
   const allMonth = useBudgets(ym.year, ym.month, 0)
@@ -68,12 +73,40 @@ export function Presupuestos() {
   const elapsed = timeElapsed(periodRange(ym.year, ym.month, half), now)
   const go = (delta: number) => setYm(m => shiftMonth(m.year, m.month, delta))
 
-  async function copy() {
+  async function askCopy() {
     setCopying(true)
     try {
-      const n = await copyBudgets(ym, shiftMonth(ym.year, ym.month, 1))
+      const to = shiftMonth(ym.year, ym.month, 1)
+      const [from, there] = await Promise.all([getBudgets(ym.year, ym.month), getBudgets(to.year, to.month)])
+      const taken = new Set(there.filter(r => r.budget.id > 0).map(r => r.budget.categoryId))
+      const categories = from.filter(r => r.budget.id > 0 && !taken.has(r.budget.categoryId)).map(r => r.budget.categoryId)
+      if (categories.length) setPending({ from: ym, to, categories })
+      else toast.info('El mes siguiente ya tiene esos presupuestos')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo copiar.')
+    } finally {
+      setCopying(false)
+    }
+  }
+
+  async function undo(to: typeof ym, categories: number[]) {
+    try {
+      const rows = await getBudgets(to.year, to.month)
+      await Promise.all(rows.filter(r => r.budget.id > 0 && categories.includes(r.budget.categoryId)).map(r => deleteBudget(r.budget.id)))
+      toast.success('Copia deshecha')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo deshacer.')
+    } finally {
       await qc.invalidateQueries({ queryKey: keys.budgets })
-      toast.success(n ? `${n} ${n === 1 ? 'presupuesto copiado' : 'presupuestos copiados'} al mes siguiente` : 'El mes siguiente ya tiene esos presupuestos')
+    }
+  }
+
+  async function copy({ from, to, categories }: NonNullable<typeof pending>) {
+    setCopying(true)
+    try {
+      const n = await copyBudgets(from, to)
+      await qc.invalidateQueries({ queryKey: keys.budgets })
+      toast.success(`${n} ${n === 1 ? 'presupuesto copiado' : 'presupuestos copiados'}`, { duration: 10_000, action: { label: 'Deshacer', onClick: () => void undo(to, categories) } })
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo copiar.')
     } finally {
@@ -84,9 +117,12 @@ export function Presupuestos() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <Seg value={String(half) as '0' | '1' | '2'} onChange={v => setHalf(Number(v) as Half)} options={PERIODS} />
+        <div className="flex flex-wrap gap-2">
+          <Seg value={half ? 'fortnight' : 'month'} onChange={v => setHalf(v === 'month' ? 0 : currentHalf)} options={VIEWS} />
+          {half !== 0 && <Seg value={String(half) as '1' | '2'} onChange={v => setHalf(Number(v) as Half)} options={HALVES} />}
+        </div>
         <div className="flex gap-2">
-          <Btn size="sm" disabled={copying} onClick={() => void copy()}>Copiar al mes siguiente</Btn>
+          <Btn size="sm" disabled={copying} onClick={() => void askCopy()}>Copiar al mes siguiente</Btn>
           <Btn size="sm" v="primary" disabled={!allMonth.data} onClick={() => setForm({})}><Plus size={15} />Presupuesto</Btn>
         </div>
       </div>
@@ -108,6 +144,7 @@ export function Presupuestos() {
             )
           }
           const sum = summarize(rows)
+          const pace = perDay(sum.remaining, periodRange(ym.year, ym.month, half), now)
           return (
             <>
               <Card className="p-6 grid sm:grid-cols-[auto_1fr] gap-6 items-center">
@@ -115,11 +152,11 @@ export function Presupuestos() {
                 <div>
                   <div className="text-mute font-semibold text-[14px]">{sum.remaining >= 0 ? 'Te quedan' : 'Te pasaste por'}</div>
                   <div className="num text-[34px] font-extrabold tracking-tight">{money(Math.abs(sum.remaining))}</div>
-                  <div className="text-mute text-[14px]">de {money(sum.budgeted)} · {Math.round(elapsed * 100)}% del período</div>
+                  <div className="text-mute text-[14px]">de {money(sum.budgeted)} · {Math.round(elapsed * 100)}% del período{pace !== null && <> · <span className="num">{money(pace)}</span> por día</>}</div>
                 </div>
               </Card>
               <div className="grid sm:grid-cols-2 gap-4">
-                {rows.map(r => <BudgetCard key={r.budget.id} r={r} elapsed={elapsed} daily={perDay(r.budget.amount - r.used, periodRange(ym.year, ym.month, half), now)} onOpen={() => setForm({ editing: r })} />)}
+                {rows.map(r => <BudgetCard key={r.budget.id} r={r} elapsed={elapsed} daily={perDay(r.budget.amount - r.used, periodRange(ym.year, ym.month, half), now)} onOpen={() => setForm({ editing: allMonth.data?.find(x => x.budget.id === r.budget.id) ?? r })} />)}
               </div>
             </>
           )
@@ -135,6 +172,9 @@ export function Presupuestos() {
         </Card>
       )}
 
+      <Confirm open={!!pending} onOpenChange={o => !o && setPending(null)} ok="Copiar" cancel="Cancelar"
+        title={pending ? `Copiar ${pending.categories.length} ${pending.categories.length === 1 ? 'presupuesto' : 'presupuestos'} a ${monthLabel(pending.to.year, pending.to.month).toLowerCase().replace(' de ', ' ')}` : ''}
+        body="Los presupuestos que ese mes ya tiene no se cambian." onOk={() => { if (pending) void copy(pending) }} />
       {form && allMonth.data && <BudgetForm key={form.editing?.budget.id ?? 'new'} year={ym.year} month={ym.month} rows={allMonth.data} editing={form.editing} close={() => setForm(null)} />}
     </div>
   )

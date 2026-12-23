@@ -35,10 +35,14 @@ describe('months', () => {
 
 describe('visibleBudgets', () => {
   const rows = [row({ id: 0, categoryId: 9 }), row({ id: 1, categoryId: 1 }), row({ id: 2, categoryId: 2, paycheck: 'FirstOnly' }), row({ id: 3, categoryId: 3, paycheck: 'SecondOnly' })]
-  it('drops categories without a budget and, in a fortnight, budgets for other periods', () => {
+  it('drops categories without a budget and, in a fortnight, the other fortnight', () => {
     expect(visibleBudgets(rows, 0).map(r => r.budget.id)).toEqual([1, 2, 3])
-    expect(visibleBudgets(rows, 1).map(r => r.budget.id)).toEqual([2])
-    expect(visibleBudgets(rows, 2).map(r => r.budget.id)).toEqual([3])
+    expect(visibleBudgets(rows, 1).map(r => r.budget.id)).toEqual([1, 2])
+    expect(visibleBudgets(rows, 2).map(r => r.budget.id)).toEqual([1, 3])
+  })
+  it('counts a monthly budget as half in a fortnight', () => {
+    const [half] = visibleBudgets([row({ amount: 101, used: 20 })], 1)
+    expect(half).toMatchObject({ halved: true, remaining: 30.5, budget: { amount: 50.5 } })
   })
 })
 
@@ -96,14 +100,14 @@ describe('budgetView', () => {
     ({ budget: { id, categoryId: id, amount, paycheckPeriod, includeChildren: false }, category: { id, name, type: 'Expense', parentId: null, color: '#111' }, used }) as unknown as BudgetUsage
   const all = [r(1, 'Comida', 300, 120, 'FirstOnly'), r(2, 'Taxi', 100, 130, 'FirstOnly'), r(3, 'Renta', 500, 500, 'SecondOnly'), r(4, 'Luz', 80, 10, 'Both')]
 
-  it('keeps only the budgets of that fortnight, totals them and sorts by spending', () => {
+  it('takes that fortnight budgets plus half of the monthly ones, sorted by spending', () => {
     const v = budgetView(all, 1, '2026-12-10')!
-    expect(v.rows.map(x => x.name)).toEqual(['Taxi', 'Comida'])
-    expect([v.budgeted, v.used, v.left]).toEqual([400, 250, 150])
+    expect(v.rows.map(x => x.name)).toEqual(['Taxi', 'Comida', 'Luz'])
+    expect([v.budgeted, v.used, v.left]).toEqual([440, 260, 180])
     expect(v.daysLeft).toBe(6)
     expect(v.time).toBeCloseTo(10 / 15)
   })
   it('is null when the fortnight has no budgets', () => {
-    expect(budgetView([r(4, 'Luz', 80, 10, 'Both')], 2, '2026-12-20')).toBeNull()
+    expect(budgetView([r(1, 'Comida', 300, 120, 'FirstOnly')], 2, '2026-12-20')).toBeNull()
   })
 })

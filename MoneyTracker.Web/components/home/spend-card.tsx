@@ -3,6 +3,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import { Bar, Card } from '@/components/ui'
 import type { DashboardWidgets } from '@/lib/api/dashboard'
 import { money } from '@/lib/money'
+import { systemName } from '@/lib/system-names'
 
 const mask = (hide: boolean, v: string) => (hide ? '••••' : v)
 
@@ -40,8 +41,8 @@ export function SpendCard({ w, hide, className }: { w: DashboardWidgets; hide: b
         <ul className="mt-5 space-y-3">
           {top.map(c => (
             <li key={c.categoryId}>
-              <div className="flex justify-between text-[14px]"><span className="font-semibold truncate">{c.categoryName}</span><span className="num text-mute">{mask(hide, money(c.amount))} · {Math.round(c.percentage)}%</span></div>
-              <Bar value={c.percentage / 100} className="mt-1.5" label={`${c.categoryName} ${Math.round(c.percentage)}%`} />
+              <div className="flex justify-between text-[14px]"><span className="font-semibold truncate">{systemName(c.categoryName)}</span><span className="num text-mute">{mask(hide, money(c.amount))} · {Math.round(c.percentage)}%</span></div>
+              <Bar value={c.percentage / 100} className="mt-1.5" label={`${systemName(c.categoryName)} ${Math.round(c.percentage)}%`} />
             </li>
           ))}
         </ul>

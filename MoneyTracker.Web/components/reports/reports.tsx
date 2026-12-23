@@ -3,6 +3,7 @@ import { Check, ChevronLeft, ChevronRight, Copy, RefreshCw, Sparkles } from 'luc
 import { useMemo, useState } from 'react'
 import { Bar as RBar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Async, Btn, Card, IconBtn, Input, Seg } from '@/components/ui'
+import { Markdown } from '@/components/ui/markdown'
 import { cardSkin } from '@/lib/accounts'
 import { useAnalyze, useCachedAnalysis, useReport, type CardRow, type CategoryRow, type Period, type Report } from '@/lib/api/reports'
 import { useAccounts, useCategories } from '@/lib/api/queries'
@@ -11,12 +12,13 @@ import { addDays, today } from '@/lib/dates'
 import { cx } from '@/lib/cx'
 import { money } from '@/lib/money'
 import { percent, savingsRate, toCsv, topCategoryByCard } from '@/lib/reports'
+import { systemName } from '@/lib/system-names'
 
 const FALLBACK = '#64748b'
 const movs = (n: number) => `${n} ${n === 1 ? 'movimiento' : 'movimientos'}`
 
 function CategoryChart({ rows }: { rows: CategoryRow[] }) {
-  const data = [...rows].sort((a, b) => Math.abs(b.totalSpent) - Math.abs(a.totalSpent)).map(r => ({ k: r.categoryName, v: Math.abs(r.totalSpent), c: r.color || FALLBACK }))
+  const data = [...rows].sort((a, b) => Math.abs(b.totalSpent) - Math.abs(a.totalSpent)).map(r => ({ k: systemName(r.categoryName), v: Math.abs(r.totalSpent), c: r.color || FALLBACK }))
   return (
     <div style={{ height: data.length * 44 }} role="img" aria-label={data.map(d => `${d.k}: ${money(d.v)}`).join(', ')}>
       <ResponsiveContainer width="99%" height="100%">
@@ -70,7 +72,7 @@ function Analysis({ period, report }: { period: Period; report: Report }) {
         </Btn>
       </div>
       {analyze.isError && <p role="alert" className="text-neg text-[13px] font-semibold mb-3">{analyze.error.message}</p>}
-      {text ? <p className="text-[14px] whitespace-pre-line">{text}</p> : <p className="text-mute text-[14px]">Un resumen en lenguaje sencillo, en dólares y con tus categorías.</p>}
+      {text ? <Markdown text={text} /> : <p className="text-mute text-[14px]">Un resumen en lenguaje sencillo, en dólares y con tus categorías.</p>}
     </Card>
   )
 }
@@ -127,7 +129,7 @@ function Content({ period, report: r }: { period: Period; report: Report }) {
               <ul className="flex flex-col gap-4">
                 {merchants.map(m => (
                   <li key={m.merchantName} className="flex items-center justify-between gap-3">
-                    <div className="min-w-0"><div className="font-semibold truncate">{m.merchantName}</div><div className="text-mute text-[12px] truncate">{[m.topCategory, movs(m.transactionCount)].filter(Boolean).join(' · ')}</div></div>
+                    <div className="min-w-0"><div className="font-semibold truncate">{m.merchantName}</div><div className="text-mute text-[12px] truncate">{[m.topCategory && systemName(m.topCategory), movs(m.transactionCount)].filter(Boolean).join(' · ')}</div></div>
                     <div className="num font-bold">{money(Math.abs(m.totalSpent))}</div>
                   </li>
                 ))}
@@ -140,7 +142,7 @@ function Content({ period, report: r }: { period: Period; report: Report }) {
               <ul className="flex flex-col gap-3">
                 {[...r.incomeCategorySummary].sort((a, b) => Math.abs(b.totalSpent) - Math.abs(a.totalSpent)).map(c => (
                   <li key={c.categoryName} className="flex items-baseline justify-between gap-3 text-[14px]">
-                    <span className="font-semibold truncate">{c.categoryName}</span>
+                    <span className="font-semibold truncate">{systemName(c.categoryName)}</span>
                     <span className="num font-bold text-pos">{money(Math.abs(c.totalSpent))} <span className="text-mute font-semibold">· {percent(c.totalSpent, s.totalIncome)}</span></span>
                   </li>
                 ))}
@@ -173,7 +175,7 @@ export function Reportes() {
   const validRange = !!from && !!to && from <= to
   const period: Period = mode === 'month' ? { kind: 'month', ...ym } : { kind: 'range', from, to, categories: cats }
   const query = useReport(period, mode === 'month' || validRange)
-  const names = useMemo(() => [...new Set((categories.data ?? []).filter(c => !c.isHidden && c.name).map(c => c.name as string))].sort((a, b) => a.localeCompare(b, 'es')), [categories.data])
+  const names = useMemo(() => [...new Set((categories.data ?? []).filter(c => !c.isHidden && c.name && (!c.isSystem || systemName(c.name) === 'Sin categoría')).map(c => c.name as string))].sort((a, b) => a.localeCompare(b, 'es')), [categories.data])
   const toggle = (n: string) => setCats(c => (c.includes(n) ? c.filter(x => x !== n) : [...c, n]))
 
   const copy = async () => {
@@ -206,7 +208,7 @@ export function Reportes() {
       </div>
       {mode === 'range' && names.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {names.map(n => <button key={n} type="button" onClick={() => toggle(n)} aria-pressed={cats.includes(n)} className={cx('h-8 px-3 rounded-full text-[13px] font-semibold', cats.includes(n) ? 'bg-brand text-white' : 'bg-card shadow-card')}>{n}</button>)}
+          {names.map(n => <button key={n} type="button" onClick={() => toggle(n)} aria-pressed={cats.includes(n)} className={cx('h-8 px-3 rounded-full text-[13px] font-semibold', cats.includes(n) ? 'bg-brand text-white' : 'bg-card shadow-card')}>{systemName(n)}</button>)}
           {cats.length > 0 && <button type="button" onClick={() => setCats([])} className="text-[13px] font-semibold text-brand2 px-2">Todas</button>}
         </div>
       )}

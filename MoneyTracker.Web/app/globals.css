@@ -7,6 +7,9 @@ html,body{background:rgb(var(--bg));color:rgb(var(--ink))}
 @layer base{.grid>*{min-width:0}}
 body{font-family:var(--font-jakarta),system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 .num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+/* Privacy eye: amounts carry .num; charts lose their value labels and tooltips. */
+.privacy .num:not(input){filter:blur(7px);user-select:none}
+.privacy .recharts-label-list,.privacy .recharts-tooltip-wrapper{display:none}
 *:focus-visible{outline:2px solid rgb(var(--lime));outline-offset:2px;border-radius:12px}
 .no-sb::-webkit-scrollbar{display:none}.no-sb{scrollbar-width:none}
 @keyframes sheetIn{from{transform:translateX(100%)}to{transform:none}}@keyframes upIn{from{transform:translateY(100%)}to{transform:none}}@keyframes fade{from{opacity:0}to{opacity:1}}

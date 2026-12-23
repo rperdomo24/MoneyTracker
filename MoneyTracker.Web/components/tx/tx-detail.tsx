@@ -5,6 +5,7 @@ import { Amount, Btn, Card, Pill, Sheet } from '@/components/ui'
 import type { Transaction } from '@/lib/api/types'
 import { fdate } from '@/lib/dates'
 import { isOutgoing, kindOf, txDay, txTitle } from '@/lib/transactions'
+import { systemName } from '@/lib/system-names'
 import { TxIcon } from './tx-icon'
 import { useTxActions } from './use-tx-actions'
 
@@ -15,7 +16,7 @@ export function TxDetailSheet({ tx, close, onEdit }: { tx: Transaction; close: (
   const kind = kindOf(tx)
   const rows = [
     [kind === 'transfer' ? (isOutgoing(tx) ? 'Desde' : 'Hacia') : 'Cuenta', tx.account?.name],
-    kind === 'expense' || kind === 'income' ? ['Categoría', tx.category?.name] : null,
+    kind === 'expense' || kind === 'income' ? ['Categoría', tx.category?.name && systemName(tx.category.name)] : null,
     ['Nota', tx.description],
   ].filter((r): r is [string, string] => !!r && !!r[1])
   async function act(task: () => Promise<boolean>) {
