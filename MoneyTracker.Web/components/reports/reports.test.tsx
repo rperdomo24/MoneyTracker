@@ -27,12 +27,14 @@ const report = {
 
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Reportes /></QueryClientProvider>)
 
+let admin = true
 beforeEach(() => {
+  admin = true
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 15, 10) })
   post.mockReset()
   get.mockReset()
   post.mockImplementation(() => ok(report))
-  get.mockImplementation((path: string) => (path === '/api/v1/accounts' ? ok([{ id: 1, name: 'Visa', color: '#1d3fd1' }]) : path === '/api/v1/categories/flat' ? ok([{ id: 1, name: 'Comida' }, { id: 2, name: 'Ocio' }]) : fail('Sin análisis')))
+  get.mockImplementation((path: string) => (path === '/api/v1/profile' ? Promise.resolve({ response: Response.json({ canManageFeatures: admin }) }) : path === '/api/v1/accounts' ? ok([{ id: 1, name: 'Visa', color: '#1d3fd1' }]) : path === '/api/v1/categories/flat' ? ok([{ id: 1, name: 'Comida' }, { id: 2, name: 'Ocio' }]) : fail('Sin análisis')))
 })
 afterEach(() => vi.useRealTimers())
 
@@ -52,6 +54,13 @@ describe('Reportes', () => {
     expect(screen.getByText('Paga el súper con Visa Oro')).toBeInTheDocument()
     expect(within(screen.getByText('Comercios principales').closest('div')!).getByText('Super')).toBeInTheDocument()
     expect(post).toHaveBeenCalledWith('/api/v1/reports/monthly', { body: { year: 2026, month: 12 } })
+  })
+
+  it('hides the AI analysis from everyone but the admin', async () => {
+    admin = false
+    wrap()
+    await screen.findByText('+$3,000.00')
+    expect(screen.queryByText('Análisis con IA')).not.toBeInTheDocument()
   })
 
   it('changes month', async () => {

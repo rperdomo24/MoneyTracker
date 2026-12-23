@@ -48,6 +48,16 @@ namespace MoneyTracker.Tests.Services
         }
 
         [Fact]
+        public async Task AiAnalysis_IsClosedToBasic_UntilAnAdminTurnsItOn()
+        {
+            (await As(_member).GetMineAsync()).Data!.Features.Should().NotContain(AppFeatures.AiAnalysis);
+
+            (await As(_owner).SetAsync(_member.Id, AppFeatures.AiAnalysis, true)).Success.Should().BeTrue();
+
+            (await As(_member).GetMineAsync()).Data!.Features.Should().Contain(AppFeatures.AiAnalysis);
+        }
+
+        [Fact]
         public async Task GetMineAsync_AdminHasEverything_BasicStartsWithNoExtras()
         {
             var admin = (await As(_owner).GetMineAsync()).Data!;

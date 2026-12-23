@@ -23,6 +23,8 @@ namespace MoneyTracker.Application.Common
         public const string SmsImport = "sms_import";
         public const string EmailImport = "email_import";
 
-        public static readonly IReadOnlyList<AppFeature> All = [new(SmsImport), new(EmailImport)];
+        public const string AiAnalysis = "ai_analysis";
+
+        public static readonly IReadOnlyList<AppFeature> All = [new(SmsImport), new(EmailImport), new(AiAnalysis)];
     }
 }

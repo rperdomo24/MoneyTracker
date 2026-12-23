@@ -4,7 +4,7 @@ import { api } from './client'
 
 // The profile response has no OpenAPI schema yet, so it is typed by hand.
 export type Profile = { displayName?: string | null; email?: string | null; twoFactorEnabled?: boolean; avatarDataUrl?: string | null; features?: Feature[]; canManageFeatures?: boolean }
-export type Feature = 'sms_import' | 'email_import'
+export type Feature = 'sms_import' | 'email_import' | 'ai_analysis'
 
 // Only decides what to draw. The API checks the grant again on every request.
 export const useHasFeature = (feature: Feature) => !!useProfile().data?.features?.includes(feature)

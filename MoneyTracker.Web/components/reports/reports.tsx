@@ -8,6 +8,7 @@ import { cardSkin } from '@/lib/accounts'
 import { useAnalyze, useCachedAnalysis, useReport, type CardRow, type CategoryRow, type Period, type Report } from '@/lib/api/reports'
 import { useAccounts, useCategories } from '@/lib/api/queries'
 import { useBudgets } from '@/lib/api/budgets'
+import { useProfile } from '@/lib/api/use-profile'
 import { monthLabel, shiftMonth, stateOf, visibleBudgets } from '@/lib/budgets'
 import { addDays, fdate, today } from '@/lib/dates'
 import { cx } from '@/lib/cx'
@@ -60,6 +61,7 @@ function CardList({ cards, report, colors }: { cards: CardRow[]; report: Report;
   )
 }
 
+// Each analysis costs money: the admin, or whoever the admin switched it on for.
 function Analysis({ period, report }: { period: Period; report: Report }) {
   const cached = useCachedAnalysis(period)
   const analyze = useAnalyze(period)
@@ -99,6 +101,9 @@ function BudgetStatus({ year, month }: { year: number; month: number }) {
 }
 
 function Content({ period, report: r }: { period: Period; report: Report }) {
+  // The admin check keeps the card while the API is still older than the feature.
+  const profile = useProfile().data
+  const canAnalyze = !!(profile?.canManageFeatures || profile?.features?.includes('ai_analysis'))
   const accounts = useAccounts()
   const colors = useMemo(() => new Map((accounts.data ?? []).map(a => [a.id ?? 0, a.color ?? null] as const)), [accounts.data])
   const s = r.summary
@@ -143,7 +148,7 @@ function Content({ period, report: r }: { period: Period; report: Report }) {
             </ul>
           </Card>
         )}
-        <Analysis period={period} report={r} />
+        {canAnalyze && <Analysis period={period} report={r} />}
         {period.kind === 'month' && <BudgetStatus year={period.year} month={period.month} />}
         {r.transactions.length > 0 && <TxTable txs={r.transactions} />}
       </div>

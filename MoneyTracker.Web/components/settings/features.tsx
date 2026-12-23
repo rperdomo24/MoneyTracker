@@ -7,7 +7,7 @@ import { send, unwrapAs } from '@/lib/api/queries'
 import type { Feature } from '@/lib/api/use-profile'
 
 type UserFeatures = { userId: string; email: string; role: 'Admin' | 'Basic'; features: Feature[] }
-const FEATURES: readonly (readonly [Feature, string])[] = [['sms_import', 'Pegar SMS'], ['email_import', 'Importar desde Gmail']]
+const FEATURES: readonly (readonly [Feature, string])[] = [['sms_import', 'Pegar SMS'], ['email_import', 'Importar desde Gmail'], ['ai_analysis', 'Análisis con IA']]
 
 export function Funciones() {
   const qc = useQueryClient()
@@ -28,8 +28,11 @@ export function Funciones() {
               <div className="flex items-center gap-2"><p className="font-semibold text-[14px] break-all">{u.email}</p><Pill>{u.role}</Pill></div>
               <div className="flex flex-wrap gap-x-6 gap-y-2">
                 {FEATURES.map(([key, label]) => (
-                  <Switch key={key} label={label} checked={u.features.includes(key)} disabled={u.role === 'Admin' || toggle.isPending}
-                    onChange={() => toggle.mutate({ userId: u.userId, feature: key, enabled: !u.features.includes(key) })} />
+                  <label key={key} className="flex items-center gap-2 text-[14px]">
+                    <Switch label={label} checked={u.features.includes(key)} disabled={u.role === 'Admin' || toggle.isPending}
+                      onChange={() => toggle.mutate({ userId: u.userId, feature: key, enabled: !u.features.includes(key) })} />
+                    {label}
+                  </label>
                 ))}
               </div>
             </li>

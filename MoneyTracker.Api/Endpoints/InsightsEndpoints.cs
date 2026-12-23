@@ -31,10 +31,12 @@ public static class InsightsEndpoints
 
         g.MapPost("/monthly", async (MonthlyReportFilterDto filter, IReportService s) => (await s.GetMonthlyReportAsync(filter)).ToHttp());
         g.MapPost("/range", async (DateRangeReportFilterDto filter, IReportService s) => (await s.GetRangeReportAsync(filter)).ToHttp());
-        g.MapPost("/monthly/ai-analysis", async (AiAnalysisRequest<MonthlyReportDto> r, IReportService s) => (await s.GetAiAnalysisAsync(r.Report, r.ForceRefresh)).ToHttp()).RequireRateLimiting("costly");
-        g.MapGet("/monthly/ai-analysis", async (int year, int month, IReportService s) => (await s.GetCachedAiAnalysisAsync(year, month)).ToHttp());
-        g.MapPost("/range/ai-analysis", async (AiAnalysisRequest<DateRangeReportDto> r, IReportService s) => (await s.GetRangeAiAnalysisAsync(r.Report, r.ForceRefresh)).ToHttp()).RequireRateLimiting("costly");
-        g.MapGet("/range/ai-analysis", async (DateOnly from, DateOnly to, IReportService s) => (await s.GetCachedRangeAiAnalysisAsync(from, to)).ToHttp());
+        // Every analysis is a paid model call: closed unless the user has the feature.
+        var ai = g.MapGroup("").RequireFeature(AppFeatures.AiAnalysis);
+        ai.MapPost("/monthly/ai-analysis", async (AiAnalysisRequest<MonthlyReportDto> r, IReportService s) => (await s.GetAiAnalysisAsync(r.Report, r.ForceRefresh)).ToHttp()).RequireRateLimiting("costly");
+        ai.MapGet("/monthly/ai-analysis", async (int year, int month, IReportService s) => (await s.GetCachedAiAnalysisAsync(year, month)).ToHttp());
+        ai.MapPost("/range/ai-analysis", async (AiAnalysisRequest<DateRangeReportDto> r, IReportService s) => (await s.GetRangeAiAnalysisAsync(r.Report, r.ForceRefresh)).ToHttp()).RequireRateLimiting("costly");
+        ai.MapGet("/range/ai-analysis", async (DateOnly from, DateOnly to, IReportService s) => (await s.GetCachedRangeAiAnalysisAsync(from, to)).ToHttp());
 
         g.MapGet("/monthly/preference", async (IReportPreferenceService s) => Results.Ok(await s.GetMonthlyAsync()));
         g.MapPut("/monthly/preference", async (MonthlyReportStateDto state, IReportPreferenceService s) =>
