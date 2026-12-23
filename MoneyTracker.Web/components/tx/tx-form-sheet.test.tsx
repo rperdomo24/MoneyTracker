@@ -137,7 +137,7 @@ describe('TxFormSheet', () => {
     renderForm()
     await fillExpense()
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('The amount must be greater than zero.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('El monto debe ser mayor que cero.')
     expect(close).not.toHaveBeenCalled()
   })
 

@@ -65,7 +65,7 @@ describe('Beneficios', () => {
     expect(await screen.findByPlaceholderText('5')).toHaveValue('5')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(put).toHaveBeenCalledWith('/api/v1/card-benefits/{id}', { params: { path: { id: 1 } }, body: expect.objectContaining({ id: 1, benefitRate: 0.05, categoryId: 5, maxMonthlyCap: 50 }) }))
-    expect(await screen.findByText('Benefit rate must be between 0 and 1 (e.g. 0.05 = 5%).')).toBeInTheDocument()
+    expect(await screen.findByText('La tasa del beneficio debe estar entre 0 y 1 (0.05 = 5%).')).toBeInTheDocument()
   })
 
   it('asks before deleting', async () => {

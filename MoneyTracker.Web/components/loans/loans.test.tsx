@@ -64,7 +64,7 @@ describe('Prestamos', () => {
     wrap()
     await userEvent.click(await screen.findByRole('button', { name: 'Registrar cobro' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Registrar cobro' }))
-    expect(await screen.findByText('Cannot add payments to a closed loan.')).toBeInTheDocument()
+    expect(await screen.findByText('No puedes agregar pagos a un préstamo cerrado.')).toBeInTheDocument()
     expect(toastSuccess).not.toHaveBeenCalled()
   })
 
