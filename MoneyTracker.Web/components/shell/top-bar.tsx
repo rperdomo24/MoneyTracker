@@ -9,6 +9,7 @@ import { useProfile } from '@/lib/api/use-profile'
 import { money } from '@/lib/money'
 import { fdate, today } from '@/lib/dates'
 import { hasBack, pageTitle } from '@/lib/nav'
+import { useAccounts } from '@/lib/api/queries'
 import { useShell } from './shell-context'
 
 export function TopBar() {
@@ -20,7 +21,10 @@ export function TopBar() {
   const unread = useUnreadCount().data ?? 0
   const home = pathname === '/'
   const first = profile?.displayName?.trim().split(/\s+/)[0]
-  const title = home ? (first ? `Hola, ${first}` : 'Hola') : pageTitle(pathname)
+  // An account page is titled with the account's name, as stored.
+  const accountId = /^\/cuentas\/(\d+)/.exec(pathname)?.[1]
+  const accountName = useAccounts().data?.find(a => String(a.id) === accountId)?.name
+  const title = accountName ?? (home ? (first ? `Hola, ${first}` : 'Hola') : pageTitle(pathname))
   return (
     <header className="flex items-center gap-2 py-5 lg:py-7">
       {hasBack(pathname) && <IconBtn label="Volver" onClick={() => router.back()} className="bg-card shadow-card"><ArrowLeft size={19} /></IconBtn>}

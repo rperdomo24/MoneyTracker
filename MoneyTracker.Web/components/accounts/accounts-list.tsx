@@ -1,18 +1,16 @@
 'use client'
-import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { Avatar, Btn, Card, Seg, Switch } from '@/components/ui'
 import { PANEL_TABS, creditUse, defaultColor, panelGroups } from '@/lib/accounts'
-import { toggleNetWorth } from '@/lib/api/accounts'
 import { useDashboardSummary } from '@/lib/api/dashboard'
 import { ACCOUNT_ICONS, FALLBACK_ACCOUNT_ICON } from '@/lib/api/icons'
-import { keys, useAccounts } from '@/lib/api/queries'
+import { useAccounts } from '@/lib/api/queries'
 import type { Account } from '@/lib/api/types'
 import { cx } from '@/lib/cx'
 import { money } from '@/lib/money'
+import { useNetWorthToggle } from './use-net-worth'
 
 function Row({ a, active, busy, onNavigate, onToggle }: { a: Account; active: boolean; busy: boolean; onNavigate?: () => void; onToggle: () => void }) {
   const Icon = (a.icon && ACCOUNT_ICONS[a.icon]) || FALLBACK_ACCOUNT_ICON
@@ -37,29 +35,11 @@ function Row({ a, active, busy, onNavigate, onToggle }: { a: Account; active: bo
 
 // "Mis cuentas": headline from the dashboard summary, then every account with a switch to count it in the global balance.
 export function AccountsList({ onNavigate }: { onNavigate?: () => void }) {
-  const qc = useQueryClient()
   const pathname = usePathname()
   const { data, isPending, isError, error, refetch } = useAccounts()
   const summary = useDashboardSummary()
   const [tab, setTab] = useState<(typeof PANEL_TABS)[number][0]>('all')
-  const [busy, setBusy] = useState(false)
-
-  async function toggle(a: Account) {
-    const flip = async () => {
-      setBusy(true)
-      try {
-        await toggleNetWorth(a.id!)
-        await Promise.all([qc.invalidateQueries({ queryKey: keys.accounts }), qc.invalidateQueries({ queryKey: keys.dashboard })])
-        return true
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : 'No se pudo cambiar la cuenta.')
-        return false
-      } finally {
-        setBusy(false)
-      }
-    }
-    if (await flip()) toast(`${a.name} ${a.includeInNetWorth ? 'ya no cuenta' : 'ahora cuenta'} en el balance`, { action: { label: 'Deshacer', onClick: () => void flip() } })
-  }
+  const { busy, toggle } = useNetWorthToggle()
 
   if (isPending) return <p className="text-mute text-center py-12" role="status">Cargando…</p>
   if (isError) return <div className="text-center py-8"><p role="alert" className="text-neg font-semibold mb-3">{error.message}</p><Btn onClick={() => void refetch()}>Reintentar</Btn></div>
