@@ -6,7 +6,7 @@ import { TxDetailSheet } from './tx-detail'
 import { SmsImportSheet } from './sms-import'
 import { TxFormSheet, type FormRequest } from './tx-form-sheet'
 
-type Preset = Pick<FormRequest, 'toAccountId' | 'amount' | 'prefill' | 'onSaved'>
+type Preset = Pick<FormRequest, 'toAccountId' | 'amount' | 'prefill' | 'recurring' | 'onSaved'>
 type Ctx = { openNew: (type?: TxType, accountId?: number, preset?: Preset) => void; openEdit: (tx: Transaction) => void; openDetail: (tx: Transaction) => void; openSms: () => void }
 const TxFormContext = createContext<Ctx | null>(null)
 

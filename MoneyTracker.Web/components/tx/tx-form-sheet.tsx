@@ -21,7 +21,7 @@ import { useDirtyClose } from './use-dirty-close'
 import { useTxActions } from './use-tx-actions'
 
 // `prefill` fills fields of a new movement (e.g. from an imported email); `onSaved` runs once it has been created.
-export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number; toAccountId?: number; amount?: string; prefill?: Partial<FormState>; onSaved?: () => void }
+export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number; toAccountId?: number; amount?: string; prefill?: Partial<FormState>; recurring?: { id: number; nextDate: string }; onSaved?: () => void }
 
 const LAST_ACCOUNT = 'mt:lastAccount'
 const lastAccount = () => { try { return localStorage.getItem(LAST_ACCOUNT) ?? '' } catch { return '' } }
@@ -117,6 +117,14 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
           const prev = toTransactionBody(start, { merchantId: editing.merchantId ?? null, category: prevCategory, original: editing })
           await send(api.PUT('/api/v1/transactions/{id}', { params: { path: { id: editing.id! } }, body }))
           toast.success('Movimiento actualizado', { action: { label: 'Deshacer', onClick: () => void send(api.PUT('/api/v1/transactions/{id}', { params: { path: { id: editing.id! } }, body: prev })).then(refresh).catch(e => toast.error(e.message)) } })
+        } else if (request.recurring) {
+          // Registered through the recurring item, which also moves it to its next date.
+          await send(api.POST('/api/v1/recurring-transactions/{id}/register', {
+            params: { path: { id: request.recurring.id } },
+            body: { nextDate: request.recurring.nextDate, date: body.date!, amount: body.amount!, accountId: body.accountId!, categoryId: body.categoryId!, merchantId, name: body.name, description: body.description },
+          }))
+          await Promise.all([qc.invalidateQueries({ queryKey: keys.recurring }), qc.invalidateQueries({ queryKey: keys.calendar })])
+          toast.success(`${TYPE_NAMES[shown.type]} de ${amountText} registrado`)
         } else {
           await send(api.POST('/api/v1/transactions', { body }))
           toast.success(`${TYPE_NAMES[shown.type]} de ${amountText} guardado`)
@@ -154,10 +162,10 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
             <Btn v="ghost" disabled={busy} onClick={() => void act(() => duplicateTx(editing))}>Duplicar</Btn>
           </>
         )}
-        {!editing && <Btn v="ghost" disabled={busy} onClick={() => void save(true)}>Guardar y otro</Btn>}<Btn v="primary" disabled={busy} onClick={() => void save(false)} className="flex-1 sm:flex-none">Guardar</Btn></>}>
+        {!editing && !request.recurring && <Btn v="ghost" disabled={busy} onClick={() => void save(true)}>Guardar y otro</Btn>}<Btn v="primary" disabled={busy} onClick={() => void save(false)} className="flex-1 sm:flex-none">Guardar</Btn></>}>
       {discardDialog}
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save(false) }}>
-        {!editing && <Seg value={shown.type} onChange={type => set({ type, categoryId: '' })} options={[['expense', 'Gasto'], ['income', 'Ingreso'], ['transfer', 'Transferencia']] as const} className="w-full [&>button]:flex-1" />}
+        {!editing && !request.recurring && <Seg value={shown.type} onChange={type => set({ type, categoryId: '' })} options={[['expense', 'Gasto'], ['income', 'Ingreso'], ['transfer', 'Transferencia']] as const} className="w-full [&>button]:flex-1" />}
         <div>
           <label className="block text-center">
             <span className="sr-only">Monto</span>

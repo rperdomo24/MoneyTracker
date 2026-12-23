@@ -22,6 +22,8 @@ public static class PlanningEndpoints
             dto.Id = id;
             return Generate(await s.UpdateAsync(dto), jobs);
         });
+        g.MapPost("/{id:int}/register", async (int id, RegisterOccurrenceRequest r, RecurringTransactionGeneratorJob job) =>
+            (await job.RegisterAsync(id, r)).ToHttp());
         g.MapDelete("/{id:int}", async (int id, IRecurringTransactionService s) => (await s.DeleteAsync(id)).ToHttp());
         g.MapPut("/{id:int}/status", async (int id, StatusRequest r, IRecurringTransactionService s, IBackgroundJobClient jobs) => Generate(await s.SetStatusAsync(id, r.Status), jobs));
         return app;

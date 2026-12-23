@@ -59,6 +59,19 @@ describe('TxFormSheet', () => {
     expect(toastSuccess).toHaveBeenCalledWith(expect.stringMatching(/Gasto de \$9\.90 guardado/))
   })
 
+  it('registers a pending recurring item through it, not as a loose movement', async () => {
+    post.mockReturnValue(ok())
+    renderForm({ type: 'expense', recurring: { id: 3, nextDate: '2026-12-05T12:00:00Z' }, prefill: { amount: '12.00', accountId: '1', categoryId: '5', date: '2026-12-05' } })
+    expect(screen.queryByRole('button', { name: 'Guardar y otro' })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(close).toHaveBeenCalled())
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(post).toHaveBeenCalledWith('/api/v1/recurring-transactions/{id}/register', {
+      params: { path: { id: 3 } },
+      body: expect.objectContaining({ nextDate: '2026-12-05T12:00:00Z', date: '2026-12-05T00:00:00', amount: 12, accountId: 1, categoryId: 5 }),
+    })
+  })
+
   it('reuses an existing merchant and creates a new one by name', async () => {
     post.mockReturnValue(ok())
     renderForm()

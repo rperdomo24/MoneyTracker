@@ -3770,6 +3770,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recurring-transactions/{id}/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RegisterOccurrenceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recurring-transactions/{id}/status": {
         parameters: {
             query?: never;
@@ -6477,6 +6516,22 @@ export interface components {
             contributions?: components["schemas"]["SavingsContributionDto"][];
             /** Format: date-time */
             createdAt?: string;
+        };
+        RegisterOccurrenceRequest: {
+            /** Format: date-time */
+            nextDate: string;
+            /** Format: date-time */
+            date: string;
+            /** Format: double */
+            amount: number;
+            /** Format: int32 */
+            accountId: number;
+            /** Format: int32 */
+            categoryId: number;
+            /** Format: int32 */
+            merchantId?: number | null;
+            name?: string | null;
+            description?: string | null;
         };
         StatusRequest: {
             status: components["schemas"]["RecurringStatus"];

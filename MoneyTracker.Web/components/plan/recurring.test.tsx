@@ -8,6 +8,9 @@ const toastSuccess = vi.fn()
 const toastError = vi.fn()
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: (...a: unknown[]) => toastSuccess(...a), error: (...a: unknown[]) => toastError(...a) }) }))
 
+const openNew = vi.fn()
+vi.mock('@/components/tx/tx-form-context', () => ({ useTxForm: () => ({ openNew }) }))
+
 const get = vi.fn()
 const post = vi.fn()
 const put = vi.fn()
@@ -38,6 +41,16 @@ describe('Recurrentes', () => {
     expect(screen.getByRole('button', { name: 'Editar Préstamo' })).toHaveTextContent('cuota 2 de 6')
     expect(screen.getByRole('button', { name: 'Editar Gimnasio' })).toHaveTextContent('en pausa')
     expect(screen.getByText('−$112.00')).toBeInTheDocument()
+  })
+
+  it('marks a due item as pending and opens the movement form filled with it', async () => {
+    wrap()
+    await userEvent.click(await screen.findByRole('button', { name: 'Registrar ahora Netflix' }))
+    expect(screen.queryByRole('button', { name: 'Registrar ahora Gimnasio' })).not.toBeInTheDocument() // paused
+    expect(openNew).toHaveBeenCalledWith('expense', undefined, expect.objectContaining({
+      recurring: { id: 1, nextDate: '2026-12-05T12:00:00Z' },
+      prefill: { amount: '12.00', accountId: '1', categoryId: '5', date: '2026-12-05', notes: '' },
+    }))
   })
 
   it('filters by paused', async () => {

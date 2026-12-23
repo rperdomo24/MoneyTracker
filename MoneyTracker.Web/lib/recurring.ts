@@ -1,4 +1,5 @@
 import type { Frequency, Recurring } from './api/recurring'
+import { today } from './dates'
 import { parseMoney } from './money'
 
 export const FREQUENCIES: readonly (readonly [Frequency, string])[] = [
@@ -27,6 +28,19 @@ export const filterRecurring = (list: Recurring[], f: RecurringFilter): Recurrin
 // shortcut: reading shows the first 10 characters; a value created elsewhere at local midnight east of UTC would show a day early. Fix server-side.
 export const toInstant = (day: string): string => `${day}T12:00:00Z`
 export const recurringDay = (value: string | null): string => (value ?? '').slice(0, 10)
+
+// Due today or earlier and still not registered.
+export const isPending = (r: Recurring, now: string = today()): boolean => {
+  const day = recurringDay(r.nextDate)
+  return r.status === 'Active' && !!day && day <= now
+}
+
+// The movement form filled with what this item would register.
+export const pendingPreset = (r: Recurring) => ({
+  recurring: { id: r.id, nextDate: r.nextDate },
+  prefill: { amount: Math.abs(r.amount).toFixed(2), accountId: String(r.accountId), categoryId: String(r.categoryId), date: recurringDay(r.nextDate), notes: r.description ?? '' },
+  type: r.categoryType === 'Income' ? ('income' as const) : ('expense' as const),
+})
 
 export type EndMode = 'never' | 'count' | 'date'
 export type RecurringForm = { name: string; amount: string; categoryId: string; accountId: string; frequency: Frequency; startDate: string; endMode: EndMode; count: string; endDate: string; notes: string }

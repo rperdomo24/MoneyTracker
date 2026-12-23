@@ -1,7 +1,10 @@
 'use client'
 import Link from 'next/link'
 import { EVENT_ICONS } from '@/components/calendar/event-icons'
-import { Card, Section } from '@/components/ui'
+import { useTxForm } from '@/components/tx/tx-form-context'
+import { Btn, Card, Pill, Section } from '@/components/ui'
+import { useRecurring } from '@/lib/api/recurring'
+import { isPending, pendingPreset, recurringDay } from '@/lib/recurring'
 import { useCalendarEvents, type CalendarEvent } from '@/lib/api/calendar'
 import { eventColor, eventSubtitle, upcomingEvents } from '@/lib/calendar'
 import { addDays, fdate, rel, today } from '@/lib/dates'
@@ -18,12 +21,27 @@ export function UpcomingCard({ hide, className }: { hide: boolean; className?: s
   const next = addDays(from, DAYS).split('-').map(Number) as [number, number]
   const a = useCalendarEvents(y, m)
   const b = useCalendarEvents(next[0], next[1])
-  const rows = upcomingEvents([{ year: y, month: m, events: a.data }, { year: next[0], month: next[1], events: b.data }], from, DAYS).slice(0, 6)
-  if (!rows.length) return null
+  const { openNew } = useTxForm()
+  const recurring = useRecurring().data
+  const pending = (Array.isArray(recurring) ? recurring : []).filter(r => isPending(r, from))
+  // The calendar also projects a pending item on its day: show it once, as pending.
+  const rows = upcomingEvents([{ year: y, month: m, events: a.data }, { year: next[0], month: next[1], events: b.data }], from, DAYS)
+    .filter(({ date, event }) => !(event.type === 'Recurring' && pending.some(r => r.id === event.entityId && recurringDay(r.nextDate) === date)))
+    .slice(0, 6)
+  if (!rows.length && !pending.length) return null
   return (
     <Section title="Próximos 14 días" className={className} action={<Link href="/calendario" className="text-[14px] font-semibold text-brand2 dark:text-lime">Calendario</Link>}>
       <Card className="p-2">
         <ul>
+          {pending.map(r => (
+            <li key={`pending-${r.id}`} className="flex items-center gap-3 p-2.5">
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-[15px] truncate">{r.name}</div>
+                <div className="flex items-center gap-2 text-mute text-[13px]"><Pill tone="warn">Pendiente</Pill><span className="truncate">{rel(recurringDay(r.nextDate))} · <span className="num">{hide ? '••••' : money(Math.abs(r.amount))}</span></span></div>
+              </div>
+              <Btn size="sm" v="primary" aria-label={`Registrar ahora ${r.name}`} onClick={() => { const p = pendingPreset(r); openNew(p.type, undefined, p) }}>Registrar ahora</Btn>
+            </li>
+          ))}
           {rows.map(({ date, event }, i) => {
             const Icon = EVENT_ICONS[event.type]
             const color = eventColor(event)
