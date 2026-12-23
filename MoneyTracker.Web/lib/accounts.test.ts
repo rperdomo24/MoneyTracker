@@ -45,7 +45,7 @@ describe('groups and names', () => {
     expect(g.accounts.map(a => a.id)).toEqual([2])
     expect(g.hidden.map(a => a.id)).toEqual([3, 4])
   })
-  it('names types in Spanish', () => expect(typeName('Savings')).toBe('Ahorros'))
+  it('names types in Spanish', () => expect(typeName('Savings')).toBe('Ahorro'))
 })
 
 describe('card visuals', () => {

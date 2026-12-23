@@ -5,13 +5,16 @@ import { usePathname } from 'next/navigation'
 import { Btn, IconBtn, UserAvatar } from '@/components/ui'
 import { BrandMark } from '@/components/ui/brand-mark'
 import { signOut } from '@/lib/api/auth-client'
-import { useProfile } from '@/lib/api/use-profile'
+import { useHasFeature, useProfile } from '@/lib/api/use-profile'
+import { usePendingEmails } from '@/lib/api/email-import'
 import { cx } from '@/lib/cx'
 import { isActive, NAV } from '@/lib/nav'
 
 export function Sidebar({ onNew }: { onNew: () => void }) {
   const pathname = usePathname()
   const { data: profile } = useProfile()
+  // Emails waiting to become movements.
+  const pending = usePendingEmails(useHasFeature('email_import')).data?.length ?? 0
   return (
     <aside className="hidden lg:flex fixed inset-y-0 left-0 w-[248px] flex-col px-4 py-6 bg-card border-r border-line">
       <div className="flex items-center gap-2.5 px-2 mb-8">
@@ -26,6 +29,7 @@ export function Sidebar({ onNew }: { onNew: () => void }) {
             <Link key={item.key} href={item.href} aria-current={active ? 'page' : undefined}
               className={cx('flex items-center gap-3 h-11 px-3 rounded-2xl font-semibold text-[15px] transition', active ? 'bg-brand text-white' : 'text-mute hover:bg-soft hover:text-ink')}>
               <item.icon size={19} />{item.label}
+              {item.key === 'movimientos' && pending > 0 && <span className="ml-auto text-[11px] font-bold rounded-full px-2 py-0.5 bg-warn/15 text-warn" aria-label={`${pending} por revisar`}>{pending}</span>}
             </Link>
           )
         })}

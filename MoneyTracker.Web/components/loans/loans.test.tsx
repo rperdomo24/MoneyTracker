@@ -1,13 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Prestamos } from './loans'
 
 const toastSuccess = vi.fn()
 const toastError = vi.fn()
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: (...a: unknown[]) => toastSuccess(...a), error: (...a: unknown[]) => toastError(...a) }) }))
 
+let search = ''
+const replace = vi.fn()
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), usePathname: () => '/prestamos', useSearchParams: () => new URLSearchParams(search) }))
 const get = vi.fn()
 const post = vi.fn()
 const del = vi.fn()
@@ -146,5 +149,25 @@ describe('Prestamos', () => {
     get.mockImplementation(() => fail('No se pudo cargar'))
     wrap()
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar')
+  })
+})
+
+describe('Prestamos from the "Cobrar préstamo" action', () => {
+  afterEach(() => { search = '' })
+
+  it('opens the payment sheet of the only loan to collect', async () => {
+    search = 'cobrar=elegir'
+    wrap()
+    expect(await screen.findByLabelText('Monto')).toHaveValue('50.00')
+  })
+
+  it('asks who is paying when there are several', async () => {
+    search = 'cobrar=elegir'
+    get.mockImplementation(() => ok([loan(), loan({ id: 3, contactName: 'Carla' })]))
+    wrap()
+    const sheet = await screen.findByRole('dialog', { name: '¿Quién te paga?' })
+    expect(screen.queryByLabelText('Monto')).not.toBeInTheDocument()
+    await userEvent.click(within(sheet).getByRole('button', { name: /Carla/ }))
+    expect(await screen.findByLabelText('Monto')).toHaveValue('50.00')
   })
 })

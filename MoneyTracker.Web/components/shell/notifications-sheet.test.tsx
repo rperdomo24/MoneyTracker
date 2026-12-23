@@ -64,3 +64,12 @@ describe('NotificationsSheet translated texts', () => {
     expect(screen.getByRole('button', { name: 'Cobrar' })).toBeInTheDocument()
   })
 })
+
+describe('NotificationsSheet with nothing new', () => {
+  it('does not say all is well while a loan is overdue', async () => {
+    get.mockImplementation((path: string) => ok(path === '/api/v1/loans' ? [{ id: 1, status: 'Active', isOverdue: true }] : path === '/api/v1/notifications' ? [] : path.includes('calendar') ? {} : []))
+    wrap()
+    expect(await screen.findByText(/hay 1 pago o cobro en los próximos 3 días/)).toBeInTheDocument()
+    expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+  })
+})

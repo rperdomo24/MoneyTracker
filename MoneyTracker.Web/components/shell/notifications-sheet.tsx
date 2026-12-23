@@ -1,6 +1,7 @@
 'use client'
 import { useQueryClient } from '@tanstack/react-query'
 import { Bell, CalendarDays, CreditCard, Handshake, Info, Mail, PiggyBank, Target, type LucideIcon } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Async, Btn, Card, Sheet } from '@/components/ui'
@@ -9,6 +10,7 @@ import { keys } from '@/lib/api/queries'
 import { blazorHref } from '@/lib/calendar'
 import { cx } from '@/lib/cx'
 import { notificationText } from '@/lib/notification-text'
+import { useDueSoon } from '@/lib/api/due-soon'
 
 const META: Record<NotificationType, [LucideIcon, 'neg' | 'warn' | 'brand' | 'pos']> = {
   BudgetAlert: [Target, 'neg'], LoanReminder: [Handshake, 'warn'], General: [Info, 'brand'], CreditCardCut: [CreditCard, 'brand'], CreditCardDue: [CreditCard, 'neg'],
@@ -54,8 +56,21 @@ export function NotificationsSheet({ open, onOpenChange }: { open: boolean; onOp
               )
             })}
           </ul>
-        ) : <div className="text-center text-mute py-16"><Bell className="mx-auto mb-3" />Todo al día</div>}
+        ) : <NothingNew onNavigate={() => onOpenChange(false)} />}
       </Async>
     </Sheet>
+  )
+}
+
+// "Todo al día" only when nothing is pending or overdue for the next three days.
+function NothingNew({ onNavigate }: { onNavigate: () => void }) {
+  const due = useDueSoon()
+  return (
+    <div className="text-center text-mute py-16">
+      <Bell className="mx-auto mb-3" />
+      {due === undefined ? 'Sin notificaciones'
+        : due === 0 ? 'Todo al día'
+        : <>Sin notificaciones, pero hay {due === 1 ? '1 pago o cobro' : `${due} pagos o cobros`} en los próximos 3 días.<div className="mt-3"><Link href="/calendario" onClick={onNavigate} className="font-semibold text-brand2 dark:text-lime">Ver calendario</Link></div></>}
+    </div>
   )
 }

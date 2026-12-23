@@ -2,7 +2,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Async, Btn, Card, Err, Field, Input, Switch, UserAvatar } from '@/components/ui'
+import { Async, Btn, Card, Err, Field, Input, Seg, Switch, UserAvatar } from '@/components/ui'
+import { useTheme } from '@/components/theme/use-theme'
 import { api } from '@/lib/api/client'
 import { send } from '@/lib/api/queries'
 import { useProfile, type Profile } from '@/lib/api/use-profile'
@@ -97,12 +98,23 @@ function PasswordCard() {
   )
 }
 
+function ThemeCard() {
+  const [theme, setTheme] = useTheme()
+  return (
+    <Card className="p-6 flex flex-col gap-3">
+      <h3 className="font-bold">Tema</h3>
+      <Seg value={theme} onChange={setTheme} options={[['light', 'Claro'], ['dark', 'Oscuro'], ['system', 'Sistema']] as const} className="self-start" />
+    </Card>
+  )
+}
+
 export function Perfil() {
   const query = useProfile()
   return (
     <div className="flex flex-col gap-5 max-w-2xl">
       <Async query={query}>{p => <><NameCard profile={p} /><SecurityCard profile={p} /></>}</Async>
       <PasswordCard />
+      <ThemeCard />
     </div>
   )
 }

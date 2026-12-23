@@ -57,7 +57,8 @@ export function LoanForm({ close }: { close: () => void }) {
           <Field label="Monto"><MoneyIn aria-label="Monto" value={f.amount} onChange={amount => set({ amount })} invalid={!!errors.amount} /><Err>{errors.amount}</Err></Field>
           <Field label="Interés total"><PctIn value={f.rate} onChange={rate => set({ rate })} invalid={!!errors.rate} /><Err>{errors.rate}</Err></Field>
         </div>
-        {principal > 0 && <p className="text-[14px] text-mute">Te deberán <span className="num font-bold text-ink">{money(total)}</span> en total.</p>}
+        {/* The line keeps its height so the form does not jump while typing the amount. */}
+        <p className="text-[14px] text-mute min-h-[21px]">{principal > 0 && <>Te deberán <span className="num font-bold text-ink">{money(total)}</span> en total.</>}</p>
         <Field label="Fecha del préstamo"><Input type="date" aria-label="Fecha del préstamo" value={f.start} onChange={e => set({ start: e.target.value })} /><Err>{errors.start}</Err></Field>
         <div className="flex items-center justify-between gap-3 font-semibold">Pagar en cuotas<Switch checked={f.plan} onChange={() => set({ plan: !f.plan })} label="Pagar en cuotas" /></div>
         {f.plan && (

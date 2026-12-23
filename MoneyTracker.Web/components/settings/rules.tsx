@@ -79,14 +79,14 @@ export function Reglas() {
             <>
               {rules.length ? (
                 <Card className="p-1.5">
-                  {rules.map(r => (
+                  {rules.map((r, position) => (
                     <div key={r.id} className={`flex items-center gap-1 pr-2 rounded-2xl hover:bg-soft/60 ${r.isEnabled ? '' : 'opacity-60'}`}>
                       <div className="flex flex-col">
                         <IconBtn label={`Subir ${r.name}`} disabled={busy || !moved(ids, r.id, -1)} onClick={() => void act(() => reorderRules(moved(ids, r.id, -1)!), () => 'Orden actualizado', 'No se pudo cambiar el orden.')}><ChevronUp size={16} /></IconBtn>
                         <IconBtn label={`Bajar ${r.name}`} disabled={busy || !moved(ids, r.id, 1)} onClick={() => void act(() => reorderRules(moved(ids, r.id, 1)!), () => 'Orden actualizado', 'No se pudo cambiar el orden.')}><ChevronDown size={16} /></IconBtn>
                       </div>
                       <button type="button" onClick={() => setOpen({ rule: r })} aria-label={`Editar ${r.name}`} className="flex-1 min-w-0 p-3 text-left">
-                        <div className="font-semibold truncate">{r.name}</div>
+                        <div className="font-semibold truncate"><span className="num text-mute mr-1.5">{position + 1}.</span>{r.name}</div>
                         <div className="text-mute text-[13px]">{describeRule(r, names)}</div>
                       </button>
                       <IconBtn label={`Aplicar ${r.name} ahora`} disabled={busy} onClick={() => void ask(r.id, r.name)}><Play size={16} /></IconBtn>

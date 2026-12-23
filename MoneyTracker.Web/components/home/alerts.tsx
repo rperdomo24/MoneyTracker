@@ -1,5 +1,5 @@
 'use client'
-import { TriangleAlert } from 'lucide-react'
+import { CircleCheck, TriangleAlert } from 'lucide-react'
 import { useTxForm } from '@/components/tx/tx-form-context'
 import { Btn, Card, Section } from '@/components/ui'
 import { useDashboardAlerts } from '@/lib/api/dashboard'
@@ -20,7 +20,9 @@ export function Alerts() {
         {q.data.map((a, i) => (
           <li key={`${a.type}-${a.accountName}-${i}`}>
             <Card className="p-4 flex items-start gap-3">
-              <TriangleAlert size={18} className={cx('mt-0.5 shrink-0', a.isUrgent ? 'text-neg' : 'text-warn')} aria-hidden="true" />
+              {a.type === 'Healthy'
+                ? <CircleCheck size={18} className="mt-0.5 shrink-0 text-pos" aria-hidden="true" />
+                : <TriangleAlert size={18} className={cx('mt-0.5 shrink-0', a.isUrgent ? 'text-neg' : 'text-warn')} aria-hidden="true" />}
               <div className="flex-1 min-w-0"><div className="font-semibold text-[14px]">{a.accountName}</div><div className="text-mute text-[13px]">{a.message}</div></div>
               {a.type === 'CreditLimit' && !!a.amount && card(a.accountName) && <Btn size="sm" aria-label={`Pagar ${a.accountName}`} onClick={() => openNew('transfer', undefined, { toAccountId: card(a.accountName)!.id, amount: a.amount!.toFixed(2) })}>Pagar</Btn>}
             </Card>

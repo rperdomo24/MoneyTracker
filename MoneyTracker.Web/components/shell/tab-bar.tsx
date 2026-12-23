@@ -2,6 +2,8 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { usePendingEmails } from '@/lib/api/email-import'
+import { useHasFeature } from '@/lib/api/use-profile'
 import { cx } from '@/lib/cx'
 import { isActive, MORE_KEYS, NAV } from '@/lib/nav'
 
@@ -10,12 +12,17 @@ const tabCls = (on: boolean) => cx('flex flex-col items-center gap-1 text-[11px]
 
 export function TabBar({ onNew, onMore }: { onNew: () => void; onMore: () => void }) {
   const pathname = usePathname()
+  const pending = usePendingEmails(useHasFeature('email_import')).data?.length ?? 0
   const moreActive = NAV.some(i => MORE_KEYS.includes(i.key) && isActive(i, pathname))
   const link = (item: (typeof TABS)[number]) => {
     const on = isActive(item, pathname)
     return (
       <Link key={item.key} href={item.href} aria-current={on ? 'page' : undefined} className={tabCls(on)}>
-        <item.icon size={22} strokeWidth={on ? 2.4 : 1.8} />{item.label}
+        <span className="relative">
+          <item.icon size={22} strokeWidth={on ? 2.4 : 1.8} />
+          {item.key === 'movimientos' && pending > 0 && <span className="absolute -top-1.5 -right-3 min-w-4 h-4 px-1 rounded-full bg-warn text-white text-[10px] font-bold grid place-items-center" aria-label={`${pending} por revisar`}>{pending}</span>}
+        </span>
+        {item.label}
       </Link>
     )
   }

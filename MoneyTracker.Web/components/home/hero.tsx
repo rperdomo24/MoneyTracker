@@ -21,10 +21,6 @@ export function Hero({ hide, setHide }: { hide: boolean; setHide: (v: boolean) =
   const counted = accounts.data?.filter(a => a.includeInNetWorth).length
   return (
     <section className="relative overflow-hidden rounded-4xl bg-brand text-white p-6 sm:p-8">
-      {/* decorative bars, as in the design */}
-      <svg className="hidden md:block absolute right-0 top-0 h-full opacity-[.18] pointer-events-none" viewBox="0 0 300 260" aria-hidden="true">
-        {[0, 1, 2, 3, 4, 5].map(i => <rect key={i} x={120 + (i % 2) * 30} y={30 + i * 34} width={[150, 90, 170, 60, 130, 100][i]} height="12" rx="6" fill="rgb(125 211 252)" />)}
-      </svg>
       <div className="flex items-center gap-2 text-white/75 text-[14px] font-semibold">
         Balance global
         <button type="button" onClick={() => setHide(!hide)} aria-label={hide ? 'Mostrar montos' : 'Ocultar montos'} className="p-1 rounded-full hover:bg-white/10">{hide ? <EyeOff size={16} /> : <Eye size={16} />}</button>

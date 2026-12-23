@@ -5,7 +5,7 @@ import { parsePct } from './pct'
 
 type AccountType = NonNullable<Account['type']>
 // "None" is the API's empty value and is not offered.
-export const ACCOUNT_TYPES: readonly (readonly [AccountType, string])[] = [['Checking', 'Cuenta corriente'], ['Savings', 'Ahorros'], ['Bank', 'Banco'], ['Cash', 'Efectivo'], ['Investment', 'Inversión'], ['Credit', 'Tarjeta de crédito']]
+export const ACCOUNT_TYPES: readonly (readonly [AccountType, string])[] = [['Checking', 'Corriente'], ['Savings', 'Ahorro'], ['Bank', 'Banco'], ['Cash', 'Efectivo'], ['Investment', 'Inversión'], ['Credit', 'Tarjeta de crédito']]
 export const typeName = (t?: AccountType): string => ACCOUNT_TYPES.find(x => x[0] === t)?.[1] ?? 'Cuenta'
 
 export type AccountForm = { name: string; type: AccountType; bank: string; cardName: string; balance: string; limit: string; cut: string; pay: string; rate: string; notes: string }

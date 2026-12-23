@@ -1,7 +1,8 @@
 'use client'
 import { Check, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
-import { Avatar, Card, Sheet } from '@/components/ui'
+import { useEffect, useRef, useState } from 'react'
+import { AccountFormSheet } from '@/components/accounts/account-form'
+import { Avatar, Btn, Card, Sheet } from '@/components/ui'
 import { defaultColor, typeName } from '@/lib/accounts'
 import { ACCOUNT_ICONS, FALLBACK_ACCOUNT_ICON } from '@/lib/api/icons'
 import type { Account } from '@/lib/api/types'
@@ -34,6 +35,13 @@ export function AccountPick({ value, onChange, accounts, usage, exclude, placeho
   const pool = accountPool(accounts, { exclude: exclude, q, selected: value })
   const used = !q ? topAccounts(pool.filter(a => (usage[String(a.id)] ?? 0) > 0), usage, 4) : []
   const pick = (id: string) => { onChange(id); setOpen(false); setQ('') }
+  const [creating, setCreating] = useState(false)
+  const wantNew = useRef(false)
+  const none = !accounts.some(a => !a.isHidden)
+  // The first account created from here ends up selected.
+  useEffect(() => {
+    if (wantNew.current && accounts[0]?.id) { wantNew.current = false; onChange(String(accounts[0].id)) }
+  }, [accounts, onChange])
   const row = (a: Account) => <Row key={a.id} a={a} selected={String(a.id) === value} onPick={() => pick(String(a.id))} />
   const Icon = (chosen?.icon && ACCOUNT_ICONS[chosen.icon]) || FALLBACK_ACCOUNT_ICON
   const balance = chosen?.currentBalance ?? 0
@@ -46,6 +54,12 @@ export function AccountPick({ value, onChange, accounts, usage, exclude, placeho
         <span className="text-[13px] font-semibold text-brand2">Cambiar</span><ChevronRight size={18} className="text-mute" aria-hidden="true" />
       </button>
       <Sheet open={open} onOpenChange={o => { setOpen(o); if (!o) setQ('') }} title="Elegir cuenta">
+        {none ? (
+          <div className="text-center py-10">
+            <p className="text-mute mb-4">Aún no tienes cuentas.</p>
+            <Btn v="primary" onClick={() => { setOpen(false); setCreating(true); wantNew.current = true }}>Crear cuenta</Btn>
+          </div>
+        ) : <>
         <SearchBox value={q} onChange={setQ} placeholder="Buscar por nombre o banco" />
         {q ? (
           <Card className="p-1.5 mt-4">{(() => { const hits = searchAccounts(pool, q); return hits.length ? hits.map(row) : <p className="p-4 text-mute text-center">Ninguna cuenta coincide con “{q}”</p> })()}</Card>
@@ -58,7 +72,9 @@ export function AccountPick({ value, onChange, accounts, usage, exclude, placeho
             })}
           </>
         )}
+        </>}
       </Sheet>
+      {creating && <AccountFormSheet close={() => setCreating(false)} />}
     </>
   )
 }

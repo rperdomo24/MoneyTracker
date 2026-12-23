@@ -12,7 +12,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { key: 'sms', label: 'Pegar SMS', icon: MessageSquareText, feature: 'sms_import', run: c => c.openSms() },
   // Each card on /cuentas has its own "Pagar" button with the amount due.
   { key: 'pagar', label: 'Pagar tarjeta', icon: CreditCard, run: c => c.go('/cuentas') },
-  { key: 'cobrar', label: 'Cobrar préstamo', icon: Handshake, run: c => c.go('/prestamos') },
+  { key: 'cobrar', label: 'Cobrar préstamo', icon: Handshake, run: c => c.go('/prestamos?cobrar=elegir') },
 ]
 
 export function useQuickActions() {

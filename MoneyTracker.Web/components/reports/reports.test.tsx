@@ -47,7 +47,7 @@ describe('Reportes', () => {
     expect(screen.getByRole('img', { name: /Comida: \$750\.00, Ocio: \$250\.00/ })).toBeInTheDocument()
     expect(screen.getByText(/5 compras · más en Comida/)).toBeInTheDocument()
     expect(screen.getByText('Visa Oro')).toBeInTheDocument()
-    expect(screen.queryByText('Otra')).not.toBeInTheDocument()
+    expect(screen.getByText('Otra')).toBeInTheDocument()
     expect(screen.getByText(/\+\$12\.00 beneficio/)).toBeInTheDocument()
     expect(screen.getByText('Paga el súper con Visa Oro')).toBeInTheDocument()
     expect(within(screen.getByText('Comercios principales').closest('div')!).getByText('Super')).toBeInTheDocument()

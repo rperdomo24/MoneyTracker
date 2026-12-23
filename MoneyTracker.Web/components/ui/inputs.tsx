@@ -39,8 +39,8 @@ export const MoneyIn = ({ value, onChange, placeholder = '0.00', invalid, ...p }
 
 // Emits the raw text; validate with parsePct().
 export const PctIn = ({ value, onChange, invalid }: { value: string; onChange: (v: string) => void; invalid?: boolean }) => (
-  <div className="relative">
-    <Input inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} placeholder="5" invalid={invalid} className="pr-10 num text-right font-semibold" />
-    <span className="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-mute">%</span>
+  <div className="flex items-center gap-2">
+    <Input inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} placeholder="Ej. 5" invalid={invalid} className="flex-1 min-w-0 num text-right font-semibold" />
+    <span className="font-bold text-mute" aria-hidden="true">%</span>
   </div>
 )

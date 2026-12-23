@@ -34,3 +34,11 @@ describe('money', () => {
     expect(norm(money(1234.56, { whole: true }))).toBe('$1,235')
   })
 })
+
+describe('money zero', () => {
+  it('never signs a zero', () => {
+    expect(money(-0.001)).toBe('$0.00')
+    expect(money(0.004, { sign: true })).toBe('$0.00')
+    expect(money(-0.01)).toBe('−$0.01')
+  })
+})

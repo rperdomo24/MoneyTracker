@@ -90,7 +90,10 @@ function Content({ period, report: r }: { period: Period; report: Report }) {
     ['Ahorro', rate === null ? '—' : `${rate}%`, rate !== null && rate < 0 ? 'text-neg' : ''],
     ['Movimientos', String(s.transactionCount), ''],
   ] as const
-  const cards = r.cardSummary.filter(c => c.transactionCount > 0)
+  // The report only lists cards with purchases; the rest are added with zero.
+  const unused: CardRow[] = period.kind !== 'month' ? [] : (accounts.data ?? []).filter(a => a.type === 'Credit' && !a.isHidden && !r.cardSummary.some(c => c.accountId === a.id))
+    .map(a => ({ accountId: a.id!, accountName: a.name, cardName: a.cardDisplayName ?? '', bankName: a.bankName ?? null, totalSpent: 0, transactionCount: 0, estimatedBenefit: 0 }))
+  const cards = [...r.cardSummary, ...unused]
   const merchants = [...r.merchantSummary].sort((a, b) => Math.abs(b.totalSpent) - Math.abs(a.totalSpent)).slice(0, 5)
   return (
     <>

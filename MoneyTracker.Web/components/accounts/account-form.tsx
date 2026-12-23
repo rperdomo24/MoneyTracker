@@ -61,7 +61,7 @@ export function AccountFormSheet({ account, close }: { account?: Account; close:
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save() }}>
         <Field label="Nombre"><Input aria-label="Nombre" autoFocus value={f.name} maxLength={100} onChange={e => set({ name: e.target.value })} invalid={!!errors.name} /><Err>{errors.name}</Err></Field>
         <Field label="Tipo">
-          <Select aria-label="Tipo" value={f.type} disabled={!creating} onChange={e => { const type = e.target.value as Form['type']; set({ type }); setIcon(type === 'Credit' ? 'CreditCard' : 'Wallet'); if (!account) setColor(defaultColor(type)) }}>{ACCOUNT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
+          <Select aria-label="Tipo" value={f.type} disabled={!creating} onChange={e => { const type = e.target.value as Form['type']; set({ type }); setIcon(type === 'Credit' ? 'CreditCard' : 'Wallet'); if (!account) setColor(defaultColor(type)) }}>{ACCOUNT_TYPES.filter(([v]) => v !== 'Bank' || f.type === 'Bank').map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
           {!creating && <p className="text-[12px] text-mute mt-1.5">El tipo no se puede cambiar después de crear la cuenta.</p>}
         </Field>
         <Field label="Banco (opcional)"><Input aria-label="Banco" value={f.bank} maxLength={100} onChange={e => set({ bank: e.target.value })} /></Field>

@@ -26,7 +26,7 @@ function BudgetCard({ r, elapsed, daily, onOpen }: { r: BudgetUsage; elapsed: nu
   const diff = Math.abs(r.budget.amount - r.used)
   const note = income
     ? st.ratio >= 1 ? `Superado por ${money(r.used - r.budget.amount)}` : `Faltan ${money(diff)}`
-    : st.ratio >= 1 ? `Excedido por ${money(r.used - r.budget.amount)}` : `Quedan ${money(diff)}`
+    : st.label === 'Al límite' ? 'Sin margen' : st.ratio >= 1 ? `Excedido por ${money(r.used - r.budget.amount)}` : `Quedan ${money(diff)}`
   const pct = Math.round(st.ratio * 100)
   return (
     <Card className="p-0 hover:ring-2 hover:ring-brand2/20 transition">

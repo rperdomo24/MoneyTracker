@@ -47,26 +47,21 @@ export function Calendario() {
       </div>
       <Async query={events}>
         {all => {
-          // The legend only lists what the month has; turning a type off hides it from the dots and the day list.
-          const present = [...new Set(Object.values(all).flat().map(e => e.type))]
+          // Turning a type off in the legend hides it from the dots and the day list.
           const byDay = Object.fromEntries(Object.entries(all).map(([d, l]) => [d, l.filter(e => !off.has(e.type))]))
           return (
           <>
-          {present.length > 1 && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Tipos de evento">
-              {present.map(t => (
-                <button key={t} type="button" aria-pressed={!off.has(t)} onClick={() => toggle(t)} className={cx('h-8 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-2', off.has(t) ? 'bg-soft text-mute line-through' : 'bg-soft')}>
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: EVENT_META[t]?.color }} aria-hidden="true" />{EVENT_META[t]?.label ?? t}
-                </button>
-              ))}
-            </div>
-          )}
           <div className="grid lg:grid-cols-[1fr_380px] gap-5 items-start">
             <Card className="p-3 sm:p-5">
               <div className="grid grid-cols-7 text-center text-[12px] font-semibold text-mute mb-2">{WEEKDAYS.map(w => <div key={w}>{w}</div>)}</div>
               <div className="grid grid-cols-7 gap-1">
-                {monthGrid(ym.year, ym.month).flat().map((d, i) => {
-                  if (!d) return <div key={i} />
+                {monthGrid(ym.year, ym.month).flat().map((d, i, cells) => {
+                  if (!d) {
+                    // Days of the neighbouring months, dimmed and not selectable.
+                    const lead = cells.indexOf(1)
+                    const other = i < lead ? new Date(ym.year, ym.month - 1, 0).getDate() - lead + i + 1 : i - lead - monthDays + 1
+                    return <div key={i} aria-hidden="true" className="aspect-square grid place-items-center text-[14px] text-mute opacity-40">{other}</div>
+                  }
                   const list = byDay[String(d)] ?? []
                   const colors = [...new Set(list.map(eventColor))].slice(0, 3)
                   const isSelected = d === day
@@ -87,6 +82,13 @@ export function Calendario() {
               <DayEvents list={byDay[String(day)] ?? []} reminders={reminders.data ?? []} onEdit={r => setSheet({ reminder: r, day: key })} />
             </Card>
           </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Tipos de evento">
+              {(Object.keys(EVENT_META) as EventType[]).map(t => (
+                <button key={t} type="button" aria-pressed={!off.has(t)} onClick={() => toggle(t)} className={cx('h-8 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-2', off.has(t) ? 'bg-soft text-mute line-through' : 'bg-soft')}>
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: EVENT_META[t]?.color }} aria-hidden="true" />{EVENT_META[t]?.label ?? t}
+                </button>
+              ))}
+            </div>
           </>
           )
         }}

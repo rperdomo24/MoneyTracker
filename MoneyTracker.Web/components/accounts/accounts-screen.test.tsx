@@ -43,10 +43,12 @@ describe('Cuentas', () => {
     expect(within(cards).getByRole('list', { name: 'Beneficios de Visa Oro' })).toHaveTextContent('Super5 %')
     expect(within(cards).queryByText('Viejo')).not.toBeInTheDocument()
     expect(within(cards).getByRole('button', { name: 'Pagar $300.00' })).toBeEnabled()
-    const list = screen.getByRole('heading', { name: 'Cuentas' }).closest('section') as HTMLElement
-    expect(within(list).getByText('Cuenta corriente · fuera del balance')).toBeInTheDocument()
-    expect(within(list).getByRole('link', { name: 'Ver Vieja' })).toHaveAttribute('href', '/cuentas/3')
-    expect(within(list).getByText('Efectivo · oculta')).toBeInTheDocument()
+    const list = screen.getByRole('heading', { name: 'Bancos y efectivo' }).closest('section') as HTMLElement
+    expect(within(list).getByText('Corriente · fuera del balance')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ver Vieja' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '1 cuenta oculta' }))
+    expect(screen.getByRole('link', { name: 'Ver Vieja' })).toHaveAttribute('href', '/cuentas/3')
+    expect(screen.getByText('Efectivo · oculta')).toBeInTheDocument()
   })
 
   it('pays a card with a transfer prefilled with the destination and the debt', async () => {

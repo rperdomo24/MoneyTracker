@@ -65,7 +65,8 @@ describe('stateOf', () => {
   it('labels expenses by how much is used', () => {
     expect(stateOf(row({ used: 50 })).label).toBe('En curso')
     expect(stateOf(row({ used: 80 }))).toMatchObject({ label: 'Cerca del límite', tone: 'warn' })
-    expect(stateOf(row({ used: 100 }))).toMatchObject({ label: 'Excedido', tone: 'neg' })
+    expect(stateOf(row({ used: 100 }))).toMatchObject({ label: 'Al límite', tone: 'warn' })
+    expect(stateOf(row({ used: 100.01 }))).toMatchObject({ label: 'Excedido', tone: 'neg' })
   })
   it('treats income as good when reached and spending on a zero budget as over', () => {
     expect(stateOf(row({ used: 120, type: 'Income' }))).toMatchObject({ label: 'Superado', tone: 'pos' })
