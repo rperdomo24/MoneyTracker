@@ -42,6 +42,7 @@ namespace MoneyTracker.Application.Mappers.Reports
             {
                 AccountType.Credit => PaymentMethodEnum.CreditCard,
                 AccountType.Cash => PaymentMethodEnum.Cash,
+                AccountType.Wallet => PaymentMethodEnum.MobilePayment,
                 AccountType.Bank or AccountType.Checking or AccountType.Savings => PaymentMethodEnum.DebitCard,
                 _ => InferPaymentMethodFromName(account.Name)
             };

@@ -2,7 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Btn, Err, Field, Input, MoneyIn, Sheet } from '@/components/ui'
+import { Btn, DateIn, Err, Field, Input, MoneyIn, Sheet } from '@/components/ui'
 import { useDirtyClose } from '@/components/tx/use-dirty-close'
 import { addPayment, type Loan } from '@/lib/api/loans'
 import { keys } from '@/lib/api/queries'
@@ -48,7 +48,7 @@ export function PaymentForm({ loan, close }: { loan: Loan; close: () => void }) 
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save() }}>
         <p className="text-[14px] text-mute">Falta cobrar <span className="num font-bold text-ink">{money(loan.balance)}</span>.</p>
         <Field label="Monto"><MoneyIn aria-label="Monto" autoFocus value={f.amount} onChange={amount => set({ amount })} invalid={!!errors.amount} /><Err>{errors.amount}</Err></Field>
-        <Field label="Fecha"><Input type="date" aria-label="Fecha" value={f.date} onChange={e => set({ date: e.target.value })} /><Err>{errors.date}</Err></Field>
+        <Field label="Fecha"><DateIn label="Fecha" value={f.date} onChange={v => set({ date: v })} /><Err>{errors.date}</Err></Field>
         <Field label="Nota (opcional)"><Input aria-label="Nota" value={f.notes} maxLength={255} onChange={e => set({ notes: e.target.value })} /></Field>
         <p className="text-[13px] text-mute">Se anota en el préstamo sin sumar a ninguna cuenta.</p>
         <Err>{serverError}</Err>

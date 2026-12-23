@@ -5901,7 +5901,7 @@ export interface components {
         /** @enum {unknown} */
         AccountIcon: "Wallet" | "AccountBalance" | "Savings" | "CreditCard" | "Money" | "AttachMoney" | "Payments";
         /** @enum {unknown} */
-        AccountType: "None" | "Cash" | "Bank" | "Credit" | "Investment" | "Savings" | "Checking";
+        AccountType: "None" | "Cash" | "Bank" | "Credit" | "Investment" | "Savings" | "Checking" | "Wallet";
         AddLoanPaymentDto: {
             /** Format: int32 */
             loanId?: number;

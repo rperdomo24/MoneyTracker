@@ -1,6 +1,6 @@
 'use client'
 import { Search } from 'lucide-react'
-import { Input, Seg } from '@/components/ui'
+import { DateIn, Input, Seg } from '@/components/ui'
 import type { Account, Category } from '@/lib/api/types'
 import type { Filters, KindFilter } from '@/lib/filters'
 import { AccFilter, CatFilter, PeriodFilter } from './combo-filters'
@@ -32,8 +32,8 @@ export function FiltersBar({ value, onChange, accounts, categories, hideAccount,
       </div>
       {value.period === 'Custom' && (
         <div className="grid grid-cols-2 gap-2">
-          <Input type="date" aria-label="Desde" value={value.from} onChange={e => set({ from: e.target.value })} />
-          <Input type="date" aria-label="Hasta" value={value.to} onChange={e => set({ to: e.target.value })} />
+          <DateIn label="Desde" value={value.from} onChange={v => set({ from: v })} />
+          <DateIn label="Hasta" value={value.to} onChange={v => set({ to: v })} />
         </div>
       )}
     </div>

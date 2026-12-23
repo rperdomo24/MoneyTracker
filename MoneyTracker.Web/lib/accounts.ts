@@ -5,7 +5,7 @@ import { parsePct } from './pct'
 
 type AccountType = NonNullable<Account['type']>
 // "None" is the API's empty value and is not offered.
-export const ACCOUNT_TYPES: readonly (readonly [AccountType, string])[] = [['Checking', 'Corriente'], ['Savings', 'Ahorro'], ['Bank', 'Banco'], ['Cash', 'Efectivo'], ['Investment', 'Inversión'], ['Credit', 'Tarjeta de crédito']]
+export const ACCOUNT_TYPES: readonly (readonly [AccountType, string])[] = [['Checking', 'Corriente'], ['Savings', 'Ahorro'], ['Bank', 'Banco'], ['Cash', 'Efectivo'], ['Wallet', 'Billetera'], ['Investment', 'Inversión'], ['Credit', 'Tarjeta de crédito']]
 export const typeName = (t?: AccountType): string => ACCOUNT_TYPES.find(x => x[0] === t)?.[1] ?? 'Cuenta'
 
 export type AccountForm = { name: string; type: AccountType; bank: string; cardName: string; balance: string; limit: string; cut: string; pay: string; rate: string; notes: string }
@@ -52,7 +52,7 @@ export const groupAccounts = (list: Account[]) => ({
 
 // Card and account colors from the design (blue, graphite, cyan, teal) plus a few more. The API stores one color string.
 export const ACCOUNT_COLORS = ['#1d3fd1', '#141b2e', '#0891b2', '#0d9488', '#7c3aed', '#be185d', '#d97706', '#64748b'] as const
-export const defaultColor = (t?: AccountType): string => (t === 'Investment' ? '#0891b2' : t === 'Cash' ? '#0d9488' : '#1d3fd1')
+export const defaultColor = (t?: AccountType): string => (t === 'Investment' ? '#0891b2' : t === 'Cash' || t === 'Wallet' ? '#0d9488' : '#1d3fd1')
 
 // Cards are drawn as a gradient from the account color to a lighter shade of it.
 export const cardSkin = (color?: string | null): string => {

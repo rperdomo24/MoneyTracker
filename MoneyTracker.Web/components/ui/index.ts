@@ -1,5 +1,6 @@
 export { Amount, type AmountType } from './amount'
 export * from './date-pick'
+export * from './date-in'
 export { Async } from './async'
 export { Avatar, UserAvatar } from './avatar'
 export { Bar } from './bar'

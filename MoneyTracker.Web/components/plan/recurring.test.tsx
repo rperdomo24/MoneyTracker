@@ -69,7 +69,7 @@ describe('Recurrentes', () => {
     await userEvent.type(screen.getByLabelText('Monto'), '9.99')
     await userEvent.click(await screen.findByRole('button', { name: 'Ocio' }))
     await userEvent.clear(screen.getByLabelText('Primer cobro'))
-    await userEvent.type(screen.getByLabelText('Primer cobro'), '2026-12-25')
+    await userEvent.type(screen.getByLabelText('Primer cobro'), '25/12/2026')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/recurring-transactions', { body: expect.objectContaining({ name: 'Spotify', amount: 9.99, categoryId: 5, accountId: 1, frequency: 'Monthly', startDate: '2026-12-25T12:00:00Z', endDate: null, totalOccurrences: null }) }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Recurrente creado'))

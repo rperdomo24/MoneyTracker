@@ -556,7 +556,7 @@
     private int ExcludedCount => _accounts.Count(a => !a.IncludeInNetWorth);
 
     private decimal TotalLiquidity => _accounts
-        .Where(a => a.Type is AccountType.Bank or AccountType.Checking or AccountType.Savings or AccountType.Cash)
+        .Where(a => a.Type is AccountType.Bank or AccountType.Checking or AccountType.Savings or AccountType.Cash or AccountType.Wallet)
         .Sum(a => a.CurrentBalance);
 
     private decimal TotalCreditUsed => _accounts

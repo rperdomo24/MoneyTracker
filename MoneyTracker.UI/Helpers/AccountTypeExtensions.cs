@@ -14,6 +14,7 @@ namespace MoneyTracker.UI.Helpers
                 AccountType.Credit => Icons.Material.Filled.CreditCard,
                 AccountType.Investment => Icons.Material.Filled.TrendingUp,
                 AccountType.Cash => Icons.Material.Filled.AccountBalanceWallet,
+                AccountType.Wallet => Icons.Material.Filled.PhoneIphone,
                 _ => Icons.Material.Filled.AccountBalance
             };
         }
@@ -27,6 +28,7 @@ namespace MoneyTracker.UI.Helpers
                 AccountType.Credit => "Credit Card",
                 AccountType.Investment => "Investment Account",
                 AccountType.Cash => "Cash Account",
+                AccountType.Wallet => "Wallet",
                 _ => accountType.ToString()
             };
         }

@@ -2,7 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Btn, Chips, Confirm, Err, Field, Input, MoneyIn, Seg, Select, Sheet } from '@/components/ui'
+import { Btn, Chips, Confirm, DateIn, Err, Field, Input, MoneyIn, Seg, Select, Sheet } from '@/components/ui'
 import { CategoryGrid } from '@/components/tx/category-grid'
 import { useDirtyClose } from '@/components/tx/use-dirty-close'
 import { createRecurring, deleteRecurring, setRecurringStatus, updateRecurring, type Recurring } from '@/lib/api/recurring'
@@ -100,14 +100,14 @@ export function RecurringFormSheet({ item, close }: { item?: Recurring; close: (
           </Select>
         </Field>
         {editing ? (
-          <Field label="Próximo cobro"><Input type="date" aria-label="Próximo cobro" value={f.next} onChange={e => set({ next: e.target.value })} /></Field>
+          <Field label="Próximo cobro"><DateIn label="Próximo cobro" value={f.next} onChange={v => set({ next: v })} /></Field>
         ) : (
-          <Field label="Primer cobro"><Input type="date" aria-label="Primer cobro" value={f.startDate} onChange={e => set({ startDate: e.target.value })} /><Err>{errors.startDate}</Err></Field>
+          <Field label="Primer cobro"><DateIn label="Primer cobro" value={f.startDate} onChange={v => set({ startDate: v })} /><Err>{errors.startDate}</Err></Field>
         )}
         <Field label="¿Cuándo termina?">
           <Seg value={f.endMode} onChange={(endMode: EndMode) => set({ endMode })} options={[['never', 'Nunca'], ['count', 'Tras N cuotas'], ['date', 'En una fecha']] as const} className="w-full [&>button]:flex-1" />
           {f.endMode === 'count' && <div className="mt-3"><Input inputMode="numeric" aria-label="Cuotas" placeholder="12" value={f.count} onChange={e => set({ count: e.target.value })} invalid={!!errors.count} /><Err>{errors.count}</Err></div>}
-          {f.endMode === 'date' && <div className="mt-3"><Input type="date" aria-label="Último cobro" value={f.endDate} onChange={e => set({ endDate: e.target.value })} invalid={!!errors.endDate} /><Err>{errors.endDate}</Err></div>}
+          {f.endMode === 'date' && <div className="mt-3"><DateIn label="Último cobro" value={f.endDate} onChange={v => set({ endDate: v })} invalid={!!errors.endDate} /><Err>{errors.endDate}</Err></div>}
         </Field>
         {dates.length > 0 && item?.status !== 'Completed' && (
           <p className="text-[13px] text-mute" aria-label="Próximas fechas">Próximas fechas: <span className="font-semibold text-ink">{dates.map(d => fdate(d, { day: 'numeric', month: 'short', year: 'numeric' })).join(' · ')}</span></p>

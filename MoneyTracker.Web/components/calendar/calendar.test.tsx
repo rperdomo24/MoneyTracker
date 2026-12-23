@@ -61,7 +61,7 @@ describe('Calendario', () => {
     post.mockReturnValue(ok())
     wrap()
     await userEvent.click(await screen.findByRole('button', { name: /Recordatorio$/ }))
-    expect(await screen.findByLabelText('Fecha')).toHaveValue('2026-12-15')
+    expect(await screen.findByLabelText('Fecha')).toHaveValue('15/12/2026')
     await userEvent.type(screen.getByLabelText('Título'), 'Pagar renta')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/calendar/reminders', { body: expect.objectContaining({ title: 'Pagar renta', date: '2026-12-15T12:00:00Z', isRecurring: false, recurrenceFrequency: null, recurrenceEndDate: null }) }))

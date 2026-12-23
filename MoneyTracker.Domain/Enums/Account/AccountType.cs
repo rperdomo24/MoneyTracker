@@ -9,5 +9,6 @@
         Investment = 4,
         Savings = 5,
         Checking = 6,
+        Wallet = 7,
     }
 }

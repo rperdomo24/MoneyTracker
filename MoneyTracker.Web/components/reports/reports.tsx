@@ -2,7 +2,7 @@
 import { Check, ChevronLeft, ChevronRight, Download, RefreshCw, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Bar as RBar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Async, Bar, Btn, Card, IconBtn, Input, Seg } from '@/components/ui'
+import { Async, Bar, Btn, Card, DateIn, IconBtn, Seg } from '@/components/ui'
 import { Markdown } from '@/components/ui/markdown'
 import { cardSkin } from '@/lib/accounts'
 import { useAnalyze, useCachedAnalysis, useReport, type CardRow, type CategoryRow, type Period, type Report } from '@/lib/api/reports'
@@ -246,9 +246,9 @@ export function Reportes() {
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Input type="date" value={from} onChange={e => setFrom(e.target.value)} className="h-10 w-auto" aria-label="Desde" />
+            <DateIn label="Desde" value={from} onChange={v => setFrom(v)} className="w-44" />
             <span className="text-mute">a</span>
-            <Input type="date" value={to} onChange={e => setTo(e.target.value)} className="h-10 w-auto" aria-label="Hasta" />
+            <DateIn label="Hasta" value={to} onChange={v => setTo(v)} className="w-44" />
           </div>
         )}
         <div className="ml-auto flex items-center gap-3">

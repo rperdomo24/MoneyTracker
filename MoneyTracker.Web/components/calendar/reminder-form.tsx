@@ -2,7 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Btn, Confirm, Err, Field, Input, Select, Sheet, Switch } from '@/components/ui'
+import { Btn, Confirm, DateIn, Err, Field, Input, Select, Sheet, Switch } from '@/components/ui'
 import { useDirtyClose } from '@/components/tx/use-dirty-close'
 import { createReminder, deleteReminder, updateReminder, type Reminder } from '@/lib/api/calendar'
 import { keys } from '@/lib/api/queries'
@@ -56,7 +56,7 @@ export function ReminderFormSheet({ reminder, day, close }: { reminder?: Reminde
       {discard}
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save() }}>
         <Field label="Título"><Input aria-label="Título" autoFocus value={f.title} maxLength={100} onChange={e => set({ title: e.target.value })} invalid={!!errors.title} /><Err>{errors.title}</Err></Field>
-        <Field label="Fecha"><Input type="date" aria-label="Fecha" value={f.date} onChange={e => set({ date: e.target.value })} /><Err>{errors.date}</Err></Field>
+        <Field label="Fecha"><DateIn label="Fecha" value={f.date} onChange={v => set({ date: v })} /><Err>{errors.date}</Err></Field>
         <Field label="Color">
           <div className="flex flex-wrap gap-2">
             {GOAL_COLORS.map(c => (
@@ -69,7 +69,7 @@ export function ReminderFormSheet({ reminder, day, close }: { reminder?: Reminde
         {f.repeat && (
           <div className="grid grid-cols-2 gap-4">
             <Field label="Frecuencia"><Select aria-label="Frecuencia" value={f.frequency} onChange={e => set({ frequency: e.target.value as Form['frequency'] })}>{FREQUENCIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
-            <Field label="Hasta (opcional)"><Input type="date" aria-label="Hasta" value={f.until} onChange={e => set({ until: e.target.value })} invalid={!!errors.until} /><Err>{errors.until}</Err></Field>
+            <Field label="Hasta (opcional)"><DateIn label="Hasta" value={f.until} onChange={v => set({ until: v })} invalid={!!errors.until} /><Err>{errors.until}</Err></Field>
           </div>
         )}
         <Field label="Nota (opcional)"><Input aria-label="Nota" value={f.notes} maxLength={500} onChange={e => set({ notes: e.target.value })} /></Field>

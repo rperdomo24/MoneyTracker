@@ -44,7 +44,7 @@ describe('Metas', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Meta$/ }))
     await userEvent.type(await screen.findByLabelText('Nombre'), 'Casa')
     await userEvent.type(screen.getByLabelText('Monto'), '5000')
-    await userEvent.type(screen.getByLabelText('Fecha límite'), '2027-06-30')
+    await userEvent.type(screen.getByLabelText('Fecha límite'), '30/06/2027')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/goals', { body: expect.objectContaining({ name: 'Casa', targetAmount: 5000, targetDate: '2027-06-30T00:00:00', notes: null }) }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Meta creada'))

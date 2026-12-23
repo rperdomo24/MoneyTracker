@@ -2,7 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Btn, Err, Field, Input, MoneyIn, PctIn, Select, Sheet, Switch } from '@/components/ui'
+import { Btn, DateIn, Err, Field, Input, MoneyIn, PctIn, Select, Sheet, Switch } from '@/components/ui'
 import { useDirtyClose } from '@/components/tx/use-dirty-close'
 import { createLoan, updateLoan, type Loan } from '@/lib/api/loans'
 import { keys } from '@/lib/api/queries'
@@ -71,7 +71,7 @@ export function LoanForm({ loan, close }: { loan?: Loan; close: () => void }) {
         </div>
         {/* The line keeps its height so the form does not jump while typing the amount. */}
         <p className="text-[14px] text-mute min-h-[21px]">{principal > 0 && <>Te deberán <span className="num font-bold text-ink">{money(total)}</span> en total.</>}</p>
-        <Field label="Fecha del préstamo"><Input type="date" aria-label="Fecha del préstamo" value={f.start} onChange={e => set({ start: e.target.value })} /><Err>{errors.start}</Err></Field>
+        <Field label="Fecha del préstamo"><DateIn label="Fecha del préstamo" value={f.start} onChange={v => set({ start: v })} /><Err>{errors.start}</Err></Field>
         <div className="flex items-center justify-between gap-3 font-semibold">Pagar en cuotas<Switch checked={f.plan} onChange={() => { if (!loan?.numberOfInstallments) set({ plan: !f.plan }) }} label="Pagar en cuotas" /></div>
         {f.plan && (
           <div className="flex flex-col gap-6">
@@ -79,11 +79,11 @@ export function LoanForm({ loan, close }: { loan?: Loan; close: () => void }) {
               <Field label="Cuotas"><Input inputMode="numeric" aria-label="Cuotas" placeholder="6" value={f.count} onChange={e => set({ count: e.target.value })} invalid={!!errors.count} /><Err>{errors.count}</Err></Field>
               <Field label="Frecuencia"><Select aria-label="Frecuencia" value={f.frequency} onChange={e => set({ frequency: e.target.value as Form['frequency'] })}>{FREQUENCIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
             </div>
-            <Field label="Primera cuota"><Input type="date" aria-label="Primera cuota" value={f.first} onChange={e => set({ first: e.target.value })} /><Err>{errors.first}</Err></Field>
+            <Field label="Primera cuota"><DateIn label="Primera cuota" value={f.first} onChange={v => set({ first: v })} /><Err>{errors.first}</Err></Field>
           </div>
         )}
         {loan?.numberOfInstallments ? <p className="text-[13px] text-mute">Si cambias el monto, el interés o las fechas, las cuotas se recalculan. Se pueden agregar, no quitar.</p> : null}
-        {!f.plan && <Field label="Vence (opcional)"><Input type="date" aria-label="Vence" value={f.due} onChange={e => set({ due: e.target.value })} invalid={!!errors.due} /><Err>{errors.due}</Err></Field>}
+        {!f.plan && <Field label="Vence (opcional)"><DateIn label="Vence" value={f.due} onChange={v => set({ due: v })} invalid={!!errors.due} /><Err>{errors.due}</Err></Field>}
         <Field label="Nota (opcional)"><Input aria-label="Nota" value={f.notes} maxLength={500} onChange={e => set({ notes: e.target.value })} /></Field>
         <Err>{serverError}</Err>
         <button type="submit" hidden />

@@ -80,7 +80,7 @@ describe('Prestamos', () => {
     await userEvent.type(screen.getByLabelText('Monto'), '300')
     await userEvent.click(screen.getByRole('switch', { name: 'Pagar en cuotas' }))
     await userEvent.type(screen.getByLabelText('Cuotas'), '3')
-    await userEvent.type(screen.getByLabelText('Primera cuota'), '2099-01-15')
+    await userEvent.type(screen.getByLabelText('Primera cuota'), '15/01/2099')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/loans', { body: expect.objectContaining({ contactName: 'Carlos', principalAmount: 300, interestRate: 0, numberOfInstallments: 3, firstPaymentDate: '2099-01-15T00:00:00', paymentFrequency: 'Monthly' }) }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Préstamo creado'))

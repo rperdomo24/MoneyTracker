@@ -2,7 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Btn, Err, Field, Input, MoneyIn, Sheet } from '@/components/ui'
+import { Btn, DateIn, Err, Field, Input, MoneyIn, Sheet } from '@/components/ui'
 import { useDirtyClose } from '@/components/tx/use-dirty-close'
 import { createGoal, updateGoal, type Goal } from '@/lib/api/goals'
 import { keys } from '@/lib/api/queries'
@@ -52,7 +52,7 @@ export function GoalForm({ goal, close }: { goal?: Goal; close: () => void }) {
         <Field label="Nombre"><Input aria-label="Nombre" autoFocus value={f.name} maxLength={100} onChange={e => set({ name: e.target.value })} invalid={!!errors.name} /><Err>{errors.name}</Err></Field>
         <Field label="¿Cuánto quieres juntar?"><MoneyIn aria-label="Monto" value={f.target} onChange={target => set({ target })} invalid={!!errors.target} /><Err>{errors.target}</Err></Field>
         <Field label="Fecha límite (opcional)">
-          <div className="flex gap-2"><Input type="date" aria-label="Fecha límite" value={f.date} onChange={e => set({ date: e.target.value })} />{f.date && <Btn v="ghost" onClick={() => set({ date: '' })}>Quitar</Btn>}</div>
+          <div className="flex gap-2"><DateIn label="Fecha límite" value={f.date} onChange={v => set({ date: v })} />{f.date && <Btn v="ghost" onClick={() => set({ date: '' })}>Quitar</Btn>}</div>
           <Err>{errors.date}</Err>
         </Field>
         <Field label="Color">

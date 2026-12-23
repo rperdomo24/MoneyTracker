@@ -11,9 +11,9 @@ const byUse = (usage: Usage) => (a: { id?: number; name?: string }, b: { id?: nu
 
 // --- accounts ---
 export const ACCOUNT_GROUPS: readonly (readonly [string, (a: Account) => boolean])[] = [
-  ['Bancos', a => a.type !== 'Credit' && a.type !== 'Cash' && a.type !== 'Investment'],
+  ['Bancos', a => a.type !== 'Credit' && a.type !== 'Cash' && a.type !== 'Wallet' && a.type !== 'Investment'],
   ['Tarjetas de crédito', a => a.type === 'Credit'],
-  ['Efectivo', a => a.type === 'Cash'],
+  ['Efectivo', a => a.type === 'Cash' || a.type === 'Wallet'],
   ['Inversiones', a => a.type === 'Investment'],
 ]
 
