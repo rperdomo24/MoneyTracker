@@ -121,6 +121,26 @@ function PasswordCard() {
   )
 }
 
+function NearLimitCard({ profile }: { profile: Profile }) {
+  const qc = useQueryClient()
+  async function change(value: string) {
+    try {
+      // Not in the generated schema yet, like the rest of the profile response.
+      await send(api.PUT('/api/v1/profile/near-limit' as never, { body: { percent: Number(value) } } as never))
+      await qc.invalidateQueries({ queryKey: ['profile'] })
+      toast.success('Aviso de presupuesto actualizado')
+    } catch (e) {
+      toast.error(message(e, 'No se pudo guardar.'))
+    }
+  }
+  return (
+    <Card className="p-6 flex flex-col gap-3">
+      <div><h3 className="font-bold">Aviso de presupuesto</h3><p className="text-mute text-[14px]">Desde qué porcentaje gastado se marca “Cerca del límite”.</p></div>
+      <Seg value={String(profile.nearLimitPercent ?? 80)} onChange={v => void change(v)} options={[['70', '70%'], ['80', '80%'], ['90', '90%']] as const} className="self-start" />
+    </Card>
+  )
+}
+
 function ThemeCard() {
   const [theme, setTheme] = useTheme()
   return (
@@ -144,7 +164,7 @@ export function Perfil() {
   const query = useProfile()
   return (
     <div className="flex flex-col gap-5 max-w-2xl">
-      <Async query={query}>{p => <><NameCard profile={p} /><SecurityCard profile={p} /></>}</Async>
+      <Async query={query}>{p => <><NameCard profile={p} /><SecurityCard profile={p} />{p.nearLimitPercent !== undefined && <NearLimitCard profile={p} />}</>}</Async>
       <PasswordCard />
       <ThemeCard />
       <Versions />

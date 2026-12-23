@@ -30,10 +30,12 @@ namespace MoneyTracker.Application.Services
             {
                 var entities = await _repository.GetAllAsync();
                 var counts = await _repository.GetTransactionCountsAsync();
+                var spent = await _repository.GetSpentTotalsAsync();
                 var dtos = entities.Select(m =>
                 {
                     var dto = m.MapToDto();
                     dto.TransactionCount = counts.TryGetValue(m.Id, out var c) ? c : 0;
+                    dto.TotalSpent = spent?.GetValueOrDefault(m.Id) ?? 0;
                     return dto;
                 }).ToList();
                 return OperationResult<List<MerchantDto>>.Ok(dtos);

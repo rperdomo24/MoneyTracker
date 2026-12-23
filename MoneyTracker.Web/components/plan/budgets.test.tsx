@@ -95,7 +95,7 @@ describe('Presupuestos', () => {
   it('confirms how many budgets will be copied, and Deshacer removes them', async () => {
     let copied = false
     const now = new Date()
-    get.mockImplementation((_: string, o: { params: { query: { month: number } } }) => ok(o.params.query.month === now.getMonth() + 1 || copied ? rows() : [usage(0, 1, 'Comida')]))
+    get.mockImplementation((_: string, o: { params?: { query: { month: number } } }) => ok(!o.params || o.params.query.month === now.getMonth() + 1 || copied ? rows() : [usage(0, 1, 'Comida')]))
     post.mockImplementation((path: string) => {
       if (path.includes('reports')) return ok({ categorySummary: [] })
       copied = true
@@ -123,12 +123,12 @@ describe('Presupuestos', () => {
   it('moves between months and shows monthly budgets as half in a fortnight', async () => {
     wrap()
     await screen.findByRole('button', { name: 'Editar presupuesto de Comida' })
-    const first = get.mock.calls[0]![1].params.query
+    const first = get.mock.calls.find(c => c[1]?.params)![1].params.query
     await userEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
-    await waitFor(() => expect(get.mock.calls.some(c => c[1].params.query.month !== first.month)).toBe(true))
+    await waitFor(() => expect(get.mock.calls.some(c => c[1]?.params && c[1].params.query.month !== first.month)).toBe(true))
     await userEvent.click(screen.getByRole('radio', { name: 'Quincena' }))
     await userEvent.click(screen.getByRole('radio', { name: '1ª quincena' }))
-    await waitFor(() => expect(get.mock.calls.some(c => c[1].params.query.halfMonth === 1)).toBe(true))
+    await waitFor(() => expect(get.mock.calls.some(c => c[1]?.params?.query.halfMonth === 1)).toBe(true))
     expect(await screen.findByText('½ del mensual')).toBeInTheDocument()
     expect(screen.getByText('$120.00 de $150.00')).toBeInTheDocument()
     // Editing still edits the monthly amount, not the half shown.

@@ -8,7 +8,7 @@ import { cardSkin } from '@/lib/accounts'
 import { useAnalyze, useCachedAnalysis, useReport, type CardRow, type CategoryRow, type Period, type Report } from '@/lib/api/reports'
 import { useAccounts, useCategories } from '@/lib/api/queries'
 import { useBudgets } from '@/lib/api/budgets'
-import { useProfile } from '@/lib/api/use-profile'
+import { useNearLimit, useProfile } from '@/lib/api/use-profile'
 import { monthLabel, shiftMonth, stateOf, visibleBudgets } from '@/lib/budgets'
 import { addDays, fdate, today } from '@/lib/dates'
 import { cx } from '@/lib/cx'
@@ -82,7 +82,8 @@ function Analysis({ period, report }: { period: Period; report: Report }) {
 
 function BudgetStatus({ year, month }: { year: number; month: number }) {
   const data = useBudgets(year, month, 0).data
-  const rows = visibleBudgets(Array.isArray(data) ? data : [], 0).filter(r => r.category.type !== 'Income').map(r => ({ r, s: stateOf(r) })).sort((a, b) => b.s.ratio - a.s.ratio)
+  const near = useNearLimit()
+  const rows = visibleBudgets(Array.isArray(data) ? data : [], 0).filter(r => r.category.type !== 'Income').map(r => ({ r, s: stateOf(r, near) })).sort((a, b) => b.s.ratio - a.s.ratio)
   if (!rows.length) return null
   return (
     <Card className="p-6">

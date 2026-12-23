@@ -5,6 +5,7 @@ namespace MoneyTracker.Api.Endpoints;
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 public record DisplayNameRequest(string? DisplayName);
 public record TwoFactorRequest(bool Enabled);
+public record NearLimitRequest(int Percent);
 
 public static class ProfileEndpoints
 {
@@ -24,6 +25,7 @@ public static class ProfileEndpoints
         });
         g.MapPut("/display-name", async (DisplayNameRequest r, IUserProfileService s) => (await s.UpdateDisplayNameAsync(r.DisplayName)).ToHttp());
         g.MapPut("/two-factor", async (TwoFactorRequest r, IUserProfileService s) => (await s.UpdateTwoFactorPreferenceAsync(r.Enabled)).ToHttp());
+        g.MapPut("/near-limit", async (NearLimitRequest r, IUserProfileService s) => (await s.UpdateNearLimitAsync(r.Percent)).ToHttp());
         g.MapPut("/password", async (ChangePasswordRequest r, IUserProfileService s) => (await s.ChangePasswordAsync(r.CurrentPassword, r.NewPassword)).ToHttp());
         // Bearer tokens are not sent by browsers automatically, so CSRF antiforgery does not apply to this API.
         g.MapPut("/avatar", async (IFormFile file, IUserProfileService s) =>

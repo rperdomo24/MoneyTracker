@@ -234,6 +234,7 @@ const ES: Record<string, string> = {
   'Failed to send reset email.': 'No se pudo enviar el correo para restablecer.',
   'Failed to issue verification code.': 'No se pudo generar el código de verificación.',
   'Unknown feature.': 'Función desconocida.',
+  'The limit warning must be between 50 and 99 percent.': 'El aviso debe estar entre 50 y 99 por ciento.',
   'SMTP settings are configured.': 'El correo está configurado.',
   'Email sent successfully.': 'Correo enviado.',
   'Email already confirmed. You can sign in.': 'El correo ya está confirmado. Puedes iniciar sesión.',

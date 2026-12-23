@@ -37,6 +37,14 @@ describe('Perfil', () => {
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Nombre actualizado'))
   })
 
+  it('saves the budget warning percentage', async () => {
+    get.mockImplementation(() => json({ displayName: 'Rafa', email: 'rafa@example.com', nearLimitPercent: 80 }))
+    put.mockReturnValue(ok())
+    wrap()
+    await userEvent.click(await screen.findByRole('radio', { name: '90%' }))
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/v1/profile/near-limit', { body: { percent: 90 } }))
+  })
+
   it('turns two-factor on', async () => {
     put.mockReturnValue(ok())
     wrap()

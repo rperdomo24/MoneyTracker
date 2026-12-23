@@ -46,6 +46,27 @@ namespace MoneyTracker.Tests.Services
         }
 
         [Fact]
+        public async Task UpdateNearLimitAsync_SavesThePercent_AndRejectsOneOutOfRange()
+        {
+            var userId = Guid.NewGuid();
+            var tenantId = Guid.NewGuid();
+            var services = BuildServices(tenantId, Guid.NewGuid().ToString());
+            await SeedUserAsync(services, userId, tenantId, "Test User", "user@test.local", false);
+            var currentUser = new Mock<ICurrentUserService>();
+            currentUser.SetupGet(x => x.UserId).Returns(userId);
+            var tenantContext = new Mock<ITenantContext>();
+            tenantContext.SetupGet(x => x.TenantId).Returns(tenantId);
+            var service = new UserProfileService(services.GetRequiredService<IServiceScopeFactory>(), currentUser.Object, tenantContext.Object);
+
+            (await service.GetCurrentProfileAsync()).Data!.NearLimitPercent.Should().Be(80);
+            (await service.UpdateNearLimitAsync(90)).Success.Should().BeTrue();
+            (await service.UpdateNearLimitAsync(70)).Success.Should().BeTrue();
+            (await service.UpdateNearLimitAsync(100)).Success.Should().BeFalse();
+
+            (await service.GetCurrentProfileAsync()).Data!.NearLimitPercent.Should().Be(70);
+        }
+
+        [Fact]
         public async Task UpdateDisplayNameAsync_WhenUserExists_UpdatesValue()
         {
             var userId = Guid.NewGuid();

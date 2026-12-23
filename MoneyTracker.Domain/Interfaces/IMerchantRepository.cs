@@ -11,5 +11,7 @@ namespace MoneyTracker.Domain.Interfaces
         Task SoftDeleteAsync(int id);
         Task<bool> ExistsAsync(string name, int? excludeId = null);
         Task<Dictionary<int, int>> GetTransactionCountsAsync();
+        /// <summary>Money spent per merchant: expenses only, never transfers or adjustments.</summary>
+        Task<Dictionary<int, decimal>> GetSpentTotalsAsync();
     }
 }

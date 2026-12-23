@@ -16,6 +16,7 @@ public class ApiUserProfileService(ApiHttpClient api) : IUserProfileService
     public Task<OperationResult<string?>> UpdateAvatarAsync(string contentType, byte[] content) =>
         api.UploadAsync<string?>("profile/avatar", "avatar", contentType, content, method: HttpMethod.Put);
     public Task<OperationResult> RemoveAvatarAsync() => api.SendAsync(HttpMethod.Delete, "profile/avatar");
+    public Task<OperationResult> UpdateNearLimitAsync(int percent) => api.SendAsync(HttpMethod.Put, "profile/near-limit", new { percent });
 }
 
 public class ApiUserInvitationService(ApiHttpClient api) : IUserInvitationService

@@ -37,6 +37,19 @@ namespace MoneyTracker.Tests.Services
         }
 
         [Fact]
+        public async Task GetAllAsync_AddsWhatWasSpentAtEachMerchant()
+        {
+            _repo.Setup(x => x.GetAllAsync()).ReturnsAsync(new List<Merchant> { new() { Id = 1, Name = "Shell" }, new() { Id = 2, Name = "Walmart" } });
+            _repo.Setup(x => x.GetTransactionCountsAsync()).ReturnsAsync(new Dictionary<int, int> { [1] = 2 });
+            _repo.Setup(x => x.GetSpentTotalsAsync()).ReturnsAsync(new Dictionary<int, decimal> { [1] = 45.5m });
+
+            var result = await CreateService().GetAllAsync();
+
+            result.Data!.Single(m => m.Id == 1).TotalSpent.Should().Be(45.5m);
+            result.Data!.Single(m => m.Id == 2).TotalSpent.Should().Be(0);
+        }
+
+        [Fact]
         public async Task UpdateAsync_PersistsNameAndIsHidden()
         {
             _repo.Setup(x => x.GetByIdAsync(1)).ReturnsAsync(new Merchant { Id = 1, Name = "Old" });

@@ -55,13 +55,14 @@ export function summarize(rows: BudgetUsage[]): Summary {
 }
 
 export type BudgetState = { label: string; tone: 'brand' | 'warn' | 'neg' | 'pos'; ratio: number }
-export function stateOf(r: BudgetUsage): BudgetState {
+// `near` is the share of the budget from which it warns (the user's preference).
+export function stateOf(r: BudgetUsage, near = 0.8): BudgetState {
   const ratio = r.budget.amount > 0 ? r.used / r.budget.amount : r.used > 0 ? 1 : 0
   if (r.category.type === 'Income') return ratio >= 1 ? { label: 'Superado', tone: 'pos', ratio } : { label: 'En curso', tone: 'brand', ratio }
   // Compared in cents: spending exactly the budget is not "over".
   if (r.budget.amount > 0 && Math.round(r.used * 100) === Math.round(r.budget.amount * 100)) return { label: 'Al límite', tone: 'warn', ratio: 1 }
   if (ratio >= 1) return { label: 'Excedido', tone: 'neg', ratio }
-  if (ratio >= 0.8) return { label: 'Cerca del límite', tone: 'warn', ratio }
+  if (ratio >= near) return { label: 'Cerca del límite', tone: 'warn', ratio }
   return { label: 'En curso', tone: 'brand', ratio }
 }
 

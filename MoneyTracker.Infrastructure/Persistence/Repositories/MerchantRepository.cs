@@ -1,3 +1,4 @@
+using MoneyTracker.Domain.Const;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MoneyTracker.Domain.Entities;
@@ -107,6 +108,24 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error getting merchant transaction counts.");
+                return new();
+            }
+        }
+
+        public async Task<Dictionary<int, decimal>> GetSpentTotalsAsync()
+        {
+            try
+            {
+                return await _context.Transaction
+                    .AsNoTracking()
+                    .Where(t => t.MerchantId.HasValue && !t.IsDeleted && t.Amount < 0
+                        && (t.Category!.SystemCategoryCode == null || !SystemCategoryCodes.NeutralCodes.Contains(t.Category.SystemCategoryCode)))
+                    .GroupBy(t => t.MerchantId!.Value)
+                    .ToDictionaryAsync(g => g.Key, g => -g.Sum(t => t.Amount));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting merchant spent totals.");
                 return new();
             }
         }

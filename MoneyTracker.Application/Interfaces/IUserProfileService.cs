@@ -11,5 +11,6 @@ namespace MoneyTracker.Application.Interfaces
         Task<OperationResult> ChangePasswordAsync(string currentPassword, string newPassword);
         Task<OperationResult<string?>> UpdateAvatarAsync(string contentType, byte[] content);
         Task<OperationResult> RemoveAvatarAsync();
+        Task<OperationResult> UpdateNearLimitAsync(int percent);
     }
 }

@@ -13,6 +13,8 @@ namespace MoneyTracker.Infrastructure.Services
     public class UserProfileService : IUserProfileService
     {
         private const int MaxStoredAvatarBytes = 200 * 1024;
+        // Kept as a user claim, like the feature switches: no schema change.
+        private const string NearLimitClaim = "pref:near_limit";
         private readonly SemaphoreSlim _lock = new(1, 1);
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ICurrentUserService _currentUserService;
@@ -46,12 +48,17 @@ namespace MoneyTracker.Infrastructure.Services
                     .AsNoTracking()
                     .SingleOrDefaultAsync(a => a.UserId == user.Id);
 
+                var nearLimit = await dbContext.UserClaims.AsNoTracking()
+                    .Where(c => c.UserId == user.Id && c.ClaimType == NearLimitClaim)
+                    .Select(c => c.ClaimValue).FirstOrDefaultAsync();
+
                 var dto = new UserProfileSettingsDto
                 {
                     DisplayName = user.DisplayName,
                     Email = user.Email,
                     TenantId = user.TenantId.ToString(),
                     TwoFactorEnabled = user.TwoFactorEnabled,
+                    NearLimitPercent = int.TryParse(nearLimit, out var percent) ? percent : 80,
                     AvatarDataUrl = avatar is { Content.Length: > 0 }
                         ? $"data:{avatar.ContentType};base64,{Convert.ToBase64String(avatar.Content)}"
                         : null
@@ -106,6 +113,35 @@ namespace MoneyTracker.Infrastructure.Services
                 user.TwoFactorEnabled = enabled;
                 await dbContext.SaveChangesAsync();
                 return OperationResult.Ok("Security preference updated.");
+            }
+            finally
+            {
+                _lock.Release();
+            }
+        }
+
+        public async Task<OperationResult> UpdateNearLimitAsync(int percent)
+        {
+            if (percent is < 50 or > 99)
+                return OperationResult.Fail("The limit warning must be between 50 and 99 percent.");
+
+            await _lock.WaitAsync();
+            try
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var dbContext = scope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
+
+                var user = await GetCurrentUserAsync(dbContext, asNoTracking: true);
+                if (user is null)
+                    return OperationResult.Fail("User not found.");
+
+                var row = await dbContext.UserClaims.FirstOrDefaultAsync(c => c.UserId == user.Id && c.ClaimType == NearLimitClaim);
+                if (row is null)
+                    dbContext.UserClaims.Add(new IdentityUserClaim<Guid> { UserId = user.Id, ClaimType = NearLimitClaim, ClaimValue = percent.ToString() });
+                else
+                    row.ClaimValue = percent.ToString();
+                await dbContext.SaveChangesAsync();
+                return OperationResult.Ok(OperationMessages.Updated);
             }
             finally
             {

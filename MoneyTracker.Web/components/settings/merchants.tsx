@@ -10,6 +10,7 @@ import { api } from '@/lib/api/client'
 import { keys, send, useMerchants } from '@/lib/api/queries'
 import type { Merchant } from '@/lib/api/types'
 import { filterMerchants } from '@/lib/merchants'
+import { money } from '@/lib/money'
 
 type Open = { item?: Merchant } | null
 
@@ -77,7 +78,7 @@ export function Comercios() {
                   {list.map(m => (
                     <button key={m.id} type="button" onClick={() => setOpen({ item: m })} aria-label={`Editar ${m.name}`} className={`w-full flex items-center gap-3 p-3 rounded-2xl text-left hover:bg-soft/60 ${m.isHidden ? 'opacity-60' : ''}`}>
                       <Avatar size={40} name={m.name} />
-                      <div className="flex-1 min-w-0"><div className="font-semibold flex items-center gap-2"><span className="truncate">{m.name}</span>{m.isHidden && <Pill>Oculto</Pill>}</div><div className="text-mute text-[12px]">{m.transactionCount ? `${m.transactionCount} ${m.transactionCount === 1 ? 'movimiento' : 'movimientos'}` : 'Sin movimientos'}</div></div>
+                      <div className="flex-1 min-w-0"><div className="font-semibold flex items-center gap-2"><span className="truncate">{m.name}</span>{m.isHidden && <Pill>Oculto</Pill>}</div><div className="text-mute text-[12px]">{m.transactionCount ? `${m.transactionCount} ${m.transactionCount === 1 ? 'movimiento' : 'movimientos'}${m.totalSpent ? ` · ${money(m.totalSpent)} gastado` : ''}` : 'Sin movimientos'}</div></div>
                     </button>
                   ))}
                 </Card>

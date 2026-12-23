@@ -6360,6 +6360,7 @@ export interface components {
             isHidden?: boolean;
             /** Format: int32 */
             transactionCount?: number;
+            totalSpent?: number;
         };
         MonthlyReportDto: {
             /** Format: int32 */

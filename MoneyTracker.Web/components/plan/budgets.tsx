@@ -9,6 +9,7 @@ import { useMonthlyReport } from '@/lib/api/reports'
 import { CATEGORY_ICONS, FALLBACK_CATEGORY_ICON } from '@/lib/api/icons'
 import { keys } from '@/lib/api/queries'
 import { monthLabel, perDay, periodRange, shiftMonth, stateOf, summarize, timeElapsed, unbudgeted, visibleBudgets, type Half } from '@/lib/budgets'
+import { useNearLimit } from '@/lib/api/use-profile'
 import { today } from '@/lib/dates'
 import { money } from '@/lib/money'
 import { BudgetForm } from './budget-form'
@@ -20,7 +21,7 @@ const PAYCHECK_CHIP = { FirstOnly: '1ª quincena', SecondOnly: '2ª quincena' } 
 type FormState = { editing?: BudgetUsage } | null
 
 function BudgetCard({ r, elapsed, daily, onOpen }: { r: BudgetUsage; elapsed: number; daily: number | null; onOpen: () => void }) {
-  const st = stateOf(r)
+  const st = stateOf(r, useNearLimit())
   const income = r.category.type === 'Income'
   const Icon = (r.category.icon && CATEGORY_ICONS[r.category.icon]) || FALLBACK_CATEGORY_ICON
   const diff = Math.abs(r.budget.amount - r.used)
