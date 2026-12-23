@@ -13,6 +13,8 @@ namespace MoneyTracker.Application.Interfaces
         Task<OperationResult<bool>> ToggleEnabledAsync(int id, bool enabled);
         Task<OperationResult<int>> ApplyRulesAsync();
         Task<OperationResult<int>> ApplyRuleAsync(int ruleId);
+        /// <summary>Dry run of <see cref="ApplyRuleAsync"/>, or of <see cref="ApplyRulesAsync"/> without a rule id.</summary>
+        Task<OperationResult<RulePreviewDto>> PreviewAsync(int? ruleId);
         Task ApplyRulesToNewTransactionAsync(int transactionId);
         Task<OperationResult> ReorderAsync(List<int> orderedIds);
     }

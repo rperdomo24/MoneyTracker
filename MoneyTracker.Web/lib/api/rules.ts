@@ -21,4 +21,7 @@ export const setRuleEnabled = (id: number, enabled: boolean) => send(api.PUT('/a
 export const reorderRules = (orderedIds: number[]) => send(api.PUT('/api/v1/rules/order', { body: { orderedIds } }))
 // Both return how many transactions changed, as the response body.
 export const applyRule = (id: number) => unwrapAs<number>(api.POST('/api/v1/rules/{id}/apply', { params: { path: { id } } }))
+// Mirrors RulePreviewDto: what applying would change.
+export type RulePreview = { count: number; sample: { transactionId: number; date: string; name: string; amount: number }[] }
+export const previewRules = (ruleId?: number) => unwrapAs<RulePreview>(api.GET('/api/v1/rules/preview', { params: { query: ruleId ? { ruleId } : {} } }))
 export const applyAllRules = () => unwrapAs<number>(api.POST('/api/v1/rules/apply'))

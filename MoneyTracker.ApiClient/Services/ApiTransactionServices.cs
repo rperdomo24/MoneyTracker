@@ -53,6 +53,7 @@ public class ApiTransactionRuleService(ApiHttpClient api) : ITransactionRuleServ
     public Task<OperationResult<bool>> ToggleEnabledAsync(int id, bool enabled) => api.SendAsync<bool>(HttpMethod.Put, $"rules/{id}/enabled", new { enabled });
     public Task<OperationResult<int>> ApplyRulesAsync() => api.SendAsync<int>(HttpMethod.Post, "rules/apply");
     public Task<OperationResult<int>> ApplyRuleAsync(int ruleId) => api.SendAsync<int>(HttpMethod.Post, $"rules/{ruleId}/apply");
+    public Task<OperationResult<RulePreviewDto>> PreviewAsync(int? ruleId) => api.GetAsync<RulePreviewDto>(ruleId is null ? "rules/preview" : $"rules/preview?ruleId={ruleId}");
     public Task ApplyRulesToNewTransactionAsync(int transactionId) => api.SendAsync(HttpMethod.Post, $"rules/apply-to-transaction/{transactionId}");
     public Task<OperationResult> ReorderAsync(List<int> orderedIds) => api.SendAsync(HttpMethod.Put, "rules/order", new { orderedIds });
 }

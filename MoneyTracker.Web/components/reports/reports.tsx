@@ -12,7 +12,7 @@ import { addDays, today } from '@/lib/dates'
 import { cx } from '@/lib/cx'
 import { money } from '@/lib/money'
 import { percent, savingsRate, toCsv, topCategoryByCard } from '@/lib/reports'
-import { systemName } from '@/lib/system-names'
+import { recommendationText, systemName } from '@/lib/system-names'
 
 const FALLBACK = '#64748b'
 const movs = (n: number) => `${n} ${n === 1 ? 'movimiento' : 'movimientos'}`
@@ -114,7 +114,7 @@ function Content({ period, report: r }: { period: Period; report: Report }) {
           <Card className="p-6">
             <h3 className="font-bold mb-3">Recomendaciones</h3>
             <ul className="flex flex-col gap-3">
-              {r.recommendations.map((x, i) => <li key={i} className="flex gap-3 text-[14px]"><span className="w-6 h-6 rounded-full bg-brand2/10 text-brand2 grid place-items-center shrink-0"><Check size={13} /></span>{x.message}</li>)}
+              {r.recommendations.map((x, i) => <li key={i} className="flex gap-3 text-[14px]"><span className="w-6 h-6 rounded-full bg-brand2/10 text-brand2 grid place-items-center shrink-0"><Check size={13} /></span>{recommendationText(x.message)}</li>)}
               {!r.recommendations.length && <li className="text-mute text-[14px]">Sin recomendaciones.</li>}
             </ul>
           </Card>

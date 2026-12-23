@@ -161,15 +161,7 @@ namespace MoneyTracker.Application.Services
                 if (rule is null)
                     return OperationResult<int>.Fail(OperationMessages.NotFound);
 
-                var transactions = await _transactionRepository.GetAllAsync();
-
-                if (!rule.ApplyToHistorical && rule.ApplyFromDate.HasValue)
-                {
-                    var fromUtc = _timeZoneService.ConvertToUtc(rule.ApplyFromDate.Value);
-                    transactions = transactions.Where(t => t.Date >= fromUtc).ToList();
-                }
-
-                return await ApplyRulesToTransactions(new List<TransactionRule> { rule }, transactions);
+                return await ApplyRulesToTransactions(new List<TransactionRule> { rule }, await TransactionsForAsync(rule));
             }
             catch (Exception ex)
             {
@@ -177,6 +169,73 @@ namespace MoneyTracker.Application.Services
                 return OperationResult<int>.Fail(OperationMessages.UnexpectedError);
             }
         }
+
+        public async Task<OperationResult<RulePreviewDto>> PreviewAsync(int? ruleId)
+        {
+            try
+            {
+                List<TransactionRule> rules;
+                List<Transaction> transactions;
+                if (ruleId is int id)
+                {
+                    var rule = await _ruleRepository.GetByIdWithDetailsAsync(id);
+                    if (rule is null)
+                        return OperationResult<RulePreviewDto>.Fail(OperationMessages.NotFound);
+                    rules = [rule];
+                    transactions = await TransactionsForAsync(rule);
+                }
+                else
+                {
+                    rules = (await _ruleRepository.GetEnabledRulesAsync()).ToList();
+                    transactions = await _transactionRepository.GetAllAsync();
+                }
+
+                var changes = Changes(rules, transactions).Select(c => c.Transaction).OrderByDescending(t => t.Date).ToList();
+                return OperationResult<RulePreviewDto>.Ok(new RulePreviewDto
+                {
+                    Count = changes.Count,
+                    Sample = changes.Take(5)
+                        .Select(t => new RulePreviewItemDto(t.Id, _timeZoneService.ConvertFromUtc(t.Date), t.Name, t.Amount))
+                        .ToList()
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, OperationMessages.UnexpectedError);
+                return OperationResult<RulePreviewDto>.Fail(OperationMessages.UnexpectedError);
+            }
+        }
+
+        private async Task<List<Transaction>> TransactionsForAsync(TransactionRule rule)
+        {
+            var transactions = await _transactionRepository.GetAllAsync();
+            if (rule.ApplyToHistorical || !rule.ApplyFromDate.HasValue) return transactions;
+
+            var fromUtc = _timeZoneService.ConvertToUtc(rule.ApplyFromDate.Value);
+            return transactions.Where(t => t.Date >= fromUtc).ToList();
+        }
+
+        // The first matching rule wins; a movement it would leave as it is does not count.
+        private static IEnumerable<(Transaction Transaction, TransactionRule Rule)> Changes(List<TransactionRule> rules, List<Transaction> transactions)
+        {
+            foreach (var transaction in transactions)
+            {
+                if (transaction.IsDeleted) continue;
+
+                var rule = rules.FirstOrDefault(r => MatchesAllConditions(transaction, r.Conditions));
+                if (rule is not null && WouldChange(transaction, rule.Actions))
+                    yield return (transaction, rule);
+            }
+        }
+
+        private static bool WouldChange(Transaction t, IEnumerable<TransactionRuleAction> actions)
+            => actions.Any(a => a.ActionType switch
+            {
+                RuleActionType.SetMerchant => a.MerchantId.HasValue && a.MerchantId != t.MerchantId,
+                RuleActionType.SetCategory => a.CategoryId.HasValue && a.CategoryId != t.CategoryId,
+                RuleActionType.SetName => !string.IsNullOrWhiteSpace(a.StringValue) && a.StringValue != t.Name,
+                _ => false
+            });
 
         public async Task ApplyRulesToNewTransactionAsync(int transactionId)
         {
@@ -230,19 +289,10 @@ namespace MoneyTracker.Application.Services
             List<Transaction> transactions)
         {
             var modified = new List<Transaction>();
-
-            foreach (var transaction in transactions)
+            foreach (var (transaction, rule) in Changes(rules, transactions).ToList())
             {
-                if (transaction.IsDeleted) continue;
-
-                foreach (var rule in rules)
-                {
-                    if (!MatchesAllConditions(transaction, rule.Conditions)) continue;
-
-                    ApplyActions(transaction, rule.Actions);
-                    modified.Add(transaction);
-                    break; // first matching rule wins
-                }
+                ApplyActions(transaction, rule.Actions);
+                modified.Add(transaction);
             }
 
             foreach (var transaction in modified)

@@ -68,6 +68,7 @@ namespace MoneyTracker.Infrastructure.Jobs
             await CheckCreditCardAlertsAsync(context, today, created);
             await CheckCalendarRemindersAsync(context, today, created);
             await CheckSavingsGoalContributionRemindersAsync(context, today, created);
+            await CheckPendingRecurringAsync(context, today, created);
 
             await SendDigestEmailsAsync(created);
         }
@@ -425,6 +426,50 @@ namespace MoneyTracker.Infrastructure.Jobs
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in savings goal contribution reminder check");
+            }
+        }
+
+        // Only charges from earlier days: today's may simply not have been generated yet.
+        private async Task CheckPendingRecurringAsync(MoneyTrackerDbContext context, DateTime today, List<AppNotification> created)
+        {
+            try
+            {
+                var startOfToday = DateTime.SpecifyKind(today.Date, DateTimeKind.Utc);
+                var pending = await context.RecurringTransactions
+                    .IgnoreQueryFilters()
+                    .Where(r => !r.IsDeleted && r.Status == RecurringStatus.Active && r.NextDate < startOfToday)
+                    .ToListAsync();
+
+                foreach (var item in pending)
+                {
+                    try
+                    {
+                        // Once per occurrence, not every day it stays pending.
+                        var key = $"recurring-pending-{item.Id}-{item.NextDate:yyyy-MM-dd}";
+                        if (await _notificationRepo.ExistsByDuplicateKeyAsync(key)) continue;
+
+                        var notification = new AppNotification
+                        {
+                            TenantId = item.TenantId,
+                            Title = $"Cobro pendiente: {item.Name}",
+                            Message = $"El cobro de {Money(Math.Abs(item.Amount))} del {SpanishDateFormatter.FormatDate(item.NextDate)} no se ha registrado.",
+                            Type = NotificationType.General,
+                            Link = "/recurring",
+                            DuplicateKey = key
+                        };
+
+                        await _notificationRepo.AddAsync(notification);
+                        created.Add(notification);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Error processing pending recurring {Id}", item.Id);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in pending recurring check");
             }
         }
 

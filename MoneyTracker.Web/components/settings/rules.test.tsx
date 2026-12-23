@@ -26,7 +26,7 @@ const wrap = () => render(<QueryClientProvider client={new QueryClient({ default
 
 beforeEach(() => {
   for (const m of [get, post, put, del, toastSuccess, toastError]) m.mockReset()
-  get.mockImplementation((path: string) => ok(path.includes('categories') ? categories : path.includes('merchants') ? [] : rules))
+  get.mockImplementation((path: string) => ok(path.includes('preview') ? { count: 3, sample: [{ transactionId: 1, date: '2026-12-20T00:00:00', name: 'Walmart', amount: -10 }] } : path.includes('categories') ? categories : path.includes('merchants') ? [] : rules))
 })
 
 describe('Reglas', () => {
@@ -82,7 +82,8 @@ describe('Reglas', () => {
     wrap()
     await userEvent.click(await screen.findByRole('button', { name: 'Aplicar Super ahora' }))
     expect(post).not.toHaveBeenCalled()
-    const dialog = (await screen.findByText('¿Aplicar “Super” ahora?')).closest('[role="dialog"]') as HTMLElement
+    expect(await screen.findByText(/Walmart/)).toBeInTheDocument()
+    const dialog = (await screen.findByText('“Super”: cambiarán 3 movimientos')).closest('[role="dialog"]') as HTMLElement
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/rules/{id}/apply', { params: { path: { id: 1 } } }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('3 movimientos actualizados'))
@@ -93,7 +94,7 @@ describe('Reglas', () => {
     wrap()
     await userEvent.click(await screen.findByRole('button', { name: 'Aplicar todas' }))
     expect(post).not.toHaveBeenCalled()
-    const dialog = (await screen.findByText('¿Aplicar todas las reglas activas?')).closest('[role="dialog"]') as HTMLElement
+    const dialog = (await screen.findByText('Las reglas activas: cambiarán 3 movimientos')).closest('[role="dialog"]') as HTMLElement
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/rules/apply'))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('1 movimiento actualizado'))

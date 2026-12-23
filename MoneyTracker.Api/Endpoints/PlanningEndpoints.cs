@@ -107,6 +107,7 @@ public static class PlanningEndpoints
         });
         g.MapDelete("/{id:int}", async (int id, ITransactionRuleService s) => (await s.DeleteAsync(id)).ToHttp());
         g.MapPut("/{id:int}/enabled", async (int id, EnabledRequest r, ITransactionRuleService s) => (await s.ToggleEnabledAsync(id, r.Enabled)).ToHttp());
+        g.MapGet("/preview", async (int? ruleId, ITransactionRuleService s) => (await s.PreviewAsync(ruleId)).ToHttp());
         g.MapPost("/apply", async (ITransactionRuleService s) => (await s.ApplyRulesAsync()).ToHttp());
         g.MapPost("/apply-to-transaction/{transactionId:int}", async (int transactionId, ITransactionRuleService s) =>
         {

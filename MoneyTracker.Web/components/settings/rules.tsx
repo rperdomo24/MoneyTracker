@@ -4,12 +4,22 @@ import { ChevronDown, ChevronUp, Play, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Async, Btn, Card, Confirm, IconBtn, Switch } from '@/components/ui'
-import { applyAllRules, applyRule, reorderRules, setRuleEnabled, useRules, type Rule } from '@/lib/api/rules'
+import { applyAllRules, applyRule, previewRules, reorderRules, setRuleEnabled, useRules, type Rule, type RulePreview } from '@/lib/api/rules'
 import { keys, useCategories, useMerchants } from '@/lib/api/queries'
+import { fdate } from '@/lib/dates'
+import { money } from '@/lib/money'
 import { describeRule, moved } from '@/lib/rules'
 import { RuleForm } from './rule-form'
 
 type Open = { rule?: Rule } | null
+// Inline elements only: the dialog puts this inside a paragraph.
+const sampleOf = (p: RulePreview) => (
+  <>
+    {p.sample.map(s => <span key={s.transactionId} className="flex justify-between gap-3 text-[13px]"><span className="truncate">{fdate(s.date.slice(0, 10))} · {s.name}</span><span className="num">{money(s.amount)}</span></span>)}
+    {p.count > p.sample.length && <span className="block text-[13px]">y {p.count - p.sample.length} más</span>}
+    <span className="block mt-3">Cambia categoría, comercio o nombre. No se puede deshacer desde aquí.</span>
+  </>
+)
 const changed = (n: number) => (n === 1 ? '1 movimiento actualizado' : `${n} movimientos actualizados`)
 
 export function Reglas() {
@@ -18,7 +28,8 @@ export function Reglas() {
   const categories = useCategories()
   const merchants = useMerchants()
   const [open, setOpen] = useState<Open>(null)
-  const [applying, setApplying] = useState<'all' | { id: number; name: string } | null>(null)
+  // A rule id, or none for all of them, with what applying it would change.
+  const [applying, setApplying] = useState<{ id?: number; name?: string; preview: RulePreview } | null>(null)
   const [busy, setBusy] = useState(false)
   const refresh = () => qc.invalidateQueries({ queryKey: keys.rules })
   const names = { categories: new Map((categories.data ?? []).map(c => [c.id!, c.name ?? ''])), merchants: new Map((merchants.data ?? []).map(m => [m.id!, m.name ?? ''])) }
@@ -38,12 +49,25 @@ export function Reglas() {
     }
   }
 
+  async function ask(id?: number, name?: string) {
+    setBusy(true)
+    try {
+      const preview = await previewRules(id)
+      if (preview.count) setApplying({ id, name, preview })
+      else toast.info('No cambiaría ningún movimiento')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo calcular el cambio.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-mute text-[14px] max-w-xl">Se aplican en orden a los movimientos nuevos. Si dos reglas cambian lo mismo, gana la última.</p>
+        <p className="text-mute text-[14px] max-w-xl">Se aplican en orden a los movimientos nuevos. Cada movimiento usa solo la primera regla que cumple.</p>
         <div className="flex gap-2">
-          <Btn size="sm" disabled={busy} onClick={() => setApplying('all')}><Play size={14} />Aplicar todas</Btn>
+          <Btn size="sm" disabled={busy} onClick={() => void ask()}><Play size={14} />Aplicar todas</Btn>
           <Btn size="sm" v="primary" onClick={() => setOpen({})}><Plus size={15} />Regla</Btn>
         </div>
       </div>
@@ -65,7 +89,7 @@ export function Reglas() {
                         <div className="font-semibold truncate">{r.name}</div>
                         <div className="text-mute text-[13px]">{describeRule(r, names)}</div>
                       </button>
-                      <IconBtn label={`Aplicar ${r.name} ahora`} disabled={busy} onClick={() => setApplying({ id: r.id, name: r.name })}><Play size={16} /></IconBtn>
+                      <IconBtn label={`Aplicar ${r.name} ahora`} disabled={busy} onClick={() => void ask(r.id, r.name)}><Play size={16} /></IconBtn>
                       <Switch checked={r.isEnabled} onChange={() => void act(() => setRuleEnabled(r.id, !r.isEnabled), () => (r.isEnabled ? 'Regla desactivada' : 'Regla activada'), 'No se pudo cambiar la regla.')} label={`Activar ${r.name}`} />
                     </div>
                   ))}
@@ -76,8 +100,10 @@ export function Reglas() {
           )
         }}
       </Async>
-      <Confirm open={typeof applying === 'object' && applying !== null} onOpenChange={o => !o && setApplying(null)} title={`¿Aplicar “${typeof applying === 'object' && applying ? applying.name : ''}” ahora?`} body="Cambia categoría, comercio o nombre de tus movimientos existentes que cumplan la regla. No se puede deshacer desde aquí." ok="Aplicar" cancel="Cancelar" onOk={() => { if (typeof applying === 'object' && applying) void act(() => applyRule(applying.id), n => changed(Number(n)), 'No se pudo aplicar la regla.') }} />
-      <Confirm open={applying === 'all'} onOpenChange={o => !o && setApplying(null)} title="¿Aplicar todas las reglas activas?" body="Cambia categoría, comercio o nombre de tus movimientos existentes. No se puede deshacer desde aquí." ok="Aplicar" cancel="Cancelar" onOk={() => void act(() => applyAllRules(), n => changed(Number(n)), 'No se pudieron aplicar las reglas.')} />
+      <Confirm open={!!applying} onOpenChange={o => !o && setApplying(null)} ok="Aplicar" cancel="Cancelar"
+        title={applying ? `${applying.name ? `“${applying.name}”` : 'Las reglas activas'}: ${applying.preview.count === 1 ? 'cambiará 1 movimiento' : `cambiarán ${applying.preview.count} movimientos`}` : ''}
+        body={applying ? sampleOf(applying.preview) : ''}
+        onOk={() => { if (!applying) return; const id = applying.id; void act(() => (id ? applyRule(id) : applyAllRules()), n => changed(Number(n)), 'No se pudo aplicar.') }} />
     </div>
   )
 }

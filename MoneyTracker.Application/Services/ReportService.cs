@@ -249,7 +249,8 @@ namespace MoneyTracker.Application.Services
 
                 Reglas:
                 - Máximo 350 palabras.
-                - No repitas datos del JSON literalmente, interprétalos.
+                - No repitas datos literalmente, interprétalos.
+                - Responde todo en español y nunca menciones nombres de campos, claves ni la palabra JSON.
 
                 Datos:
                 {reportJson}
@@ -338,7 +339,7 @@ namespace MoneyTracker.Application.Services
 
                 1. **Resumen del mes**: 2-3 oraciones sobre el panorama general (ingresos, gastos, balance).
                 2. **Hábitos de gasto**: Categorías y comercios que consumieron más. ¿El patrón es preocupante?
-                3. **Uso de tarjetas**: Basándote en `benefitRules`, ¿usé las tarjetas correctas? Calcula pérdidas concretas si usé la tarjeta equivocada.
+                3. **Uso de tarjetas**: Basándote en las reglas de beneficio de mis tarjetas, ¿usé las tarjetas correctas? Calcula pérdidas concretas si usé la tarjeta equivocada.
                 4. **Comercios frecuentes**: Top 3 comercios donde más gasté. ¿Alguno merece revisión o tiene una tarjeta óptima?
                 5. **Movimientos a revisar**: Las 5 transacciones más altas — ¿alguna es inusual o duplicada?
                 6. **3 acciones concretas**: Qué hacer diferente el próximo mes. Sé específico con nombres de tarjetas y categorías.
@@ -346,6 +347,7 @@ namespace MoneyTracker.Application.Services
                 Reglas:
                 - Máximo 400 palabras.
                 - No repitas datos literalmente, interprétalos.
+                - Responde todo en español y nunca menciones nombres de campos, claves ni la palabra JSON.
 
                 Datos:
                 {reportJson}
