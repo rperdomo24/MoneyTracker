@@ -111,6 +111,7 @@ public static class InsightsEndpoints
     public static IEndpointRouteBuilder MapTextImportEndpoints(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/v1/text-import").RequireAuthorization().WithTags("TextImport");
+        g.RequireFeature(AppFeatures.SmsImport);
 
         g.MapPost("/analyze", async (TextRequest r, ITextImportService s) =>
             r.Text.Length > 10_000
@@ -127,6 +128,10 @@ public static class InsightsEndpoints
     public static IEndpointRouteBuilder MapEmailImportEndpoints(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/v1/email-import").RequireAuthorization().WithTags("EmailImport");
+        // Open to everyone: losing the feature must not stop someone from seeing and revoking their Gmail access.
+        g.MapGet("/connection", async (IEmailImportService s) => (await s.GetConnectionAsync()).ToHttp());
+        g.MapDelete("/connection", async (IEmailImportService s) => (await s.DisconnectAsync()).ToHttp());
+        g = g.MapGroup("").RequireFeature(AppFeatures.EmailImport);
 
         // OAuth for SPAs: the state is a short-lived signed value bound to the user (CSRF), no cookie involved.
         // GmailSettings:RedirectUri must point at the frontend page that receives ?code&state.
@@ -146,8 +151,6 @@ public static class InsightsEndpoints
             await log.LogMessageAsync("Gmail OAuth connect failed state validation.");
             return Results.Problem("Invalid or expired sign-in request. Please try again.", statusCode: StatusCodes.Status400BadRequest);
         }).RequireNonBlankStrings();
-        g.MapGet("/connection", async (IEmailImportService s) => (await s.GetConnectionAsync()).ToHttp());
-        g.MapDelete("/connection", async (IEmailImportService s) => (await s.DisconnectAsync()).ToHttp());
         g.MapPut("/auto-sync", async (AutoSyncRequest r, IEmailImportService s) => (await s.SetAutoSyncAsync(r.Enabled, r.IntervalMinutes)).ToHttp());
         g.MapGet("/rules", async (IEmailImportService s) => (await s.GetRulesAsync()).ToHttp());
         g.MapPut("/rules", async (EmailImportRuleDto dto, IEmailImportService s) => (await s.SaveRuleAsync(dto)).ToHttp()).Validate<EmailImportRuleDto>();

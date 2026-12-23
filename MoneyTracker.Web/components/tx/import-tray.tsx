@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Btn, Card, IconBtn } from '@/components/ui'
 import { dismissEmail, emailKeys, markEmailImported, reviewSuggestions, useGmailConnection, usePendingEmails, type EmailItem } from '@/lib/api/email-import'
 import { keys } from '@/lib/api/queries'
+import { useHasFeature } from '@/lib/api/use-profile'
 import { fdate } from '@/lib/dates'
 import { prefillFromSuggestion } from '@/lib/email-import'
 import { money } from '@/lib/money'
@@ -63,6 +64,10 @@ function Tray({ items }: { items: EmailItem[] }) {
 
 // On top of Movimientos: the bank emails waiting for review, or an invitation to connect Gmail. Nothing while loading or on error.
 export function ImportTray() {
+  return useHasFeature('email_import') ? <EnabledTray /> : null
+}
+
+function EnabledTray() {
   const conn = useGmailConnection()
   const connected = !!conn.data?.email
   const pending = usePendingEmails(connected)

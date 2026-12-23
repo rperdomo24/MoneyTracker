@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { Async, Btn, Card, Confirm, Pill, Select, Switch } from '@/components/ui'
 import { authorizationUrl, disconnectGmail, setAutoSync, syncNow, useGmailConnection, useImportRules, usePendingEmails, type GmailConnection, type ImportRule } from '@/lib/api/email-import'
 import { keys } from '@/lib/api/queries'
+import { useProfile } from '@/lib/api/use-profile'
 import { fdate } from '@/lib/dates'
 import { ImportRuleForm } from './import-rule-form'
 
@@ -99,11 +100,27 @@ function Connect() {
   )
 }
 
+// Without the feature the only thing left to do is revoke an old connection.
+function Disabled({ c }: { c: GmailConnection | null }) {
+  const qc = useQueryClient()
+  async function disconnect() {
+    try { await disconnectGmail(); await qc.invalidateQueries({ queryKey: keys.emailImport }); toast.success('Gmail desconectado') } catch (e) { toast.error(message(e, 'No se pudo completar la acción.')) }
+  }
+  return (
+    <Card className="p-6 flex flex-col gap-3 items-start">
+      <div className="font-bold">Importar desde Gmail no está activado en tu cuenta</div>
+      {c && <><p className="text-mute text-[14px]">{c.email} sigue conectado. No se revisa ningún correo.</p><Btn size="sm" v="danger" onClick={() => void disconnect()}>Desconectar</Btn></>}
+    </Card>
+  )
+}
+
 export function Integraciones() {
+  const profile = useProfile()
   const conn = useGmailConnection()
+  const enabled = !!profile.data?.features?.includes('email_import')
   return (
     <div className="flex flex-col gap-5">
-      <Async query={conn}>{c => (c ? <Connected c={c} /> : <Connect />)}</Async>
+      <Async query={profile}>{() => <Async query={conn}>{c => (!enabled ? <Disabled c={c} /> : c ? <Connected c={c} /> : <Connect />)}</Async>}</Async>
     </div>
   )
 }

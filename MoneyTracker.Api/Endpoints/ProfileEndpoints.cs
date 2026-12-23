@@ -1,3 +1,5 @@
+using MoneyTracker.Application.Common;
+
 namespace MoneyTracker.Api.Endpoints;
 
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
@@ -10,7 +12,16 @@ public static class ProfileEndpoints
     {
         var g = app.MapGroup("/api/v1/profile").RequireAuthorization().WithTags("Profile");
 
-        g.MapGet("/", async (IUserProfileService s) => (await s.GetCurrentProfileAsync()).ToHttp());
+        g.MapGet("/", async (IUserProfileService s, IFeatureService features) =>
+        {
+            var profile = await s.GetCurrentProfileAsync();
+            if (profile.Success && (await features.GetMineAsync()).Data is { } mine)
+            {
+                profile.Data!.Features = mine.Features;
+                profile.Data.CanManageFeatures = mine.Role == AppRoles.Admin;
+            }
+            return profile.ToHttp();
+        });
         g.MapPut("/display-name", async (DisplayNameRequest r, IUserProfileService s) => (await s.UpdateDisplayNameAsync(r.DisplayName)).ToHttp());
         g.MapPut("/two-factor", async (TwoFactorRequest r, IUserProfileService s) => (await s.UpdateTwoFactorPreferenceAsync(r.Enabled)).ToHttp());
         g.MapPut("/password", async (ChangePasswordRequest r, IUserProfileService s) => (await s.ChangePasswordAsync(r.CurrentPassword, r.NewPassword)).ToHttp());

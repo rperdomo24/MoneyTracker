@@ -5,7 +5,7 @@
 2. `.env` del VPS, como mínimo:
    - `JWT_SIGNING_KEY` (`openssl rand -base64 48`). Sin ella la API no arranca.
    - `MT_PROXY_KEY` (`openssl rand -base64 32`). La misma en la Web; así la API ve la IP real del cliente.
-   - `APP_INVITATION_ADMINS` (tus correos, separados por coma). Vacío: nadie puede invitar.
+   - `APP_INVITATION_ADMINS` (tus correos, separados por coma). Al arrancar, la API da el rol `Admin` a esas cuentas (ya registradas y confirmadas) y `Basic` a las demás. Vacío: no hay admins. `Admin` puede invitar, tiene todas las funciones y las enciende por persona en Configuración → Funciones. Quitar un correo de aquí no quita el rol: se quita en `AspNetUserRoles`.
    - `APP_PUBLIC_BASE_URL` = URL pública de la Web. Deja `APP_ENABLE_PUBLIC_REGISTRATION` sin definir.
    - No definas `MT_INSECURE_COOKIES`.
 

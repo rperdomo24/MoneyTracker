@@ -183,6 +183,7 @@ services.AddScoped<IReportPreferenceService, ReportPreferenceService>();
 services.AddScoped<ITransactionPrintService, TransactionPrintService>();
 services.AddScoped<ILoanPrintService, LoanPrintService>();
 services.AddScoped<IUserProfileService, UserProfileService>();
+services.AddScoped<IFeatureService, FeatureService>();
 services.AddScoped<IVerificationCodeService, VerificationCodeService>();
 services.AddScoped<IEmailConfirmationService, EmailConfirmationService>();
 services.AddScoped<IUserRegistrationService, UserRegistrationService>();
@@ -287,6 +288,17 @@ jobs.RemoveIfExists("card-reminders-daily");
 jobs.AddOrUpdate<RecurringTransactionGeneratorJob>("recurring-transactions-daily", job => job.ExecuteAsync(), "0 6 * * *");
 jobs.AddOrUpdate<NotificationGeneratorJob>("notification-alerts-daily", job => job.ExecuteAsync(), "0 8 * * *");
 
+// A failure here must not keep the API down (e.g. migrations not applied yet): nobody gains access without the roles.
+try
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<IFeatureService>().EnsureRolesAsync();
+}
+catch (Exception ex)
+{
+    Log.Error(ex, "Could not set up user roles.");
+}
+
 if (app.Environment.IsDevelopment()) app.MapOpenApi().AllowAnonymous(); // /openapi/v1.json for the SPA client generator
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapAuthEndpoints();
@@ -310,5 +322,6 @@ app.MapReportEndpoints();
 app.MapTextImportEndpoints();
 app.MapEmailImportEndpoints();
 app.MapProfileEndpoints();
+app.MapFeatureEndpoints();
 
 app.Run();

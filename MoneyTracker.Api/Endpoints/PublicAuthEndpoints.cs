@@ -1,3 +1,4 @@
+using MoneyTracker.Application.Common;
 using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 using MoneyTracker.Application.Interfaces;
@@ -110,9 +111,9 @@ public static class PublicAuthEndpoints
 
         app.MapPost("/api/v1/invitations", async (InviteRequest r, IUserInvitationService invitations,
             IOptions<ApplicationSettings> app, IOptions<CorsSettings> cors, IValidator<CreateUserInvitationDto> validator,
-            ICurrentUserService current, UserManager<ApplicationUser> users) =>
+            IFeatureService features) =>
         {
-            if (!await IsInvitationAdmin(app.Value, current, users))
+            if (!await IsAdmin(features))
                 return NotInvitationAdmin();
 
             // The invite link is emailed from our domain: only allow links that point at our own frontends.
@@ -133,20 +134,15 @@ public static class PublicAuthEndpoints
                 : result.ToHttp();
         }).RequireAuthorization().RequireRateLimiting("auth").RequireNonBlankStrings().WithTags("Invitations");
 
-        app.MapGet("/api/v1/invitations", async (IUserInvitationService invitations, IOptions<ApplicationSettings> app,
-            ICurrentUserService current, UserManager<ApplicationUser> users) =>
-            !await IsInvitationAdmin(app.Value, current, users) ? NotInvitationAdmin() : (await invitations.ListAsync()).ToHttp())
+        app.MapGet("/api/v1/invitations", async (IUserInvitationService invitations, IFeatureService features) =>
+            !await IsAdmin(features) ? NotInvitationAdmin() : (await invitations.ListAsync()).ToHttp())
             .RequireAuthorization().Produces<IReadOnlyList<UserInvitationDto>>().WithTags("Invitations");
 
         return app;
     }
 
-    private static async Task<bool> IsInvitationAdmin(ApplicationSettings app, ICurrentUserService current, UserManager<ApplicationUser> users)
-    {
-        var me = current.UserId is { } id ? await users.FindByIdAsync(id.ToString()) : null;
-        var admins = app.InvitationAdmins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return me?.Email is not null && admins.Contains(me.Email, StringComparer.OrdinalIgnoreCase);
-    }
+    private static async Task<bool> IsAdmin(IFeatureService features) =>
+        (await features.GetMineAsync()).Data?.Role == AppRoles.Admin;
 
     private static IResult NotInvitationAdmin() =>
         Results.Problem("You are not allowed to send invitations.", statusCode: StatusCodes.Status403Forbidden);

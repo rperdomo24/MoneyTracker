@@ -2,9 +2,10 @@
 import { Plus } from 'lucide-react'
 import { useEffect } from 'react'
 import { cx } from '@/lib/cx'
-import { QUICK_ACTIONS, type QuickAction } from './quick-actions'
+import { useQuickActions, type QuickAction } from './quick-actions'
 
 export function Fab({ pinned, open, setOpen, run }: { pinned: boolean; open: boolean; setOpen: (o: boolean) => void; run: (a: QuickAction) => void }) {
+  const actions = useQuickActions()
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
@@ -17,7 +18,7 @@ export function Fab({ pinned, open, setOpen, run }: { pinned: boolean; open: boo
       <div className={cx('fixed z-[36] flex flex-col items-end gap-3 bottom-24 lg:bottom-8 right-4 lg:right-8', pinned && 'xl:right-[392px]', !open && 'pointer-events-none lg:pointer-events-auto')}>
         {open && (
           <div className="flex flex-col items-end gap-2" role="menu">
-            {QUICK_ACTIONS.map((a, i) => (
+            {actions.map((a, i) => (
               <button key={a.key} type="button" role="menuitem" onClick={() => { setOpen(false); run(a) }} style={{ animation: `fade .18s ${i * 25}ms both` }}
                 className="flex items-center gap-3 pl-4 pr-1.5 h-12 rounded-full bg-card shadow-pop font-semibold text-[14px] hover:bg-soft">
                 {a.label}<span className="w-9 h-9 rounded-full bg-brand2/12 text-brand2 grid place-items-center"><a.icon size={18} /></span>

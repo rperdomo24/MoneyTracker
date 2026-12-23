@@ -23,6 +23,7 @@ public static class OperationResultExtensions
             or OperationMessages.TransferPairNotFound or "Attachment not found" or "Invitation was not found." or "User not found."
             => StatusCodes.Status404NotFound,
         OperationMessages.DuplicateName => StatusCodes.Status409Conflict,
+        OperationMessages.FeatureAdminOnly => StatusCodes.Status403Forbidden,
         _ => StatusCodes.Status400BadRequest
     };
 
