@@ -6381,6 +6381,8 @@ export interface components {
         RecurringTransactionDto: {
             /** Format: int32 */
             id?: number;
+            /** Format: date-time */
+            newNextDate?: string | null;
             name?: string;
             /** Format: double */
             amount?: number;

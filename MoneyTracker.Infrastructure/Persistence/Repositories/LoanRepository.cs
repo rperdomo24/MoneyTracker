@@ -273,23 +273,6 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
             }
         }
 
-        public async Task DeleteInstallmentsByLoanAsync(int loanId)
-        {
-            try
-            {
-                var existing = await _context.LoanInstallments
-                    .Where(i => i.LoanId == loanId)
-                    .ToListAsync();
-                _context.LoanInstallments.RemoveRange(existing);
-                await _context.SaveChangesAsync();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error deleting installments for loan {LoanId}.", loanId);
-                throw;
-            }
-        }
-
         public async Task<LoanInstallment?> GetInstallmentByIdAsync(int installmentId)
         {
             try

@@ -19,7 +19,7 @@ export function clientHeaders(req: Request): Headers {
 export const backendFetch = (path: string, init: RequestInit = {}) =>
   fetch(API_BASE + path, { ...init, cache: 'no-store', redirect: 'manual' })
 
-const PASS = ['content-type', 'content-disposition', 'x-operation-message', 'retry-after']
+const PASS = ['content-type', 'content-disposition', 'x-operation-message', 'x-created-id', 'retry-after']
 
 // Relays status, body and the few headers the client needs; never forwards Set-Cookie or encoding headers.
 export function relay(res: Response): Response {

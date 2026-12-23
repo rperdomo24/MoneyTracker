@@ -180,7 +180,7 @@ describe('Prestamos editing', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Ver préstamo de Ana' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Editar' }))
     const name = await screen.findByLabelText('Nombre')
-    expect(screen.queryByLabelText('Monto')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Monto')).toHaveValue('100.00')
     await userEvent.clear(name)
     await userEvent.type(name, 'Ana María')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))

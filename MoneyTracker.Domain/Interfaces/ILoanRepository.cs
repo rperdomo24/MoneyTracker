@@ -19,7 +19,6 @@ namespace MoneyTracker.Domain.Interfaces
         Task RestorePaymentsByTransactionIdAsync(int transactionId);
         Task AddInstallmentsAsync(IEnumerable<LoanInstallment> installments);
         Task UpdateInstallmentAsync(LoanInstallment installment);
-        Task DeleteInstallmentsByLoanAsync(int loanId);
         Task<LoanInstallment?> GetInstallmentByIdAsync(int installmentId);
     }
 }

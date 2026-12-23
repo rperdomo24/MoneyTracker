@@ -18,7 +18,8 @@ export function RecurringFormSheet({ item, close }: { item?: Recurring; close: (
   const accounts = useAccounts()
   const categories = useCategories()
   const editing = !!item
-  const initial: Form & { kind: Kind } = {
+  const initial: Form & { kind: Kind; next: string } = {
+    next: recurringDay(item?.nextDate ?? null),
     kind: item?.categoryType === 'Income' ? 'income' : 'expense',
     name: item?.name ?? '', amount: item ? Math.abs(item.amount).toFixed(2) : '', categoryId: item ? String(item.categoryId) : '', accountId: item ? String(item.accountId) : '',
     frequency: item?.frequency ?? 'Monthly', startDate: item ? recurringDay(item.startDate) : today(),
@@ -39,12 +40,15 @@ export function RecurringFormSheet({ item, close }: { item?: Recurring; close: (
 
   async function save() {
     const found = validateRecurring({ ...f, accountId }, editing)
+    const moved = !!item && f.next !== initial.next
+    if (moved && !(f.next >= today())) return setServerError('El próximo cobro no puede ser en el pasado.')
     if (Object.keys(found).length) return setErrors(found)
     setBusy(true)
     try {
       const body = {
         name: f.name.trim(), amount: Number(parseMoney(f.amount)), categoryId: Number(f.categoryId), accountId: Number(accountId), frequency: f.frequency,
-        // dates cannot be changed once created: the API keeps the original ones on update
+        // The start stays; only the next charge can be moved.
+        ...(moved ? { newNextDate: toInstant(f.next) } : {}),
         startDate: item ? item.startDate : toInstant(f.startDate),
         endDate: f.endMode === 'date' ? toInstant(f.endDate) : null,
         totalOccurrences: f.endMode === 'count' ? Number(f.count) : null,
@@ -78,9 +82,8 @@ export function RecurringFormSheet({ item, close }: { item?: Recurring; close: (
     }
   }
 
-  const next = item ? recurringDay(item.nextDate) : ''
   const total = f.endMode === 'count' && Number(f.count) > 0 ? Number(f.count) : Infinity
-  const dates = nextDates(editing ? next : f.startDate, f.frequency, { until: f.endMode === 'date' ? f.endDate : '', left: total - (item?.occurrencesGenerated ?? 0) })
+  const dates = nextDates(editing ? f.next : f.startDate, f.frequency, { until: f.endMode === 'date' ? f.endDate : '', left: total - (item?.occurrencesGenerated ?? 0) })
   return (
     <Sheet open onOpenChange={o => { if (!o) requestClose() }} onEscapeKeyDown={e => { e.preventDefault(); requestClose() }} title={editing ? 'Editar recurrente' : 'Nuevo recurrente'}
       footer={<>{editing && <Btn v="danger" disabled={busy} onClick={() => setAsking('delete')}>Eliminar</Btn>}<Btn v="primary" disabled={busy} onClick={() => void save()} className="flex-1 sm:flex-none">Guardar</Btn></>}>
@@ -97,7 +100,7 @@ export function RecurringFormSheet({ item, close }: { item?: Recurring; close: (
           </Select>
         </Field>
         {editing ? (
-          <p className="text-[14px] text-mute">Próximo cobro: <span className="font-semibold text-ink">{next || '—'}</span>. Las fechas no se pueden cambiar; si necesitas otras, crea uno nuevo.</p>
+          <Field label="Próximo cobro"><Input type="date" aria-label="Próximo cobro" value={f.next} onChange={e => set({ next: e.target.value })} /></Field>
         ) : (
           <Field label="Primer cobro"><Input type="date" aria-label="Primer cobro" value={f.startDate} onChange={e => set({ startDate: e.target.value })} /><Err>{errors.startDate}</Err></Field>
         )}

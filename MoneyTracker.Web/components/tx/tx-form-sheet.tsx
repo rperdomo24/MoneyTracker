@@ -15,6 +15,7 @@ import {
 } from '@/lib/tx-form'
 import { Attachments } from './attachments'
 import { AccountPick, QuickAccounts } from './account-pick'
+import { NO_EXTRAS, NewTxExtras, saveExtras, type Extras } from './new-tx-extras'
 import { CategoryPick } from './category-pick'
 import { MerchantInput } from './merchant-input'
 import { useDirtyClose } from './use-dirty-close'
@@ -54,6 +55,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
   const [errors, setErrors] = useState<FormErrors>({})
   const [serverError, setServerError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [extras, setExtras] = useState<Extras>(NO_EXTRAS)
 
   const visibleAccounts = (accounts.data ?? []).filter(a => !a.isHidden || String(a.id) === state.accountId)
   // Defaults are derived while rendering, so they still apply if accounts finish loading after the form opened.
@@ -67,7 +69,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
   const shown: FormState = editingKind === 'transfer' && !sourceIsThisRow ? { ...eff, accountId: eff.toAccountId, toAccountId: eff.accountId } : eff
 
   // Compare the raw state (not the derived defaults) so merely opening the form is never "dirty".
-  const dirty = isDirty(state, start)
+  const dirty = isDirty(state, start) || extras.files.length > 0 || !!extras.link
   const [requestClose, discardDialog] = useDirtyClose(dirty, close)
   const set = (patch: Partial<FormState>) => { setState(s => ({ ...s, ...patch })); setErrors({}); setServerError('') }
   // Shown values can be swapped for transfer legs; map patches back onto the stored fields.
@@ -126,14 +128,18 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
           await Promise.all([qc.invalidateQueries({ queryKey: keys.recurring }), qc.invalidateQueries({ queryKey: keys.calendar })])
           toast.success(`${TYPE_NAMES[shown.type]} de ${amountText} registrado`)
         } else {
-          await send(api.POST('/api/v1/transactions', { body }))
+          const created = await send(api.POST('/api/v1/transactions', { body }))
+          // The movement is already saved: a failure here is reported, never retried as a second movement.
+          const failed = await saveExtras(Number(created.headers.get('x-created-id')), extras, body)
+          if (failed) toast.error(`Movimiento guardado, pero ${failed}`)
+          if (extras.link) await Promise.all([qc.invalidateQueries({ queryKey: keys.goals }), qc.invalidateQueries({ queryKey: keys.loans })])
           toast.success(`${TYPE_NAMES[shown.type]} de ${amountText} guardado`)
         }
       }
       try { localStorage.setItem(LAST_ACCOUNT, shown.accountId) } catch { /* not persisted in private mode */ }
       await refresh()
       if (!editing) request.onSaved?.()
-      if (another && !editing) { const next = { ...eff, amount: '', merchant: '', notes: '', title: '' }; setState(next); setStart(next); setErrors({}) } else close()
+      if (another && !editing) { const next = { ...eff, amount: '', merchant: '', notes: '', title: '' }; setState(next); setStart(next); setErrors({}); setExtras(NO_EXTRAS) } else close()
     } catch (e) {
       setServerError(e instanceof Error ? e.message : 'No se pudo guardar. Inténtalo de nuevo.')
     } finally {
@@ -165,7 +171,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
         {!editing && !request.recurring && <Btn v="ghost" disabled={busy} onClick={() => void save(true)}>Guardar y otro</Btn>}<Btn v="primary" disabled={busy} onClick={() => void save(false)} className="flex-1 sm:flex-none">Guardar</Btn></>}>
       {discardDialog}
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save(false) }}>
-        {!editing && !request.recurring && <Seg value={shown.type} onChange={type => set({ type, categoryId: '' })} options={[['expense', 'Gasto'], ['income', 'Ingreso'], ['transfer', 'Transferencia']] as const} className="w-full [&>button]:flex-1" />}
+        {!editing && !request.recurring && <Seg value={shown.type} onChange={type => { set({ type, categoryId: '' }); setExtras(x => ({ ...x, link: '' })) }} options={[['expense', 'Gasto'], ['income', 'Ingreso'], ['transfer', 'Transferencia']] as const} className="w-full [&>button]:flex-1" />}
         <div>
           <label className="block text-center">
             <span className="sr-only">Monto</span>
@@ -209,6 +215,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
           <Err>{errors.date}</Err>
         </Field>
         <Field label="Nota (opcional)"><Input aria-label="Nota" value={shown.notes} onChange={e => patchShown({ notes: e.target.value })} maxLength={255} /></Field>
+        {!editing && !request.recurring && !isTransfer && <NewTxExtras value={extras} onChange={setExtras} income={shown.type === 'income'} />}
         {editing?.id && <Field label="Adjuntos"><Attachments transactionId={editing.id} /></Field>}
         <Err>{serverError}</Err>
         {/* lets Enter submit from any field */}

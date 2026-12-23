@@ -118,21 +118,16 @@ namespace MoneyTracker.Application.Services
                     entity.PrincipalAmount != dto.PrincipalAmount ||
                     entity.InterestRate != dto.InterestRate;
 
+                var planned = dto.FirstPaymentDate is null ? 0 : dto.NumberOfInstallments ?? 0;
+                if (installmentsChanged && planned < entity.Installments.Count)
+                    return OperationResult.Fail(InstallmentsCannotBeRemoved);
+
                 entity.UpdateEntity(dto);
                 ApplyRepaymentPlan(entity);
+                var added = installmentsChanged ? RebuildInPlace(entity) : new List<LoanInstallment>();
                 await _repo.UpdateAsync(entity);
-
-                if (installmentsChanged && entity.NumberOfInstallments is > 0 && entity.FirstPaymentDate is not null)
-                {
-                    await _repo.DeleteInstallmentsByLoanAsync(entity.Id);
-                    var installments = LoanMapper.GenerateInstallments(entity);
-                    if (installments.Any())
-                        await _repo.AddInstallmentsAsync(installments);
-                }
-                else if (installmentsChanged && (entity.NumberOfInstallments is null or 0))
-                {
-                    await _repo.DeleteInstallmentsByLoanAsync(entity.Id);
-                }
+                if (added.Count > 0)
+                    await _repo.AddInstallmentsAsync(added);
 
                 return OperationResult.Ok(OperationMessages.Updated);
             }
@@ -141,6 +136,27 @@ namespace MoneyTracker.Application.Services
                 _logger.LogError(ex, OperationMessages.UnexpectedError);
                 return OperationResult.Fail(OperationMessages.UnexpectedError);
             }
+        }
+
+        private const string InstallmentsCannotBeRemoved = "Installments cannot be removed. Keep at least the current number.";
+
+        // Installments are never deleted: existing rows are rewritten and only the missing ones are returned to be added.
+        private static List<LoanInstallment> RebuildInPlace(Loan loan)
+        {
+            var added = new List<LoanInstallment>();
+            foreach (var plan in LoanMapper.GenerateInstallments(loan))
+            {
+                var row = loan.Installments.FirstOrDefault(i => i.InstallmentNumber == plan.InstallmentNumber);
+                if (row is null)
+                {
+                    added.Add(plan);
+                    continue;
+                }
+                row.DueDate = plan.DueDate;
+                row.ExpectedAmount = plan.ExpectedAmount;
+                row.UpdatedAt = plan.UpdatedAt;
+            }
+            return added;
         }
 
         /// <summary>
@@ -374,10 +390,13 @@ namespace MoneyTracker.Application.Services
                 if (loan.NumberOfInstallments is not > 0 || loan.FirstPaymentDate is null)
                     return OperationResult.Fail("Loan has no installment plan configured.");
 
-                await _repo.DeleteInstallmentsByLoanAsync(loanId);
-                var installments = LoanMapper.GenerateInstallments(loan);
-                if (installments.Any())
-                    await _repo.AddInstallmentsAsync(installments);
+                if (loan.NumberOfInstallments < loan.Installments.Count)
+                    return OperationResult.Fail(InstallmentsCannotBeRemoved);
+
+                var added = RebuildInPlace(loan);
+                await _repo.UpdateAsync(loan);
+                if (added.Count > 0)
+                    await _repo.AddInstallmentsAsync(added);
 
                 return OperationResult.Ok("Installments regenerated.");
             }

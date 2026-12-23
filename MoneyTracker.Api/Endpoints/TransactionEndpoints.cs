@@ -11,7 +11,13 @@ public static class TransactionEndpoints
         g.MapPost("/search", async (TransactionFilterDto filter, ITransactionService s) => (await s.GetFilteredAsync(filter)).ToHttp()).Produces<TransactionSummaryDto>();
         g.MapGet("/{id:int}", async (int id, ITransactionService s) => (await s.GetByIdAsync(id)).ToHttp()).Produces<TransactionDto>();
         g.MapGet("/{id:int}/with-pair", async (int id, ITransactionService s) => (await s.GetByIdWithPairAsync(id)).ToHttp()).Produces<TransactionWithPairDto>();
-        g.MapPost("/", async (TransactionDto dto, ITransactionService s) => (await s.CreateAsync(dto)).ToHttp());
+        g.MapPost("/", async (TransactionDto dto, ITransactionService s, HttpContext http) =>
+        {
+            var result = await s.CreateAsync(dto);
+            // The body stays as it was for existing clients; the new id travels in a header.
+            if (result.Success) http.Response.Headers["X-Created-Id"] = dto.Id.ToString();
+            return result.ToHttp();
+        });
         g.MapPut("/{id:int}", async (int id, TransactionDto dto, ITransactionService s) =>
         {
             dto.Id = id;

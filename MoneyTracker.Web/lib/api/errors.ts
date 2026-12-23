@@ -46,6 +46,8 @@ const ES: Record<string, string> = {
   'Category is required.': 'Elige una categoría.',
   'Start date is required.': 'Elige la fecha de inicio.',
   'End date must be after start date.': 'La fecha final debe ser posterior a la inicial.',
+  'Installments cannot be removed. Keep at least the current number.': 'No se pueden quitar cuotas. Deja al menos las que ya tiene.',
+  'Next date cannot be in the past.': 'El próximo cobro no puede ser en el pasado.',
   'Total installments must be greater than zero.': 'Las cuotas deben ser más de cero.',
   'Target amount must be greater than zero.': 'La meta debe ser mayor que cero.',
   'Contribution amount must be greater than zero.': 'El aporte debe ser mayor que cero.',

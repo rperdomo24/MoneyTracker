@@ -93,6 +93,22 @@ namespace MoneyTracker.Tests.Services
 
         // ── UpdateAsync ────────────────────────────────────────────────────────
 
+        [Theory]
+        [InlineData(10, true)]
+        [InlineData(-10, false)]
+        public async Task UpdateAsync_MovesNextDateOnlyForward(int days, bool expected)
+        {
+            var entity = BuildEntity(RecurringStatus.Active);
+            var before = entity.NextDate;
+            _repo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(entity);
+            var next = DateTime.UtcNow.Date.AddDays(days).AddHours(12);
+
+            var result = await CreateService().UpdateAsync(new RecurringTransactionDto { Id = 1, Name = "Netflix", Amount = 9m, NewNextDate = next });
+
+            result.Success.Should().Be(expected);
+            entity.NextDate.Should().Be(expected ? next : before);
+        }
+
         [Fact]
         public async Task UpdateAsync_DoesNotChangeExistingStatus()
         {

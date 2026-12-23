@@ -97,6 +97,16 @@ namespace MoneyTracker.Application.Services
                 if (entity is null)
                     return OperationResult.Fail(OperationMessages.NotFound);
 
+                if (dto.NewNextDate is { } next)
+                {
+                    // A day of slack covers the user's time zone; earlier dates would generate charges backwards.
+                    if (next.Date < DateTime.UtcNow.Date.AddDays(-1))
+                        return OperationResult.Fail("Next date cannot be in the past.");
+                    if (dto.EndDate.HasValue && dto.EndDate.Value.Date < next.Date)
+                        return OperationResult.Fail("End date must be after start date.");
+                    entity.NextDate = next.ToUniversalTime();
+                }
+
                 entity.UpdateEntity(dto);
                 await _repository.UpdateAsync(entity);
                 return OperationResult.Ok(OperationMessages.Updated);

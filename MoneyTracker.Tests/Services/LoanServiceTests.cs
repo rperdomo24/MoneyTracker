@@ -230,6 +230,37 @@ namespace MoneyTracker.Tests.Services
             _repo.Verify(r => r.AddInstallmentsAsync(It.Is<List<LoanInstallment>>(i => i.Count == 4)), Times.Once);
         }
 
+        [Theory]
+        [InlineData(3, true)]
+        [InlineData(1, false)]
+        public async Task UpdateAsync_Plan_RewritesRowsAndNeverRemovesThem(int count, bool expected)
+        {
+            var rows = new List<LoanInstallment>
+            {
+                new() { Id = 1, LoanId = 21, InstallmentNumber = 1, ExpectedAmount = 100m },
+                new() { Id = 2, LoanId = 21, InstallmentNumber = 2, ExpectedAmount = 100m }
+            };
+            var loan = new Loan
+            {
+                Id = 21, ContactName = "Ana", PrincipalAmount = 200m, StartDate = new DateTime(2026, 1, 1),
+                NumberOfInstallments = 2, FirstPaymentDate = new DateTime(2026, 2, 1), PaymentFrequency = PaymentFrequency.Monthly,
+                Status = LoanStatus.Active, Payments = new List<LoanPayment>(), Installments = rows.ToList()
+            };
+            _repo.Setup(r => r.GetByIdAsync(21)).ReturnsAsync(loan);
+
+            var result = await CreateService().UpdateAsync(new LoanDto
+            {
+                Id = 21, ContactName = "Ana", PrincipalAmount = 300m, StartDate = new DateTime(2026, 1, 1),
+                NumberOfInstallments = count, FirstPaymentDate = new DateTime(2026, 2, 1), PaymentFrequency = PaymentFrequency.Monthly,
+                Status = LoanStatus.Active
+            });
+
+            result.Success.Should().Be(expected);
+            rows.Select(r => r.ExpectedAmount).Should().AllBeEquivalentTo(100m);
+            loan.PrincipalAmount.Should().Be(expected ? 300m : 200m);
+            _repo.Verify(r => r.AddInstallmentsAsync(It.Is<IEnumerable<LoanInstallment>>(i => i.Single().InstallmentNumber == 3)), expected ? Times.Once() : Times.Never());
+        }
+
         // ── AddPaymentAsync ────────────────────────────────────────────────────
 
         [Fact]

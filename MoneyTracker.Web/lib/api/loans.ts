@@ -8,7 +8,7 @@ type S = components['schemas']
 export type LoanStatus = S['LoanStatus']
 export type LoanFrequency = 'Weekly' | 'Biweekly' | 'Monthly'
 export type LoanBody = Pick<S['CreateLoanDto'], 'contactName' | 'description' | 'principalAmount' | 'interestRate' | 'numberOfInstallments' | 'firstPaymentDate' | 'paymentFrequency' | 'startDate' | 'dueDate' | 'notes'>
-export type PaymentBody = { loanId: number; amount: number; date: string; notes: string | null }
+export type PaymentBody = { loanId: number; amount: number; date: string; notes: string | null; transactionId?: number | null }
 
 // /loans has no OpenAPI response schema: this mirrors LoanDto, LoanPaymentDto and LoanInstallmentDto.
 export type LoanPayment = { id: number; loanId: number; amount: number; date: string; notes: string | null; transactionId: number | null }

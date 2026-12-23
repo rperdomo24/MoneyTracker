@@ -10,7 +10,7 @@ import { today } from '@/lib/dates'
 import { FREQUENCIES, interestOf, toDateTime, loanDay, validateLoan, type LoanErrors, type LoanForm as Form } from '@/lib/loans'
 import { money, parseMoney } from '@/lib/money'
 
-// A loan you made to someone. When editing, amount and plan are fixed: changing them makes the API rebuild the installments.
+// A loan you made to someone. Installments can be rewritten or added, never removed.
 export function LoanForm({ loan, close }: { loan?: Loan; close: () => void }) {
   const qc = useQueryClient()
   const initial: Form = loan
@@ -31,16 +31,23 @@ export function LoanForm({ loan, close }: { loan?: Loan; close: () => void }) {
   async function save() {
     const found = validateLoan(f)
     if (Object.keys(found).length) return setErrors(found)
+    if (loan?.numberOfInstallments && Number(f.count) < loan.numberOfInstallments) return setErrors({ count: `No puedes bajar de ${loan.numberOfInstallments} cuotas.` })
     setBusy(true)
     try {
       const due = !f.plan && f.due ? toDateTime(f.due) : null
-      // An unchanged day keeps the stored value.
-      if (loan) await updateLoan({ ...loan, contactName: f.name.trim(), description: f.what.trim() || null, notes: f.notes.trim() || null, dueDate: f.plan || f.due === loanDay(loan.dueDate) ? loan.dueDate : due })
-      else await createLoan({ dueDate: due,
+      const body = {
         contactName: f.name.trim(), description: f.what.trim() || null, principalAmount: principal, interestRate: rate,
         numberOfInstallments: f.plan ? Number(f.count) : null, firstPaymentDate: f.plan ? toDateTime(f.first) : null, paymentFrequency: f.plan ? f.frequency : null,
-        startDate: toDateTime(f.start), notes: f.notes.trim() || null,
+        startDate: toDateTime(f.start), dueDate: due, notes: f.notes.trim() || null,
+      }
+      // An unchanged day keeps the stored value: a different time of day would rewrite the installments.
+      if (loan) await updateLoan({
+        ...loan, ...body,
+        startDate: f.start === loanDay(loan.startDate) ? loan.startDate : body.startDate,
+        firstPaymentDate: f.plan && f.first === loanDay(loan.firstPaymentDate) ? loan.firstPaymentDate : body.firstPaymentDate,
+        dueDate: f.plan || f.due === loanDay(loan.dueDate) ? loan.dueDate : due,
       })
+      else await createLoan(body)
       toast.success(loan ? 'Préstamo actualizado' : 'Préstamo creado')
       await Promise.all([qc.invalidateQueries({ queryKey: keys.loans }), qc.invalidateQueries({ queryKey: keys.calendar })])
       close()
@@ -58,7 +65,6 @@ export function LoanForm({ loan, close }: { loan?: Loan; close: () => void }) {
       <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save() }}>
         <Field label="¿A quién le prestas?"><Input aria-label="Nombre" autoFocus value={f.name} maxLength={100} onChange={e => set({ name: e.target.value })} invalid={!!errors.name} /><Err>{errors.name}</Err></Field>
         <Field label="¿Para qué? (opcional)"><Input aria-label="Motivo" value={f.what} maxLength={200} onChange={e => set({ what: e.target.value })} /></Field>
-        {!loan && <>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Monto"><MoneyIn aria-label="Monto" value={f.amount} onChange={amount => set({ amount })} invalid={!!errors.amount} /><Err>{errors.amount}</Err></Field>
           <Field label="Interés total"><PctIn value={f.rate} onChange={rate => set({ rate })} invalid={!!errors.rate} /><Err>{errors.rate}</Err></Field>
@@ -66,7 +72,7 @@ export function LoanForm({ loan, close }: { loan?: Loan; close: () => void }) {
         {/* The line keeps its height so the form does not jump while typing the amount. */}
         <p className="text-[14px] text-mute min-h-[21px]">{principal > 0 && <>Te deberán <span className="num font-bold text-ink">{money(total)}</span> en total.</>}</p>
         <Field label="Fecha del préstamo"><Input type="date" aria-label="Fecha del préstamo" value={f.start} onChange={e => set({ start: e.target.value })} /><Err>{errors.start}</Err></Field>
-        <div className="flex items-center justify-between gap-3 font-semibold">Pagar en cuotas<Switch checked={f.plan} onChange={() => set({ plan: !f.plan })} label="Pagar en cuotas" /></div>
+        <div className="flex items-center justify-between gap-3 font-semibold">Pagar en cuotas<Switch checked={f.plan} onChange={() => { if (!loan?.numberOfInstallments) set({ plan: !f.plan }) }} label="Pagar en cuotas" /></div>
         {f.plan && (
           <div className="flex flex-col gap-6">
             <div className="grid grid-cols-2 gap-4">
@@ -76,8 +82,7 @@ export function LoanForm({ loan, close }: { loan?: Loan; close: () => void }) {
             <Field label="Primera cuota"><Input type="date" aria-label="Primera cuota" value={f.first} onChange={e => set({ first: e.target.value })} /><Err>{errors.first}</Err></Field>
           </div>
         )}
-        </>}
-        {loan && <p className="text-[13px] text-mute">El monto, el interés y las cuotas no se editan aquí.</p>}
+        {loan?.numberOfInstallments ? <p className="text-[13px] text-mute">Si cambias el monto, el interés o las fechas, las cuotas se recalculan. Se pueden agregar, no quitar.</p> : null}
         {!f.plan && <Field label="Vence (opcional)"><Input type="date" aria-label="Vence" value={f.due} onChange={e => set({ due: e.target.value })} invalid={!!errors.due} /><Err>{errors.due}</Err></Field>}
         <Field label="Nota (opcional)"><Input aria-label="Nota" value={f.notes} maxLength={500} onChange={e => set({ notes: e.target.value })} /></Field>
         <Err>{serverError}</Err>

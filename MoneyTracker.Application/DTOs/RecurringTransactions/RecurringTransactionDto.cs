@@ -16,6 +16,8 @@ namespace MoneyTracker.Application.DTOs.RecurringTransactions
         public RecurringFrequency Frequency { get; set; }
         public DateTime StartDate { get; set; }
         public DateTime NextDate { get; set; }
+        /// <summary>Update only: moves the next charge. Separate from NextDate so an echoed, stale value changes nothing.</summary>
+        public DateTime? NewNextDate { get; set; }
         public DateTime? LastGeneratedDate { get; set; }
         public DateTime? EndDate { get; set; }
         public int? TotalOccurrences { get; set; }
