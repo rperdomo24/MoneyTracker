@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿using MoneyTracker.Domain.Const;
+using FluentValidation;
 using Microsoft.Extensions.Logging;
 using MoneyTracker.Application.Common;
 using MoneyTracker.Application.Constants;
@@ -145,7 +146,7 @@ namespace MoneyTracker.Application.Services
                 var categories = await _categoryRepository.GetAllAsync(includeChildren: true, incluideSystem: true);
 
                 categories = categories
-                    .Where(c => !c.IsDeleted && c.Type != CategoryTypeEnum.Transfer)
+                    .Where(c => !c.IsDeleted && c.Type != CategoryTypeEnum.Transfer && !SystemCategoryCodes.IsNeutral(c.SystemCategoryCode))
                     .ToList();
 
                 var categoriesById = categories.ToDictionary(c => c.Id);

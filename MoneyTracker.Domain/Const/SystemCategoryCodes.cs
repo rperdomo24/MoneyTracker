@@ -50,6 +50,16 @@ namespace MoneyTracker.Domain.Const
         public static bool IsTransfer(string? code)
             => code is TransferOut or TransferIn or CreditPayment or PaymentReceived or CreditAdvance or AdvanceReceived;
 
+        // Array, not only the method below, so EF queries can filter on it.
+        public static readonly string[] NeutralCodes =
+        [
+            InitialBalanceIncome, InitialBalanceExpense, BalanceAdjustmentIncome, BalanceAdjustmentExpense,
+            TransferOut, TransferIn, CreditPayment, PaymentReceived, CreditAdvance, AdvanceReceived
+        ];
+
+        /// <summary>Moves a balance but is neither income nor expense: transfers, opening balances and adjustments.</summary>
+        public static bool IsNeutral(string? code) => code is not null && NeutralCodes.Contains(code);
+
         public static bool IsTransferOut(string? code)
             => code is TransferOut or CreditPayment or CreditAdvance;
 

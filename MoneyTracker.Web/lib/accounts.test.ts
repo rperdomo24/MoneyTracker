@@ -54,12 +54,9 @@ describe('card visuals', () => {
     expect(cardSkin(null)).toContain('rgb(var(--brand))')
     expect(defaultColor('Cash')).toBe('#0d9488')
   })
-  it('finds the next payment day', () => {
-    expect(nextPayment({ cutDay: 15, paymentDay: 5 }, '2026-12-10')).toBe('2027-01-05')
-    expect(nextPayment({ cutDay: null, paymentDay: 18 }, '2026-12-10')).toBe('2026-12-18')
-    expect(nextPayment({ cutDay: null, paymentDay: 5 }, '2026-12-10')).toBe('2027-01-05')
-    expect(nextPayment({ cutDay: null, paymentDay: 31 }, '2026-02-10')).toBe('2026-02-28')
-    expect(nextPayment({ cutDay: 15, paymentDay: null }, '2026-12-10')).toBeNull()
+  it('takes the payment date from the API', () => {
+    expect(nextPayment({ nextPaymentDate: '2027-01-05' })).toBe('2027-01-05')
+    expect(nextPayment({ nextPaymentDate: null })).toBeNull()
   })
   it('measures credit use', () => {
     expect(creditUse({ currentBalance: -250, creditLimit: 1000 })).toBe(0.25)

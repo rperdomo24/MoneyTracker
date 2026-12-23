@@ -8,12 +8,15 @@ namespace MoneyTracker.Application.Common.Extensions
     public static class TransactionDtoExtensions
     {
         public static bool IsIncome(this TransactionDto transaction)
-            => !transaction.IsTransfer()
+            => !transaction.IsNeutral()
                && transaction.Category?.Type == CategoryTypeEnum.Income;
 
         public static bool IsExpense(this TransactionDto transaction)
-            => !transaction.IsTransfer()
+            => !transaction.IsNeutral()
                && transaction.Category?.Type == CategoryTypeEnum.Expense;
+
+        public static bool IsNeutral(this TransactionDto transaction)
+            => transaction.IsTransfer() || SystemCategoryCodes.IsNeutral(transaction.Category?.SystemCategoryCode);
 
         public static bool IsCreditPayment(this TransactionDto transaction)
             => SystemCategoryCodes.IsCreditRelated(transaction.Category?.SystemCategoryCode);
@@ -73,7 +76,8 @@ namespace MoneyTracker.Application.Common.Extensions
                     : Math.Abs(transaction.Amount) * -1;
             }
 
-            return transaction.IsIncome()
+            // By category type, not IsIncome(): an opening balance is not income but still adds money.
+            return transaction.Category?.Type == CategoryTypeEnum.Income
                 ? Math.Abs(transaction.Amount)
                 : Math.Abs(transaction.Amount) * -1;
         }

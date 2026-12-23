@@ -44,6 +44,7 @@ namespace MoneyTracker.Application.Services
         {
             var accounts = await _repository.GetAllAsync();
             List<AccountDto> result = accounts.Select(x => x.MapToDto()).OrderBy(accounts => accounts.Type).ToList();
+            await SetPaymentDatesAsync(result);
             return OperationResult<List<AccountDto>>.Ok(result, OperationMessages.DataRetrieved);
         }
 
@@ -55,7 +56,24 @@ namespace MoneyTracker.Application.Services
                 .Select(a => a.MapToDto())
                 .ToList();
 
+            await SetPaymentDatesAsync(result);
             return OperationResult<List<AccountDto>>.Ok(result, OperationMessages.DataRetrieved);
+        }
+
+        private async Task SetPaymentDatesAsync(List<AccountDto> accounts)
+        {
+            foreach (var account in accounts.Where(a => a.Type == AccountType.Credit && a.PaymentDay.HasValue))
+            {
+                var today = DateOnly.FromDateTime(_timeZoneService.GetLocalTimeInConfiguredTimeZone());
+                var unpaid = 0m;
+                if (account.CutDay is int cutDay)
+                {
+                    var cutEnd = CardSchedule.LastCut(cutDay, today).AddDays(1).ToDateTime(TimeOnly.MinValue);
+                    unpaid = await _transactionRepository.GetCardStatementUnpaidAsync(account.Id, _timeZoneService.ConvertToUtc(cutEnd));
+                }
+
+                account.NextPaymentDate = CardSchedule.NextPaymentDate(account.CutDay, account.PaymentDay, today, unpaid);
+            }
         }
 
         public async Task<OperationResult<Dictionary<int, int>>> GetUsageAsync(int days = 90)
@@ -71,7 +89,9 @@ namespace MoneyTracker.Application.Services
             if (account is null)
                 return OperationResult<AccountDto>.Fail(OperationMessages.NotFound);
 
-            return OperationResult<AccountDto>.Ok(account.MapToDto(), OperationMessages.DataRetrieved);
+            var dto = account.MapToDto();
+            await SetPaymentDatesAsync([dto]);
+            return OperationResult<AccountDto>.Ok(dto, OperationMessages.DataRetrieved);
         }
 
         public async Task<OperationResult> UpdateAsync(AccountDto dto)

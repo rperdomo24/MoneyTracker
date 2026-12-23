@@ -1443,10 +1443,13 @@ namespace MoneyTracker.Application.Services
         }
 
         private static bool IsIncomeEntry(DashboardTransactionEntry entry)
-            => !IsTransferEntry(entry) && entry.CategoryType == CategoryTypeEnum.Income;
+            => !IsNeutralEntry(entry) && entry.CategoryType == CategoryTypeEnum.Income;
 
         private static bool IsExpenseEntry(DashboardTransactionEntry entry)
-            => !IsTransferEntry(entry) && entry.CategoryType == CategoryTypeEnum.Expense;
+            => !IsNeutralEntry(entry) && entry.CategoryType == CategoryTypeEnum.Expense;
+
+        private static bool IsNeutralEntry(DashboardTransactionEntry entry)
+            => IsTransferEntry(entry) || SystemCategoryCodes.IsNeutral(entry.SystemCategoryCode);
 
         private static bool IsTransferEntry(DashboardTransactionEntry entry)
             => SystemCategoryCodes.IsTransfer(entry.SystemCategoryCode)

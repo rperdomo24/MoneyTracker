@@ -1,3 +1,5 @@
+using Hangfire;
+using MoneyTracker.Infrastructure.Jobs;
 using MoneyTracker.Application.Common;
 
 namespace MoneyTracker.Api.Endpoints;
@@ -14,15 +16,22 @@ public static class PlanningEndpoints
 
         g.MapGet("/", async (IRecurringTransactionService s) => (await s.GetAllAsync()).ToHttp());
         g.MapGet("/{id:int}", async (int id, IRecurringTransactionService s) => (await s.GetByIdAsync(id)).ToHttp());
-        g.MapPost("/", async (RecurringTransactionDto dto, IRecurringTransactionService s) => (await s.CreateAsync(dto)).ToHttp());
-        g.MapPut("/{id:int}", async (int id, RecurringTransactionDto dto, IRecurringTransactionService s) =>
+        g.MapPost("/", async (RecurringTransactionDto dto, IRecurringTransactionService s, IBackgroundJobClient jobs) => Generate(await s.CreateAsync(dto), jobs));
+        g.MapPut("/{id:int}", async (int id, RecurringTransactionDto dto, IRecurringTransactionService s, IBackgroundJobClient jobs) =>
         {
             dto.Id = id;
-            return (await s.UpdateAsync(dto)).ToHttp();
+            return Generate(await s.UpdateAsync(dto), jobs);
         });
         g.MapDelete("/{id:int}", async (int id, IRecurringTransactionService s) => (await s.DeleteAsync(id)).ToHttp());
-        g.MapPut("/{id:int}/status", async (int id, StatusRequest r, IRecurringTransactionService s) => (await s.SetStatusAsync(id, r.Status)).ToHttp());
+        g.MapPut("/{id:int}/status", async (int id, StatusRequest r, IRecurringTransactionService s, IBackgroundJobClient jobs) => Generate(await s.SetStatusAsync(id, r.Status), jobs));
         return app;
+    }
+
+    // What was just saved may be due today, and the daily job has already run.
+    private static IResult Generate(OperationResult result, IBackgroundJobClient jobs)
+    {
+        if (result.Success) jobs.Enqueue<RecurringTransactionGeneratorJob>(job => job.ExecuteAsync());
+        return result.ToHttp();
     }
 
     public static IEndpointRouteBuilder MapCalendarEndpoints(this IEndpointRouteBuilder app)

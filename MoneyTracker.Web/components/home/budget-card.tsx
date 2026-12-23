@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Avatar, Bar, Card, Seg } from '@/components/ui'
 import { useBudgets } from '@/lib/api/budgets'
 import type { DashboardWidgets } from '@/lib/api/dashboard'
-import { fortnightView, type CardView } from '@/lib/budgets'
+import { budgetView, type CardView } from '@/lib/budgets'
 import { half as halfOf, today } from '@/lib/dates'
 import { useLocalPref } from '@/lib/hooks/local-pref'
 import { money } from '@/lib/money'
@@ -12,21 +12,6 @@ type Mode = 'month' | 'fortnight'
 const MODES = [['month', 'Mes'], ['fortnight', 'Quincena']] as const
 const mask = (hide: boolean, v: string) => (hide ? '••••' : v)
 
-// Share of the month already gone (0..1): where the "time" marker sits on the bar.
-function monthTime(): number {
-  const [y, m, d] = today().split('-').map(Number) as [number, number, number]
-  return d / new Date(y, m, 0).getDate()
-}
-
-function monthView(w: DashboardWidgets): CardView | null {
-  const b = w.budgetSummary
-  if (!b.budgetedCategoryCount) return null
-  return {
-    budgeted: b.totalBudgeted, used: b.totalUsed, left: b.totalRemaining, time: monthTime(), daysLeft: w.cashFlow.daysLeftInMonth,
-    rows: b.topCategories.map(c => ({ name: c.categoryName, color: c.categoryColor || null, used: c.usedAmount, budget: c.budgetAmount })),
-  }
-}
-
 export function BudgetCard({ w, hide, className }: { w: DashboardWidgets; hide: boolean; className?: string }) {
   // The choice is remembered on this device, like hiding amounts.
   const [mode, setMode] = useLocalPref('mt:budget-view', 'month')
@@ -34,10 +19,11 @@ export function BudgetCard({ w, hide, className }: { w: DashboardWidgets; hide: 
   const [y, m] = now.split('-').map(Number) as [number, number]
   const h = halfOf(now).h
   const fortnight = mode === 'fortnight'
-  const usage = useBudgets(y, m, h, fortnight)
+  const half = fortnight ? h : 0
+  const usage = useBudgets(y, m, half)
   const label = fortnight ? `${h === 1 ? '1ª' : '2ª'} quincena` : 'Presupuesto del mes'
-  const view = fortnight ? (usage.data ? fortnightView(usage.data, h, now) : null) : monthView(w)
-  const loading = fortnight && usage.isPending
+  const view = usage.data ? budgetView(usage.data, half, now) : null
+  const loading = usage.isPending
 
   return (
     <Card className={`p-6 ${className ?? ''}`}>

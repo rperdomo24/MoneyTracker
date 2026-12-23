@@ -52,6 +52,7 @@ namespace MoneyTracker.Domain.Interfaces
         Task<int> AddAndReturnIdAsync(Transaction transaction);
         Task<List<Transaction>> GetByCategoryTreeAsync(int categoryId, DateTime fromUtc, DateTime toUtc);
         Task<decimal> GetAccountBalanceAsync(int accountId);
+        Task<decimal> GetCardStatementUnpaidAsync(int accountId, DateTime cutEndUtc);
         Task<List<int>> SoftDeleteByAccountAsync(int accountId, CancellationToken cancellationToken = default);
     }
 }

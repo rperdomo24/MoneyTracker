@@ -23,7 +23,7 @@ export type Selection = { ids: ReadonlySet<number>; toggle: (t: Transaction) => 
 
 const subtitle = (t: Transaction, byId: ReadonlyMap<number, Transaction>): string => {
   const kind = kindOf(t)
-  if (kind === 'adjustment') return 'Ajuste · no es ingreso ni gasto'
+  if (kind === 'adjustment') return `${t.category?.systemCategoryCode?.startsWith('INITIAL_BALANCE') ? 'Saldo inicial' : 'Ajuste'} · no es ingreso ni gasto`
   if (kind === 'transfer') return transferLabel(t, byId)
   return [t.category?.name, t.account?.name, txTime(t) === '00:00' ? '' : txTime(t)].filter(Boolean).join(' · ')
 }

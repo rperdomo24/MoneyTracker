@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { addDays, addMonths, cardCycle, daysBetween, dateKey, fdate, half, mEnd, mStart, parseKey, rel } from './dates'
+import { describe, expect, it, afterAll, beforeAll } from 'vitest'
+import { addDays, addMonths, cardCycle, daysBetween, dateKey, fdate, half, mEnd, mStart, parseDateOnly, rel } from './dates'
 
 describe('date keys', () => {
-  it('parseKey keeps the calendar day (no UTC shift)', () => {
-    const d = parseKey('2026-12-21')
+  it('parseDateOnly keeps the calendar day (no UTC shift)', () => {
+    const d = parseDateOnly('2026-12-21')
     expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2026, 11, 21])
     expect(dateKey(d)).toBe('2026-12-21')
   })
@@ -57,5 +57,17 @@ describe('half', () => {
     expect(half('2026-12-21')).toEqual({ h: 2, start: '2026-12-16', end: '2026-12-31' })
     expect(half('2026-12-15')).toEqual({ h: 1, start: '2026-12-01', end: '2026-12-15' })
     expect(half('2026-02-20').end).toBe('2026-02-28')
+  })
+})
+
+describe('parseDateOnly in El Salvador (UTC-6)', () => {
+  const tz = process.env.TZ
+  beforeAll(() => { process.env.TZ = 'America/El_Salvador' })
+  afterAll(() => { process.env.TZ = tz })
+
+  it.each(['2027-02-21', '2027-02-21T00:00:00', '2027-02-21T00:00:00Z'])('keeps the day of %s', value => {
+    expect(new Date(2027, 1, 21).getTimezoneOffset()).toBe(360)
+    expect(dateKey(parseDateOnly(value))).toBe('2027-02-21')
+    expect(fdate(value)).toContain('21')
   })
 })

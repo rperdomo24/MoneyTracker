@@ -37,6 +37,8 @@ namespace MoneyTracker.Application.DTOs
 
         public int? CutDay { get; set; }
         public int? PaymentDay { get; set; }
+        /// <summary>Filled by AccountService for credit cards (see CardSchedule); never stored.</summary>
+        public DateOnly? NextPaymentDate { get; set; }
         public decimal? AnnualInterestRate { get; set; }
 
         // View Model properties

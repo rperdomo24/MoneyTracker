@@ -1,3 +1,4 @@
+using MoneyTracker.Domain.Const;
 using System.Globalization;
 using Hangfire;
 using Microsoft.AspNetCore.Identity;
@@ -119,6 +120,7 @@ namespace MoneyTracker.Infrastructure.Jobs
                              && t.Date.Year == today.Year
                              && t.Date.Month == today.Month
                              && categoryIds.Contains(t.CategoryId)
+                             && (t.Category!.SystemCategoryCode == null || !SystemCategoryCodes.NeutralCodes.Contains(t.Category.SystemCategoryCode))
                              && tenantIds.Contains(t.TenantId))
                     .ToListAsync();
 
@@ -271,11 +273,23 @@ namespace MoneyTracker.Infrastructure.Jobs
 
                         if (account.PaymentDay.HasValue && account.Balance < 0)
                         {
-                            var dueDate = GetThisMonthOccurrence(today, account.PaymentDay.Value);
+                            var localToday = DateOnly.FromDateTime(today);
+                            var unpaid = 0m;
+                            if (account.CutDay is int cutDay)
+                            {
+                                var cutEnd = CardSchedule.LastCut(cutDay, localToday).AddDays(1).ToDateTime(TimeOnly.MinValue);
+                                unpaid = await context.Transaction
+                                    .IgnoreQueryFilters()
+                                    .Where(t => t.TenantId == account.TenantId && t.AccountId == account.Id && !t.IsDeleted)
+                                    .StatementUnpaidAsync(_timeZoneService.ConvertToUtc(cutEnd));
+                            }
+
+                            var dueDate = CardSchedule.NextPaymentDate(account.CutDay, account.PaymentDay, localToday, unpaid)!.Value
+                                .ToDateTime(TimeOnly.MinValue);
                             var daysUntil = (dueDate.Date - today.Date).Days;
                             if (daysUntil >= -3 && daysUntil <= DueLeadDays)
                             {
-                                var key = $"credit-due-{account.TenantId}-{account.Id}-{today.Year}-{today.Month:D2}";
+                                var key = $"credit-due-{account.TenantId}-{account.Id}-{dueDate.Year}-{dueDate.Month:D2}";
                                 if (!await _notificationRepo.ExistsByDuplicateKeyAsync(key))
                                 {
                                     var overdueDays = Math.Abs(daysUntil);

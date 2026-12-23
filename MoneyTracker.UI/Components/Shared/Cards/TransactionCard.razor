@@ -327,7 +327,7 @@
                 : "text-success font-weight-bold";
         }
 
-        return Transaction.IsIncome()
+        return Transaction.GetSignedAmount() >= 0
             ? "text-success font-weight-bold"
             : "text-error font-weight-bold";
     }

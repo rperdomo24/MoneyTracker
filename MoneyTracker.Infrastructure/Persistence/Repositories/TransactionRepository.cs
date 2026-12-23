@@ -1,3 +1,4 @@
+using MoneyTracker.Domain.Const;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -392,7 +393,8 @@ public class TransactionRepository : ITransactionRepository
 
             var query = context.Transaction
                 .AsNoTracking()
-                .Where(t => !t.IsDeleted && t.Category != null && t.Category.Type == categoryType);
+                .Where(t => !t.IsDeleted && t.Category != null && t.Category.Type == categoryType
+                    && (t.Category.SystemCategoryCode == null || !SystemCategoryCodes.NeutralCodes.Contains(t.Category.SystemCategoryCode)));
 
             query = ApplyDateFilter(query, fromDateUtc, toDateUtc);
 
@@ -445,7 +447,8 @@ public class TransactionRepository : ITransactionRepository
 
             var query = context.Transaction
                 .AsNoTracking()
-                .Where(t => !t.IsDeleted && t.Category != null && t.Category.Type == categoryType);
+                .Where(t => !t.IsDeleted && t.Category != null && t.Category.Type == categoryType
+                    && (t.Category.SystemCategoryCode == null || !SystemCategoryCodes.NeutralCodes.Contains(t.Category.SystemCategoryCode)));
 
             query = ApplyDateFilter(query, fromDateUtc, toDateUtc);
 
@@ -502,6 +505,7 @@ public class TransactionRepository : ITransactionRepository
                     AND (@fromUtc IS NULL OR t."Date" >= @fromUtc)
                     AND (@toUtc IS NULL OR t."Date" <= @toUtc)
                     AND c."Type" IN (1, 2)
+                    AND (c."SystemCategoryCode" IS NULL OR c."SystemCategoryCode" <> ALL(@neutralCodes))
                     AND (
                         @hasAccounts = FALSE
                         OR t."AccountId" = ANY(@accountIds)
@@ -557,6 +561,7 @@ public class TransactionRepository : ITransactionRepository
         command.Parameters.Add(new NpgsqlParameter("fromUtc", fromDateUtc.HasValue ? fromDateUtc.Value : DBNull.Value));
         command.Parameters.Add(new NpgsqlParameter("toUtc", toDateUtc.HasValue ? toDateUtc.Value : DBNull.Value));
         command.Parameters.Add(new NpgsqlParameter("hasAccounts", safeAccountIds.Length > 0));
+        command.Parameters.Add(new NpgsqlParameter<string[]>("neutralCodes", SystemCategoryCodes.NeutralCodes));
         command.Parameters.Add(new NpgsqlParameter<int[]>("accountIds", safeAccountIds)
         {
             NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Integer
@@ -641,6 +646,17 @@ public class TransactionRepository : ITransactionRepository
             .Include(t => t.Account)
             .AsNoTracking()
             .ToListAsync();
+    }
+
+    // Errors propagate: a silent 0 would read as "statement paid" and move the due date a month ahead.
+    public async Task<decimal> GetCardStatementUnpaidAsync(int accountId, DateTime cutEndUtc)
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
+
+        return await context.Transaction
+            .Where(t => t.AccountId == accountId && !t.IsDeleted)
+            .StatementUnpaidAsync(cutEndUtc);
     }
 
     public async Task<decimal> GetAccountBalanceAsync(int accountId)

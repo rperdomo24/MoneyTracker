@@ -72,8 +72,8 @@ export function unbudgeted(spent: readonly { categoryName: string; totalSpent: n
 export type CardRow = { name: string; color: string | null; used: number; budget: number }
 export type CardView = { budgeted: number; used: number; left: number; time: number; daysLeft: number; rows: CardRow[] }
 
-// The current fortnight's budgets as the Inicio card shows them; null when none was made for this fortnight.
-export function fortnightView(all: BudgetUsage[], h: 1 | 2, now: DateKey): CardView | null {
+// The month's or current fortnight's budgets as the Inicio card shows them (same rows as Planear); null when there are none.
+export function budgetView(all: BudgetUsage[], h: Half, now: DateKey): CardView | null {
   const [y, m] = now.split('-').map(Number) as [number, number]
   const range = periodRange(y, m, h)
   const rows = countedExpenses(visibleBudgets(all, h))

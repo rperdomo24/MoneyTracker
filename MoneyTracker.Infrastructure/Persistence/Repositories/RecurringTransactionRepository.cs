@@ -87,14 +87,15 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
         public async Task<List<RecurringTransaction>> GetDueAsync(DateTime asOfDate)
         {
             // Errors propagate on purpose: the generator job must fail (and be retried) instead of reporting "nothing due".
-            var cutoff = DateTime.SpecifyKind(asOfDate.Date, DateTimeKind.Utc);
+            // Exclusive end of the day: NextDate carries a time of day (the web stores noon UTC).
+            var cutoff = DateTime.SpecifyKind(asOfDate.Date.AddDays(1), DateTimeKind.Utc);
             await using var scope = _scopeFactory.CreateAsyncScope();
             var context = scope.ServiceProvider.GetRequiredService<MoneyTrackerDbContext>();
             return await context.RecurringTransactions
                 .IgnoreQueryFilters()
                 .Include(r => r.Account)
                 .Include(r => r.Category)
-                .Where(r => !r.IsDeleted && r.Status == RecurringStatus.Active && r.NextDate <= cutoff)
+                .Where(r => !r.IsDeleted && r.Status == RecurringStatus.Active && r.NextDate < cutoff)
                 .ToListAsync();
         }
     }

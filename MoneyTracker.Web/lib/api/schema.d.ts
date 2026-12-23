@@ -5779,6 +5779,8 @@ export interface components {
             cutDay?: number | null;
             /** Format: int32 */
             paymentDay?: number | null;
+            /** Format: date */
+            nextPaymentDate?: string | null;
             /** Format: double */
             annualInterestRate?: number | null;
             /** Format: double */

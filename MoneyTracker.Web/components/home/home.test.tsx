@@ -32,8 +32,12 @@ const accounts = [
 ]
 const recent = { transactions: [{ id: 9, name: 'Almuerzo', date: '2026-12-20T13:00:00', amount: -8, category: { name: 'Comida', type: 'Expense' }, transactionType: 'Expense' }] }
 
-function route({ alerts = [] as unknown[], summaryResult = ok(summary), w = widgets as unknown } = {}) {
-  get.mockImplementation((path: string) => (path.endsWith('/summary') ? summaryResult : path.endsWith('/alerts') ? ok(alerts) : path.includes('/calendar/') ? ok({}) : ok(accounts)))
+const usage = (id: number, name: string, amount: number, used: number, paycheckPeriod = 'BiWeekly') =>
+  ({ budget: { id, categoryId: id, amount, paycheckPeriod, includeChildren: false }, category: { id, name, type: 'Expense', parentId: null, color: '#222' }, used })
+const budgets = [usage(1, 'Comida', 300, 350), usage(2, 'Casa', 700, 50)]
+
+function route({ alerts = [] as unknown[], summaryResult = ok(summary), w = widgets as unknown, rows = budgets as unknown[] } = {}) {
+  get.mockImplementation((path: string) => (path.endsWith('/summary') ? summaryResult : path.endsWith('/alerts') ? ok(alerts) : path.includes('/calendar/') ? ok({}) : path.endsWith('/budgets/monthly') ? ok(rows) : ok(accounts)))
   post.mockImplementation((path: string) => (path.endsWith('/widgets') ? ok(w) : ok(recent)))
 }
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Home /></QueryClientProvider>)
@@ -83,7 +87,7 @@ describe('Home', () => {
   })
 
   it('shows a call to action when there are no budgets', async () => {
-    route({ w: { ...widgets, budgetSummary: { ...widgets.budgetSummary, budgetedCategoryCount: 0, topCategories: [] } } })
+    route({ rows: [] })
     wrap()
     expect(await screen.findByRole('link', { name: 'Crear presupuestos' })).toHaveAttribute('href', '/planear/presupuestos')
   })
@@ -106,12 +110,14 @@ describe('cumulative', () => {
 })
 
 describe('Home budget card over budget', () => {
-  it('shows what is left in red as exceeded, and flags a category with spending but no budget', async () => {
-    route({ w: { ...widgets, budgetSummary: { ...widgets.budgetSummary, totalBudgeted: 100, totalUsed: 250, totalRemaining: -150, progressPercent: 250, topCategories: [{ categoryName: 'Taxi', categoryColor: '#123456', budgetAmount: 0, usedAmount: 50, remainingAmount: -50, progressPercent: 0, isOverBudget: true, isNearLimit: false }] } } })
+  it('shows what is left in red as exceeded, with the same rows Planear counts', async () => {
+    // The category without a budget (id 0) must not inflate what was spent.
+    route({ rows: [usage(1, 'Taxi', 100, 250), usage(0, 'Initial Balance', 0, 500)] })
     wrap()
     expect(await screen.findByText('−$150')).toHaveClass('text-neg')
     expect(screen.getByText('excedido')).toBeInTheDocument()
-    expect(screen.getByText('$50 / $0')).toHaveClass('text-neg')
+    expect(screen.getByText('$250 / $100')).toHaveClass('text-neg')
+    expect(screen.queryByText('Initial Balance')).not.toBeInTheDocument()
   })
 })
 
@@ -120,8 +126,6 @@ describe('Home budget card fortnight view', () => {
     localStorage.clear()
     route()
     const base = get.getMockImplementation()!
-    const usage = (id: number, name: string, amount: number, used: number, paycheckPeriod: string) =>
-      ({ budget: { id, categoryId: id, amount, paycheckPeriod, includeChildren: false }, category: { id, name, type: 'Expense', parentId: null, color: '#222' }, used })
     // Both fortnights are covered so the test does not depend on today's date.
     get.mockImplementation((path: string, ...rest: unknown[]) => (path.endsWith('/budgets/monthly') ? ok([usage(1, 'Mercado', 200, 50, 'FirstOnly'), usage(2, 'Gasolina', 120, 30, 'SecondOnly')]) : base(path, ...rest)))
     wrap()

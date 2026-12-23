@@ -1,5 +1,5 @@
 import type { Account } from './api/types'
-import { addMonths, cardCycle, mStart, today, type DateKey } from './dates'
+import type { DateKey } from './dates'
 import { parseMoney } from './money'
 import { parsePct } from './pct'
 
@@ -60,13 +60,8 @@ export const cardSkin = (color?: string | null): string => {
   return `linear-gradient(135deg, ${c}, color-mix(in srgb, ${c} 70%, white))`
 }
 
-// Next payment day: after the next cut when both days are known, otherwise the next time the payment day comes around.
-export function nextPayment(a: Pick<Account, 'cutDay' | 'paymentDay'>, now: DateKey = today()): DateKey | null {
-  if (!a.paymentDay) return null
-  if (a.cutDay) return cardCycle(a.cutDay, a.paymentDay, now).pay
-  const thisMonth = addMonths(mStart(now), 0, a.paymentDay)
-  return thisMonth >= now ? thisMonth : addMonths(mStart(now), 1, a.paymentDay)
-}
+// The API decides the date (CardSchedule): it knows whether the last statement is still unpaid.
+export const nextPayment = (a: Pick<Account, 'nextPaymentDate'>): DateKey | null => a.nextPaymentDate ?? null
 
 export const creditUse = (a: Pick<Account, 'currentBalance' | 'creditLimit'>): number =>
   a.creditLimit ? Math.max(0, -(a.currentBalance ?? 0)) / a.creditLimit : 0

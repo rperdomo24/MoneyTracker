@@ -57,7 +57,8 @@ namespace MoneyTracker.Application.Services
                 var events = new Dictionary<int, List<CalendarEventDto>>();
 
                 if (accountsResult.Success)
-                    AddCreditCardEvents(events, accountsResult.Data!, year, month, monthEnd.Day);
+                    AddCreditCardEvents(events, accountsResult.Data!, year, month, monthEnd.Day,
+                        DateOnly.FromDateTime(_timeZoneService.GetLocalTimeInConfiguredTimeZone()));
 
                 if (recurringResult.Success)
                     AddRecurringEvents(events, recurringResult.Data!, monthStart, monthEnd);
@@ -106,7 +107,7 @@ namespace MoneyTracker.Application.Services
         private static void AddCreditCardEvents(
             Dictionary<int, List<CalendarEventDto>> events,
             List<Application.DTOs.AccountDto> accounts,
-            int year, int month, int daysInMonth)
+            int year, int month, int daysInMonth, DateOnly today)
         {
             foreach (var account in accounts.Where(a => a.Type == AccountType.Credit))
             {
@@ -131,12 +132,18 @@ namespace MoneyTracker.Application.Services
                 if (account.PaymentDay.HasValue)
                 {
                     var day = Math.Min(account.PaymentDay.Value, daysInMonth);
+                    var date = new DateOnly(year, month, day);
+                    var next = account.NextPaymentDate;
+                    // An upcoming date before the next real due date belongs to a statement already paid.
+                    if (date >= today && date < next) continue;
+
+                    decimal? owed = date == next && account.CurrentBalance < 0 ? Math.Abs(account.CurrentBalance) : null;
                     AddEvent(events, day, new CalendarEventDto
                     {
                         Type = CalendarEventType.CreditDue,
                         Title = fullName,
-                        Subtitle = account.CurrentBalance < 0 ? $"Payment due · ${Math.Abs(account.CurrentBalance):N2}" : "Payment date",
-                        Amount = account.CurrentBalance < 0 ? Math.Abs(account.CurrentBalance) : null,
+                        Subtitle = owed.HasValue ? $"Payment due · ${owed.Value:N2}" : "Payment date",
+                        Amount = owed,
                         Color = account.Color,
                         EntityId = account.Id,
                         NavigationUrl = $"/accounts/{account.Id}"
@@ -182,7 +189,7 @@ namespace MoneyTracker.Application.Services
                 {
                     foreach (var installment in loan.Installments.Where(i => !i.IsPaid))
                     {
-                        var installDate = ToLocalDate(installment.DueDate);
+                        var installDate = ToCalendarDate(installment.DueDate);
                         if (installDate < monthStart || installDate > monthEnd) continue;
 
                         AddEvent(events, installDate.Day, new CalendarEventDto
@@ -200,7 +207,7 @@ namespace MoneyTracker.Application.Services
                 }
                 else if (loan.DueDate.HasValue)
                 {
-                    var dueDate = ToLocalDate(loan.DueDate.Value);
+                    var dueDate = ToCalendarDate(loan.DueDate.Value);
                     if (dueDate >= monthStart && dueDate <= monthEnd)
                     {
                         AddEvent(events, dueDate.Day, new CalendarEventDto
@@ -228,7 +235,7 @@ namespace MoneyTracker.Application.Services
             {
                 if (goal.TargetDate.HasValue)
                 {
-                    var targetDate = ToLocalDate(goal.TargetDate.Value);
+                    var targetDate = ToCalendarDate(goal.TargetDate.Value);
                     if (targetDate >= monthStart && targetDate <= monthEnd)
                     {
                         AddEvent(events, targetDate.Day, new CalendarEventDto
@@ -360,8 +367,8 @@ namespace MoneyTracker.Application.Services
                 _ => date.AddMonths(-1)
             };
 
-        private DateOnly ToLocalDate(DateTime utcDate) =>
-            DateOnly.FromDateTime(_timeZoneService.ConvertFromUtc(utcDate).Date);
+        // Loan and goal dates have no time of day (stored as UTC midnight): converting them would move them a day back.
+        private static DateOnly ToCalendarDate(DateTime dateOnly) => DateOnly.FromDateTime(dateOnly);
 
         private static void AddEvent(Dictionary<int, List<CalendarEventDto>> events, int day, CalendarEventDto evt)
         {

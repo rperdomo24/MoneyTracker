@@ -1,3 +1,4 @@
+using MoneyTracker.Domain.Const;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MoneyTracker.Application.Common;
@@ -69,6 +70,7 @@ namespace MoneyTracker.Application.Services
 
                 var transactions = await _transactionRepository.GetFilteredAsync(
                     fromUtc, toUtc, accountIds: new List<int>(), transactionTypeIds: new List<int>());
+                transactions = transactions.Where(t => !SystemCategoryCodes.IsNeutral(t.Category?.SystemCategoryCode)).ToList();
 
                 var benefits = await _cardBenefitRepository.GetAllAsync();
                 var activeBenefits = benefits.Where(b => b.IsActive).ToList();
@@ -123,7 +125,8 @@ namespace MoneyTracker.Application.Services
                     fromUtc, toUtc, accountIds: new List<int>(), transactionTypeIds: new List<int>());
 
                 var filtered = transactions
-                    .Where(t => t.TransferPairId == null && t.Category?.Type != CategoryTypeEnum.Transfer)
+                    .Where(t => t.TransferPairId == null && t.Category?.Type != CategoryTypeEnum.Transfer
+                             && !SystemCategoryCodes.IsNeutral(t.Category?.SystemCategoryCode))
                     .ToList();
 
                 if (filter.CategoryNames.Count > 0)
