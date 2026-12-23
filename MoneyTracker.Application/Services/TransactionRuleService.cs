@@ -4,6 +4,7 @@ using MoneyTracker.Application.Constants;
 using MoneyTracker.Application.DTOs.Rules;
 using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Application.Mappers;
+using MoneyTracker.Domain.Const;
 using MoneyTracker.Domain.Entities;
 using MoneyTracker.Domain.Enums.Rules;
 using MoneyTracker.Domain.Interfaces;
@@ -220,13 +221,16 @@ namespace MoneyTracker.Application.Services
         {
             foreach (var transaction in transactions)
             {
-                if (transaction.IsDeleted) continue;
+                if (transaction.IsDeleted || IsNeutral(transaction)) continue;
 
                 var rule = rules.FirstOrDefault(r => MatchesAllConditions(transaction, r.Conditions));
                 if (rule is not null && WouldChange(transaction, rule.Actions))
                     yield return (transaction, rule);
             }
         }
+
+        // Recategorizing a transfer, opening balance or adjustment would turn it into income or expense.
+        private static bool IsNeutral(Transaction t) => SystemCategoryCodes.IsNeutral(t.Category?.SystemCategoryCode);
 
         private static bool WouldChange(Transaction t, IEnumerable<TransactionRuleAction> actions)
             => actions.Any(a => a.ActionType switch
@@ -245,7 +249,7 @@ namespace MoneyTracker.Application.Services
                 if (!rules.Any()) return;
 
                 var transaction = await _transactionRepository.GetByIdAsync(transactionId);
-                if (transaction is null || transaction.IsDeleted) return;
+                if (transaction is null || transaction.IsDeleted || IsNeutral(transaction)) return;
 
                 bool modified = false;
                 foreach (var rule in rules)

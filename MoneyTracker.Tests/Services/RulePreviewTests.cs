@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Application.Services;
+using MoneyTracker.Domain.Const;
 using MoneyTracker.Domain.Entities;
 using MoneyTracker.Domain.Enums.Rules;
 using MoneyTracker.Domain.Interfaces;
@@ -44,6 +45,30 @@ namespace MoneyTracker.Tests.Services
             result.Success.Should().BeTrue();
             result.Data!.Count.Should().Be(1);
             result.Data.Sample.Should().ContainSingle(s => s.TransactionId == 1);
+            _transactions.Verify(x => x.UpdateAsync(It.IsAny<Transaction>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Rules_LeaveTransfersAndOpeningBalancesAlone()
+        {
+            var rule = new TransactionRule
+            {
+                Id = 1,
+                ApplyToHistorical = true,
+                Actions = [new TransactionRuleAction { ActionType = RuleActionType.SetCategory, CategoryId = 5 }]
+            };
+            Transaction Neutral(int id, string code) => new() { Id = id, Name = "t", CategoryId = 9, Category = new Category { SystemCategoryCode = code } };
+            var transfer = Neutral(1, SystemCategoryCodes.TransferOut);
+            var opening = Neutral(2, SystemCategoryCodes.InitialBalanceIncome);
+            _rules.Setup(x => x.GetByIdWithDetailsAsync(1)).ReturnsAsync(rule);
+            _rules.Setup(x => x.GetEnabledRulesAsync()).ReturnsAsync([rule]);
+            _transactions.Setup(x => x.GetAllAsync()).ReturnsAsync([transfer, opening]);
+            _transactions.Setup(x => x.GetByIdAsync(1)).ReturnsAsync(transfer);
+
+            var applied = await Service().ApplyRuleAsync(1);
+            await Service().ApplyRulesToNewTransactionAsync(1);
+
+            applied.Data.Should().Be(0);
             _transactions.Verify(x => x.UpdateAsync(It.IsAny<Transaction>()), Times.Never);
         }
 
