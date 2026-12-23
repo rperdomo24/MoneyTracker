@@ -2,7 +2,7 @@
 import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import { Bar, Card } from '@/components/ui'
 import { useLastMonthTrend, type DashboardWidgets } from '@/lib/api/dashboard'
-import { today } from '@/lib/dates'
+import { fdate, today } from '@/lib/dates'
 import { money } from '@/lib/money'
 import { systemName } from '@/lib/system-names'
 
@@ -11,7 +11,7 @@ const mask = (hide: boolean, v: string) => (hide ? '••••' : v)
 // Running total of the month's spending, from the API's per-day series.
 export function cumulative(points: DashboardWidgets['spendingTrend']) {
   let total = 0
-  return points.map(p => ({ label: p.label, total: (total += p.amount) }))
+  return points.map(p => ({ label: fdate(p.date.slice(0, 10)), total: (total += p.amount) }))
 }
 
 // How much more (or less) than last month had been spent by this same day of the month.
