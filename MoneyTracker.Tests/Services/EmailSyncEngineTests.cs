@@ -25,6 +25,7 @@ namespace MoneyTracker.Tests.Services
         private readonly Mock<ITextImportService> _textImportService = new();
         private readonly Mock<ITokenProtector> _protector = new();
         private readonly Mock<ITimeZoneService> _timeZoneService = new();
+        private readonly Mock<IFeatureService> _features = new();
         private readonly EmailSyncEngine _engine;
 
         private static readonly Guid TenantId = Guid.NewGuid();
@@ -43,7 +44,11 @@ namespace MoneyTracker.Tests.Services
                 _protector.Object,
                 _timeZoneService.Object,
                 Options.Create(new GmailSettings { MaxMessagesPerSync = 25 }),
-                NullLogger<EmailSyncEngine>.Instance);
+                NullLogger<EmailSyncEngine>.Instance,
+                _features.Object);
+
+            _features.Setup(f => f.TenantHasAsync(TenantId, AppFeatures.EmailImport))
+                .ReturnsAsync(OperationResult<bool>.Ok(true));
 
             _connectionRepo.Setup(r => r.GetActiveByTenantAsync(TenantId))
                 .ReturnsAsync(new GmailConnection { TenantId = TenantId, EncryptedRefreshToken = "enc" });
@@ -53,6 +58,18 @@ namespace MoneyTracker.Tests.Services
                 {
                     new() { TenantId = TenantId, SenderPattern = "bancocuscatlan.com", BankLabel = "Cuscatlan", SubjectExcludeKeywords = "inicio de sesion, codigo" }
                 });
+        }
+
+        [Fact]
+        public async Task SyncTenantAsync_WhenFeatureIsDisabled_DoesNotReadTheMailbox()
+        {
+            _features.Setup(f => f.TenantHasAsync(TenantId, AppFeatures.EmailImport))
+                .ReturnsAsync(OperationResult<bool>.Ok(false));
+
+            var found = await _engine.SyncTenantAsync(TenantId);
+
+            found.Should().Be(0);
+            _client.VerifyNoOtherCalls();
         }
 
         [Fact]

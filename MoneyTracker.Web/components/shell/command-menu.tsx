@@ -5,11 +5,12 @@ import { Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useAccounts } from '@/lib/api/queries'
 import { NAV } from '@/lib/nav'
-import { QUICK_ACTIONS, type QuickAction } from './quick-actions'
+import { useQuickActions, type QuickAction } from './quick-actions'
 
 const GROUP = '[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:text-mute'
 
 export function CommandMenu({ open, onOpenChange, go, run: runAction }: { open: boolean; onOpenChange: (o: boolean) => void; go: (href: string) => void; run: (a: QuickAction) => void }) {
+  const actions = useQuickActions()
   const accounts = (useAccounts().data ?? []).filter(a => !a.isHidden)
   const run = (f: () => void) => { onOpenChange(false); setTimeout(f, 10) }
   const Item = ({ value, onSelect, children }: { value: string; onSelect: () => void; children: ReactNode }) => (
@@ -29,7 +30,7 @@ export function CommandMenu({ open, onOpenChange, go, run: runAction }: { open: 
             <Command.List className="max-h-[56vh] overflow-y-auto p-2">
               <Command.Empty className="p-6 text-center text-mute">Sin resultados</Command.Empty>
               <Command.Group heading="Acciones" className={GROUP}>
-                {QUICK_ACTIONS.map(a => <Item key={a.key} value={a.label} onSelect={() => runAction(a)}><a.icon size={17} />{a.label}</Item>)}
+                {actions.map(a => <Item key={a.key} value={a.label} onSelect={() => runAction(a)}><a.icon size={17} />{a.label}</Item>)}
               </Command.Group>
               {accounts.length > 0 && (
                 <Command.Group heading="Cuentas" className={GROUP}>

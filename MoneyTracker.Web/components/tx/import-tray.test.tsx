@@ -6,6 +6,8 @@ import { ImportTray } from './import-tray'
 
 const { toast, openNew } = vi.hoisted(() => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }), openNew: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
+const profile = vi.hoisted(() => ({ features: ['email_import'] }))
+vi.mock('@/lib/api/use-profile', () => ({ useHasFeature: (f: string) => profile.features.includes(f) }))
 vi.mock('./tx-form-context', () => ({ useTxForm: () => ({ openNew }) }))
 
 const get = vi.fn()
@@ -28,6 +30,14 @@ const route = (conn: unknown, items: unknown = pending) =>
 beforeEach(() => { for (const m of [get, post, openNew, toast, toast.success, toast.error]) m.mockReset() })
 
 describe('ImportTray', () => {
+  it('stays out of the way without the feature', () => {
+    profile.features = []
+    const { container } = wrap()
+    expect(container).toBeEmptyDOMElement()
+    expect(get).not.toHaveBeenCalled()
+    profile.features = ['email_import']
+  })
+
   it('invites to connect Gmail when there is no connection', async () => {
     route(undefined)
     wrap()

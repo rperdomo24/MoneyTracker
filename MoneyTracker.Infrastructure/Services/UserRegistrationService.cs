@@ -15,18 +15,22 @@ namespace MoneyTracker.Infrastructure.Services
         private readonly IUserInvitationService _userInvitationService;
         private readonly IErrorLogService _errorLogService;
 
+        private readonly IFeatureService _featureService;
+
         public UserRegistrationService(
             UserManager<ApplicationUser> userManager,
             MoneyTrackerDbContext dbContext,
             ITenantBootstrapService tenantBootstrapService,
             IUserInvitationService userInvitationService,
-            IErrorLogService errorLogService)
+            IErrorLogService errorLogService,
+            IFeatureService featureService)
         {
             _userManager = userManager;
             _dbContext = dbContext;
             _tenantBootstrapService = tenantBootstrapService;
             _userInvitationService = userInvitationService;
             _errorLogService = errorLogService;
+            _featureService = featureService;
         }
 
         public async Task<OperationResult> RegisterPublicAsync(string displayName, string email, string password, CancellationToken cancellationToken = default)
@@ -62,6 +66,7 @@ namespace MoneyTracker.Infrastructure.Services
 
                 await _dbContext.SaveChangesAsync(cancellationToken);
                 await _tenantBootstrapService.SeedDefaultsAsync(tenantId, cancellationToken);
+                await _featureService.AssignBasicRoleAsync(user.Id);
                 return OperationResult.Ok();
             }
             catch (Exception ex)
@@ -106,6 +111,7 @@ namespace MoneyTracker.Infrastructure.Services
 
                 await _dbContext.SaveChangesAsync(cancellationToken);
                 await _tenantBootstrapService.SeedDefaultsAsync(tenantId, cancellationToken);
+                await _featureService.AssignBasicRoleAsync(user.Id);
 
                 var acceptResult = await _userInvitationService.MarkAcceptedAsync(invitation.InvitationId, cancellationToken);
                 if (!acceptResult.Success)

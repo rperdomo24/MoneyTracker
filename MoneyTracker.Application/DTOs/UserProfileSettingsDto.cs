@@ -7,5 +7,7 @@ namespace MoneyTracker.Application.DTOs
         public string TenantId { get; set; } = "-";
         public bool TwoFactorEnabled { get; set; }
         public string? AvatarDataUrl { get; set; }
+        public List<string> Features { get; set; } = [];
+        public bool CanManageFeatures { get; set; }
     }
 }

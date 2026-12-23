@@ -9,6 +9,8 @@ const ES: Record<string, string> = {
   'Too many requests. Try again in a minute.': 'Demasiadas solicitudes. Espera un minuto.',
   'This email already accepted an invitation.': 'Ese correo ya aceptó una invitación.',
   'You are not allowed to send invitations.': 'No tienes permiso para enviar invitaciones.',
+  'This feature is not enabled for your account.': 'Esta función no está activada en tu cuenta.',
+  'You are not allowed to manage features.': 'No tienes permiso para administrar funciones.',
   'The file is not a supported image.': 'El archivo no es una imagen compatible.',
   'The image is too large (200 KB at most).': 'La imagen es demasiado grande (máximo 200 KB).',
   'The text is too long (10,000 characters at most).': 'El texto es demasiado largo (máximo 10.000 caracteres).',

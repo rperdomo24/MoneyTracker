@@ -2,7 +2,7 @@
 import { Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { QUICK_ACTIONS } from '@/components/shell/quick-actions'
+import { useQuickActions } from '@/components/shell/quick-actions'
 import { useTxForm } from '@/components/tx/tx-form-context'
 import { useAccounts } from '@/lib/api/queries'
 import { useDashboardSummary } from '@/lib/api/dashboard'
@@ -16,6 +16,7 @@ export function Hero({ hide, setHide }: { hide: boolean; setHide: (v: boolean) =
   const router = useRouter()
   const { openNew, openSms } = useTxForm()
   const summary = useDashboardSummary()
+  const actions = useQuickActions()
   const accounts = useAccounts()
   const counted = accounts.data?.filter(a => a.includeInNetWorth).length
   return (
@@ -41,7 +42,7 @@ export function Hero({ hide, setHide }: { hide: boolean; setHide: (v: boolean) =
         )}
       </Async>
       <div className="grid grid-cols-4 gap-2 sm:flex sm:gap-3 mt-7">
-        {QUICK_ACTIONS.filter(a => HERO_ACTIONS.includes(a.key)).map(a => (
+        {actions.filter(a => HERO_ACTIONS.includes(a.key)).map(a => (
           <button key={a.key} type="button" onClick={() => a.run({ go: router.push, openForm: openNew, openSms })} className="flex flex-col sm:flex-row items-center gap-2 sm:h-11 sm:px-4 sm:rounded-2xl sm:bg-white/10 sm:hover:bg-white/15 text-[12px] sm:text-[14px] font-semibold">
             <span className="grid place-items-center w-12 h-12 sm:w-auto sm:h-auto rounded-full bg-white/12 sm:bg-transparent"><a.icon size={20} /></span>{a.label}
           </button>

@@ -2,6 +2,8 @@
 {
     public static class OperationMessages
     {
+        public const string FeatureNotEnabled = "This feature is not enabled for your account.";
+        public const string FeatureAdminOnly = "You are not allowed to manage features.";
         public const string Created = "The record was created successfully.";
         public const string Updated = "The record was updated successfully.";
         public const string Deleted = "The record was deleted successfully.";

@@ -7,6 +7,8 @@ import { Integraciones } from './integrations'
 const toastSuccess = vi.fn()
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: (...a: unknown[]) => toastSuccess(...a), error: vi.fn() }) }))
 const openNew = vi.fn()
+const profile = vi.hoisted(() => ({ features: ['email_import'] }))
+vi.mock('@/lib/api/use-profile', () => ({ useProfile: () => ({ data: profile, isPending: false, isError: false }) }))
 vi.mock('@/components/tx/tx-form-context', () => ({ useTxForm: () => ({ openNew }) }))
 
 const get = vi.fn()
@@ -35,6 +37,15 @@ beforeEach(() => {
 })
 
 describe('Integraciones', () => {
+  it('only lets someone without the feature disconnect', async () => {
+    profile.features = []
+    route(connection)
+    wrap()
+    expect(await screen.findByRole('button', { name: 'Desconectar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Revisar ahora' })).not.toBeInTheDocument()
+    profile.features = ['email_import']
+  })
+
   it('offers to connect when there is no connection (empty body)', async () => {
     route(undefined)
     wrap()

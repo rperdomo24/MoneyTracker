@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MoneyTracker.Application.Common;
 using MoneyTracker.Application.Constants.Configuration;
 using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Application.Mappers.Gmail;
@@ -27,6 +28,7 @@ namespace MoneyTracker.Infrastructure.Integrations.Gmail
         private readonly ITimeZoneService _timeZoneService;
         private readonly GmailSettings _settings;
         private readonly ILogger<EmailSyncEngine> _logger;
+        private readonly IFeatureService _features;
 
         private static readonly JsonSerializerOptions _jsonOptions = new()
         {
@@ -42,7 +44,8 @@ namespace MoneyTracker.Infrastructure.Integrations.Gmail
             ITokenProtector protector,
             ITimeZoneService timeZoneService,
             IOptions<GmailSettings> settings,
-            ILogger<EmailSyncEngine> logger)
+            ILogger<EmailSyncEngine> logger,
+            IFeatureService features)
         {
             _connectionRepo = connectionRepo;
             _ruleRepo = ruleRepo;
@@ -53,10 +56,14 @@ namespace MoneyTracker.Infrastructure.Integrations.Gmail
             _timeZoneService = timeZoneService;
             _settings = settings.Value;
             _logger = logger;
+            _features = features;
         }
 
         public async Task<int> SyncTenantAsync(Guid tenantId)
         {
+            // Scheduled jobs skip the API filter, so the grant is checked here too.
+            if (!(await _features.TenantHasAsync(tenantId, AppFeatures.EmailImport)).Data) return 0;
+
             var connection = await _connectionRepo.GetActiveByTenantAsync(tenantId);
             if (connection is null) return 0;
 
