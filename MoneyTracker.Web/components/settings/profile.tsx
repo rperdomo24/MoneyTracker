@@ -1,6 +1,6 @@
 'use client'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Async, Btn, Card, Err, Field, Input, Seg, Switch, UserAvatar } from '@/components/ui'
 import { useTheme } from '@/components/theme/use-theme'
@@ -108,6 +108,15 @@ function ThemeCard() {
   )
 }
 
+// Two numbers on purpose: if they differ, one side has not been deployed.
+function Versions() {
+  const [api, setApi] = useState('…')
+  useEffect(() => {
+    fetch('/api/mt/api/v1/version').then(r => (r.ok ? r.json() : null)).then(v => setApi(v?.version ?? 'anterior'), () => setApi('—'))
+  }, [])
+  return <p className="text-mute text-[12px]">Web {process.env.NEXT_PUBLIC_APP_VERSION} · API {api}</p>
+}
+
 export function Perfil() {
   const query = useProfile()
   return (
@@ -115,6 +124,7 @@ export function Perfil() {
       <Async query={query}>{p => <><NameCard profile={p} /><SecurityCard profile={p} /></>}</Async>
       <PasswordCard />
       <ThemeCard />
+      <Versions />
     </div>
   )
 }

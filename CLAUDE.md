@@ -36,6 +36,12 @@ dotnet ef database update --project MoneyTracker.Infrastructure --startup-projec
 
 ---
 
+## Version
+
+One number for Api and Web: `<Version>` in `Directory.Build.props` and `version` in `MoneyTracker.Web/package.json`. `.githooks/pre-commit` bumps the patch on every commit; enable it once per clone with `git config core.hooksPath .githooks`. Do not edit the two by hand except to raise major/minor (both together). The version does not deploy anything.
+
+---
+
 ## Architecture layers
 
 **Strict dependency rule**: UI → ApiClient → (HTTP) → Api → Application → Domain ← Infrastructure. The UI project references only Application and ApiClient: it must not reference `MoneyTracker.Infrastructure`, EF Core, Identity, Hangfire or hold database/SMTP/AI credentials.

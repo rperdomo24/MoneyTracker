@@ -303,6 +303,10 @@ if (app.Environment.IsDevelopment()) app.MapOpenApi().AllowAnonymous(); // /open
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapAuthEndpoints();
 app.MapPublicAuthEndpoints();
+// Signed-in users only: the version is not something to hand to anonymous scanners.
+var apiVersion = typeof(Program).Assembly.GetName().Version?.ToString(3);
+app.MapGet("/api/v1/version", () => Results.Ok(new { version = apiVersion })).RequireAuthorization();
+
 app.MapAccountEndpoints();
 app.MapCategoryEndpoints();
 app.MapMerchantEndpoints();
