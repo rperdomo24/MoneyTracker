@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
 // Route guard: pages need a session cookie; the auth/public pages do not. Real validation happens in the API.
-const PUBLIC = ['/login', '/register', '/forgot-password', '/reset-password', '/confirm-email', '/invite', '/integrations/gmail/callback', '/ui-kit']
+const PUBLIC = ['/login', '/register', '/forgot-password', '/reset-password', '/confirm-email', '/invite', '/integrations/gmail/callback', '/privacidad', '/ui-kit']
 
 export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl
