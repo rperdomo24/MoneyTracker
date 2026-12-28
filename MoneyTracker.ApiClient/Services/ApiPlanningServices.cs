@@ -3,6 +3,11 @@ using static MoneyTracker.ApiClient.ApiHttpClient;
 
 namespace MoneyTracker.ApiClient.Services;
 
+public class ApiBudgetProposalService(ApiHttpClient api) : IBudgetProposalService
+{
+    public Task<OperationResult<BudgetProposalDto>> GetAsync() => api.GetAsync<BudgetProposalDto>("budgets/proposal");
+}
+
 public class ApiBudgetService(ApiHttpClient api) : IBudgetService
 {
     public Task<OperationResult<BudgetDto>> GetByIdAsync(int id) => api.GetAsync<BudgetDto>($"budgets/{id}");

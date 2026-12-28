@@ -163,6 +163,7 @@ services.AddScoped<IAccountService, AccountService>();
 services.AddScoped<IUserInvitationService, UserInvitationService>();
 services.AddScoped<IDashboardService, DashboardService>();
 services.AddScoped<IBudgetService, BudgetService>();
+services.AddScoped<IBudgetProposalService, BudgetProposalService>();
 services.AddScoped<ICardBenefitService, CardBenefitService>();
 services.AddScoped<IMerchantService, MerchantService>();
 services.AddScoped<ITransactionRuleService, TransactionRuleService>();

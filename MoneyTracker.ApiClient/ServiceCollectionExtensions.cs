@@ -25,6 +25,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITransactionAttachmentService, ApiTransactionAttachmentService>();
         services.AddScoped<ITransactionRuleService, ApiTransactionRuleService>();
         services.AddScoped<IBudgetService, ApiBudgetService>();
+        services.AddScoped<IBudgetProposalService, ApiBudgetProposalService>();
         services.AddScoped<IRecurringTransactionService, ApiRecurringTransactionService>();
         services.AddScoped<ICalendarService, ApiCalendarService>();
         services.AddScoped<ICalendarReminderService, ApiCalendarReminderService>();
