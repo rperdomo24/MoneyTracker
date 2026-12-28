@@ -79,7 +79,7 @@ describe('Calendario', () => {
   })
 
   it('validates and shows the API message when saving fails', async () => {
-    post.mockReturnValue(fail('Algo falló en el servidor'))
+    post.mockImplementation((path: string) => (path.endsWith('search') ? ok({ transactions: [] }) : fail('Algo falló en el servidor')))
     wrap()
     await userEvent.click(await screen.findByRole('button', { name: /Recordatorio$/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
