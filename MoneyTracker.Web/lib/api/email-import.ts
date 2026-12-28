@@ -10,6 +10,7 @@ export type EmailItem = { id: number; from: string; subject: string | null; rece
 export type EmailSuggestion = {
   type: 'Income' | 'Expense' | 'Transfer' | string; amount: number; dateLocal: string; merchant: string; description: string
   suggestedAccountId: number | null; suggestedCategoryId: number | null; provider: string
+  suggestedDestinationAccountId?: number | null; accountHint?: string; destinationAccountHint?: string; confidence?: number
 }
 export type EmailReview = { emailImportItemId: number; items: EmailSuggestion[] }
 

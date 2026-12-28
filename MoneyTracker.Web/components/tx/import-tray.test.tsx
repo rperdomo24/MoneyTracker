@@ -21,11 +21,11 @@ const res = async (body: unknown) => {
   return { response, data: body }
 }
 const connection = { id: 1, email: 'yo@correo.com', lastSyncAtUtc: null, autoSyncEnabled: true, syncIntervalMinutes: 30 }
-const pending = [{ id: 5, from: 'avisos@banco.com', subject: 'Compra aprobada', receivedAtUtc: '2026-12-20T14:00:00Z', bodyText: '', amount: 12.5, provider: 'BAC' }]
+const pending = [{ id: 5, from: 'avisos@banco.com', subject: 'Compra aprobada', receivedAtUtc: '2026-12-20T14:00:00Z', bodyText: 'Compra en Super por $12.50', amount: 12.5, provider: 'BAC' }]
 
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ImportTray /></QueryClientProvider>)
 const route = (conn: unknown, items: unknown = pending) =>
-  get.mockImplementation((path: string) => (path.endsWith('/connection') ? res(conn) : path.endsWith('/pending') ? res(items) : res({})))
+  get.mockImplementation((path: string) => (path.endsWith('/connection') ? res(conn) : path.endsWith('/pending') ? res(items) : path.endsWith('/accounts') ? res([]) : res({})))
 
 beforeEach(() => { for (const m of [get, post, openNew, toast, toast.success, toast.error]) m.mockReset() })
 
@@ -70,9 +70,20 @@ describe('ImportTray', () => {
     await waitFor(() => expect(openNew).toHaveBeenCalled())
     const [type, , preset] = openNew.mock.calls[0]!
     expect(type).toBe('expense')
+    expect(preset.askAccount).toBe(true)
     expect(preset.prefill).toMatchObject({ amount: '12.5', merchant: 'Super', date: '2026-12-20', accountId: '2', categoryId: '4' })
     preset.onSaved()
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/email-import/items/{id}/imported', { params: { path: { id: 5 } } }))
+  })
+
+  it('opens an email to show what was read and its text', async () => {
+    route(connection)
+    post.mockImplementation(() => res([{ emailImportItemId: 5, items: [{ type: 'Transfer', amount: 500, dateLocal: '2026-12-24T10:00:00', merchant: '', description: 'A cuenta de ahorro', suggestedAccountId: null, suggestedDestinationAccountId: null, accountHint: '', destinationAccountHint: '0574', confidence: 0.9, suggestedCategoryId: null, provider: 'MultiMoney' }] }]))
+    wrap()
+    await userEvent.click(await screen.findByRole('button', { name: /Compra aprobada/ }))
+    expect(await screen.findByText('Sin identificar (termina en 0574)')).toBeInTheDocument()
+    expect(screen.getByText('90 %')).toBeInTheDocument()
+    expect(screen.getByText('Compra en Super por $12.50')).toBeInTheDocument()
   })
 
   it('dismisses an email', async () => {

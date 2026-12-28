@@ -16,6 +16,9 @@ describe('prefillFromSuggestion', () => {
     expect(r.prefill).not.toHaveProperty('accountId')
     expect(r.prefill).not.toHaveProperty('categoryId')
   })
+  it('fills both ends of a transfer', () => {
+    expect(prefillFromSuggestion({ ...base, type: 'Transfer', suggestedDestinationAccountId: 7 }).prefill).toMatchObject({ accountId: '3', toAccountId: '7' })
+  })
   it('never prefills a category on a transfer', () => {
     expect(prefillFromSuggestion({ ...base, type: 'TransferCandidate' }).prefill).not.toHaveProperty('categoryId')
   })

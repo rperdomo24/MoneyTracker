@@ -11,6 +11,7 @@ import { useHasFeature } from '@/lib/api/use-profile'
 import { fdate } from '@/lib/dates'
 import { prefillFromSuggestion } from '@/lib/email-import'
 import { money } from '@/lib/money'
+import { EmailDetail } from './email-detail'
 import { useTxForm } from './tx-form-context'
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
@@ -19,6 +20,7 @@ function Tray({ items }: { items: EmailItem[] }) {
   const qc = useQueryClient()
   const { openNew } = useTxForm()
   const [busy, setBusy] = useState<number | null>(null)
+  const [open, setOpen] = useState<number | null>(null)
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: emailKeys.pending }), qc.invalidateQueries({ queryKey: keys.notifications })])
 
   async function dismiss(i: EmailItem) {
@@ -32,7 +34,7 @@ function Tray({ items }: { items: EmailItem[] }) {
       const s = (await reviewSuggestions([i.id]))[0]?.items[0]
       if (!s) { toast.error('No se pudo leer un movimiento en este correo.'); return }
       const p = prefillFromSuggestion(s)
-      openNew(p.type, undefined, { prefill: p.prefill, amount: p.prefill.amount, onSaved: () => void markEmailImported(i.id).then(refresh).catch(e => toast.error(message(e, 'No se pudo marcar el correo.'))) })
+      openNew(p.type, undefined, { prefill: p.prefill, amount: p.prefill.amount, askAccount: true, onSaved: () => void markEmailImported(i.id).then(refresh).catch(e => toast.error(message(e, 'No se pudo marcar el correo.'))) })
     } catch (e) {
       toast.error(message(e, 'No se pudo preparar el movimiento.'))
     } finally {
@@ -48,13 +50,16 @@ function Tray({ items }: { items: EmailItem[] }) {
       </div>
       <ul className="flex flex-col gap-2">
         {items.map(i => (
-          <li key={i.id} className="flex items-center gap-3 p-3 rounded-2xl bg-soft/60">
-            <div className="flex-1 min-w-0">
+          <li key={i.id} className="p-3 rounded-2xl bg-soft/60">
+            <div className="flex items-center gap-3">
+            <button type="button" className="flex-1 min-w-0 text-left" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}>
               <div className="flex items-baseline justify-between gap-2"><span className="font-semibold text-[14px] truncate">{i.subject || i.from}</span>{i.amount != null && <span className="num font-bold shrink-0">−{money(Math.abs(i.amount))}</span>}</div>
-              <div className="text-mute text-[12px] truncate">{[i.provider || i.from, fdate(i.receivedAtUtc.slice(0, 10))].join(' · ')}</div>
-            </div>
+              <div className="text-mute text-[12px] truncate">{[i.provider || i.from, fdate(i.receivedAtUtc.slice(0, 10))].join(' · ')} · {open === i.id ? 'Ocultar' : 'Ver detalle'}</div>
+            </button>
             <IconBtn label="Descartar" disabled={busy === i.id} onClick={() => void dismiss(i)}><X size={17} className="text-mute" /></IconBtn>
             <IconBtn label="Importar" disabled={busy === i.id} onClick={() => void importIt(i)} className="bg-brand text-white hover:bg-brand2"><Check size={18} /></IconBtn>
+            </div>
+            {open === i.id && <EmailDetail email={i} />}
           </li>
         ))}
       </ul>

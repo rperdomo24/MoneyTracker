@@ -1,10 +1,13 @@
 using Microsoft.Extensions.Logging;
 using MoneyTracker.Application.Common;
+using MoneyTracker.Application.Common.TextImport;
 using MoneyTracker.Application.DTOs.Gmail;
+using MoneyTracker.Application.DTOs.TextImport;
 using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Application.Mappers.Gmail;
 using MoneyTracker.Domain.Entities;
 using MoneyTracker.Domain.Enums;
+using MoneyTracker.Domain.Enums.Transaction;
 using MoneyTracker.Domain.Interfaces;
 
 namespace MoneyTracker.Application.Services
@@ -20,6 +23,7 @@ namespace MoneyTracker.Application.Services
         private readonly ITenantContext _tenantContext;
         private readonly ITokenProtector _protector;
         private readonly ITextImportService _textImportService;
+        private readonly IAccountRepository _accountRepo;
         private readonly ILogger<EmailImportService> _logger;
 
         public EmailImportService(
@@ -32,6 +36,7 @@ namespace MoneyTracker.Application.Services
             ITenantContext tenantContext,
             ITokenProtector protector,
             ITextImportService textImportService,
+            IAccountRepository accountRepo,
             ILogger<EmailImportService> logger)
         {
             _connectionRepo = connectionRepo;
@@ -43,6 +48,7 @@ namespace MoneyTracker.Application.Services
             _tenantContext = tenantContext;
             _protector = protector;
             _textImportService = textImportService;
+            _accountRepo = accountRepo;
             _logger = logger;
         }
 
@@ -295,6 +301,7 @@ namespace MoneyTracker.Application.Services
                 if (suggestions.Count == 0)
                     return OperationResult<List<EmailReviewSuggestionDto>>.Fail("Could not prepare any of the selected emails for review.");
 
+                await SuggestAccountsAsync(suggestions, items);
                 return OperationResult<List<EmailReviewSuggestionDto>>.Ok(suggestions);
             }
             catch (Exception ex)
@@ -302,6 +309,37 @@ namespace MoneyTracker.Application.Services
                 _logger.LogError(ex, "Error preparing email review batch");
                 return OperationResult<List<EmailReviewSuggestionDto>>.Fail(OperationMessages.UnexpectedError);
             }
+        }
+
+        // Done at review time, not at sync, so renaming an account or editing a rule also fixes pending emails.
+        private async Task SuggestAccountsAsync(List<EmailReviewSuggestionDto> suggestions, List<EmailImportItem> items)
+        {
+            var accounts = (await _accountRepo.GetAllAsync()).Where(a => !a.IsHidden).ToList();
+            var rules = (await _ruleRepo.GetAllAsync()).Where(r => r.IsActive).ToList();
+
+            foreach (var review in suggestions)
+            {
+                var email = items.First(i => i.Id == review.EmailImportItemId);
+                var ruleAccount = rules.FirstOrDefault(r => r.SenderPattern.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Any(p => email.From.Contains(p, StringComparison.OrdinalIgnoreCase)))?.DefaultAccountId;
+
+                foreach (var item in review.Items)
+                    SuggestAccounts(item, email, ruleAccount, accounts);
+            }
+        }
+
+        private static void SuggestAccounts(ParsedTransactionSuggestionDto item, EmailImportItem email, int? ruleAccountId, List<Account> accounts)
+        {
+            var isTransfer = item.Type == TransactionTypeEnum.Transfer;
+            var destination = isTransfer ? AccountHintMatcher.ByHint(item.DestinationAccountHint, accounts) : null;
+            var others = accounts.Where(a => a.Id != destination).ToList();
+
+            var source = AccountHintMatcher.ByHint(item.AccountHint, others)
+                ?? AccountHintMatcher.InText($"{email.Subject}\n{email.BodyText}", others)
+                ?? others.FirstOrDefault(a => a.Id == ruleAccountId)?.Id;
+
+            item.SuggestedAccountId = source;
+            item.SuggestedDestinationAccountId = destination;
         }
 
         public async Task<OperationResult> MarkImportedAsync(int itemId)

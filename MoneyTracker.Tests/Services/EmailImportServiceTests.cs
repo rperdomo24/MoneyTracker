@@ -23,6 +23,7 @@ namespace MoneyTracker.Tests.Services
         private readonly Mock<ITenantContext> _tenantContext = new();
         private readonly Mock<ITokenProtector> _protector = new();
         private readonly Mock<ITextImportService> _textImportService = new();
+        private readonly Mock<IAccountRepository> _accountRepo = new();
         private readonly EmailImportService _service;
 
         private static readonly Guid TenantId = Guid.NewGuid();
@@ -30,6 +31,9 @@ namespace MoneyTracker.Tests.Services
         public EmailImportServiceTests()
         {
             _tenantContext.Setup(t => t.TenantId).Returns(TenantId);
+
+            _accountRepo.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Account>());
+            _ruleRepo.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<EmailImportRule>());
 
             _service = new EmailImportService(
                 _connectionRepo.Object,
@@ -41,6 +45,7 @@ namespace MoneyTracker.Tests.Services
                 _tenantContext.Object,
                 _protector.Object,
                 _textImportService.Object,
+                _accountRepo.Object,
                 NullLogger<EmailImportService>.Instance);
         }
 
@@ -249,6 +254,43 @@ namespace MoneyTracker.Tests.Services
         private const string ValidParsedJson = """
             {"items":[{"type":1,"amount":10.50,"currency":"USD","dateLocal":"2026-05-23T12:13:00","merchant":"Store","description":"desc","provider":"BANK","accountHint":"1234","confidence":0.9,"warnings":[]}]}
             """;
+
+        [Theory]
+        // Both ends identified by the hints.
+        [InlineData("1048", "0574", "", null, 1, 2)]
+        // No hint: the only account whose digits are in the body.
+        [InlineData("", "", "Cargo a la cuenta XXXX1048 el 2026", null, 1, null)]
+        // Nothing to go on: the bank rule's default account.
+        [InlineData("", "", "Transferencia aplicada", 2, 2, null)]
+        // Two accounts in the text and no rule: left for the user.
+        [InlineData("", "", "De 1048 a 0574", null, null, null)]
+        public async Task GetReviewSuggestionsAsync_SuggestsAccounts(string hint, string destinationHint, string body, int? ruleAccount, int? source, int? destination)
+        {
+            _accountRepo.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Account>
+            {
+                new() { Id = 1, Name = "CUENTA - BAC - 1048" },
+                new() { Id = 2, Name = "CUENTA - CUSCA - 0574" },
+                new() { Id = 3, Name = "EMMA - 1111" },
+            });
+            _ruleRepo.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<EmailImportRule>
+            {
+                new() { SenderPattern = "bank.com", IsActive = true, DefaultAccountId = ruleAccount },
+            });
+            _itemRepo.Setup(r => r.GetPendingAsync()).ReturnsAsync(new List<EmailImportItem>
+            {
+                new()
+                {
+                    Id = 1, TenantId = TenantId, From = "alerts@bank.com", BodyText = body, Status = EmailImportStatus.Pending,
+                    ParsedJson = $"{{\"items\":[{{\"type\":2,\"amount\":500,\"accountHint\":\"{hint}\",\"destinationAccountHint\":\"{destinationHint}\"}}]}}"
+                }
+            });
+
+            var result = await _service.GetReviewSuggestionsAsync(new[] { 1 });
+
+            var item = result.Data![0].Items.Single();
+            item.SuggestedAccountId.Should().Be(source);
+            item.SuggestedDestinationAccountId.Should().Be(destination);
+        }
 
         [Fact]
         public async Task GetReviewSuggestionsAsync_WhenNoIdsGiven_ReturnsFail()

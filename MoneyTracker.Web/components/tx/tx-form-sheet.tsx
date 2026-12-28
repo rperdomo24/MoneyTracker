@@ -24,7 +24,7 @@ import { useDirtyClose } from './use-dirty-close'
 import { useTxActions } from './use-tx-actions'
 
 // `prefill` fills fields of a new movement (e.g. from an imported email); `onSaved` runs once it has been created.
-export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number; toAccountId?: number; amount?: string; prefill?: Partial<FormState>; recurring?: { id: number; nextDate: string }; onSaved?: () => void }
+export type FormRequest = { type?: TxType; tx?: Transaction; accountId?: number; toAccountId?: number; amount?: string; prefill?: Partial<FormState>; recurring?: { id: number; nextDate: string }; onSaved?: () => void; askAccount?: boolean }
 
 const LAST_ACCOUNT = 'mt:lastAccount'
 const lastAccount = () => { try { return localStorage.getItem(LAST_ACCOUNT) ?? '' } catch { return '' } }
@@ -68,7 +68,7 @@ export function TxFormSheet({ request, close }: { request: FormRequest; close: (
   // Defaults are derived while rendering, so they still apply if accounts finish loading after the form opened.
   const eff: FormState = {
     ...state,
-    accountId: state.accountId || (editing ? '' : visibleAccounts.find(a => String(a.id) === lastAccount())?.id?.toString() ?? visibleAccounts[0]?.id?.toString() ?? ''),
+    accountId: state.accountId || (editing || request.askAccount ? '' : visibleAccounts.find(a => String(a.id) === lastAccount())?.id?.toString() ?? visibleAccounts[0]?.id?.toString() ?? ''),
     toAccountId: state.toAccountId || (editingKind === 'transfer' ? String(pair.data?.pairedTransaction?.accountId ?? '') : ''),
   }
   // For a transfer, the edited row may be either leg: show origin -> destination regardless.

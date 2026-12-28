@@ -19,6 +19,7 @@ namespace MoneyTracker.Application.DTOs.TextImport
         public string DestinationAccountHint { get; set; } = string.Empty; // transfers: last4 of the receiving account, if visible
 
         public int? SuggestedAccountId { get; set; }
+        public int? SuggestedDestinationAccountId { get; set; } // transfers only
         public int? SuggestedCategoryId { get; set; }
 
         public decimal Confidence { get; set; } // 0..1
