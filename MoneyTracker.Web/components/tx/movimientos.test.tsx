@@ -63,6 +63,17 @@ describe('Movimientos', () => {
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
   })
 
+  it('paints 50 rows at a time, in whole days, and the rest on demand', async () => {
+    const row = (id: number) => ({ id, name: `Gasto ${id}`, date: `2026-12-${id <= 30 ? 20 : id <= 60 ? 19 : 18}T13:00:00`, amount: -1, category: { name: 'Comida', type: 'Expense' }, transactionType: 'Expense' })
+    search.mockReturnValue(ok({ transactions: Array.from({ length: 70 }, (_, i) => row(i + 1)) }))
+    wrap()
+    const more = await screen.findByRole('button', { name: 'Ver más (10)' })
+    expect(screen.getAllByRole('button', { name: /Gasto \d/ })).toHaveLength(60)
+    await userEvent.click(more)
+    expect(screen.getAllByRole('button', { name: /Gasto \d/ })).toHaveLength(70)
+    expect(screen.queryByRole('button', { name: /Ver más/ })).not.toBeInTheDocument()
+  })
+
   describe('select several', () => {
     const exp = (id: number, name: string) => ({ id, name, date: '2026-12-20T13:00:00', amount: -5, category: { name: 'Comida', type: 'Expense' }, transactionType: 'Expense' })
     const leg = (id: number, pair: number, amount: number) => ({ id, name: 'Traspaso', date: '2026-12-20T13:00:00', amount, transferPairId: pair, category: { name: 'Transfer', type: 'Transfer' }, transactionType: 'Transfer' })

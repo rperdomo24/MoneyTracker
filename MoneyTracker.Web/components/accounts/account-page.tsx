@@ -1,9 +1,9 @@
 'use client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeftRight, ChevronRight, Plus } from 'lucide-react'
+import { ArrowLeftRight, Plus, Settings2 } from 'lucide-react'
 import { useState } from 'react'
-import { Btn, Card, Switch } from '@/components/ui'
+import { Btn, Card, Sheet, Switch } from '@/components/ui'
 import { nextPayment, typeName } from '@/lib/accounts'
 import { ACCOUNT_ICONS, FALLBACK_ACCOUNT_ICON } from '@/lib/api/icons'
 import { useAccounts } from '@/lib/api/queries'
@@ -59,7 +59,7 @@ export function AccountPage({ id }: { id: number }) {
   const { data, isPending, isError, error, refetch } = useAccounts()
   const { openNew } = useTxForm()
   const netWorth = useNetWorthToggle()
-  const [sheet, setSheet] = useState<'edit' | 'adjust' | 'delete' | null>(null)
+  const [sheet, setSheet] = useState<'settings' | 'edit' | 'adjust' | 'delete' | null>(null)
   const router = useRouter()
   if (isPending) return <p className="text-mute text-center py-12" role="status">Cargando…</p>
   if (isError) return <Card className="p-6 text-center"><p role="alert" className="text-neg font-semibold mb-3">{error.message}</p><Btn onClick={() => void refetch()}>Reintentar</Btn></Card>
@@ -97,6 +97,7 @@ export function AccountPage({ id }: { id: number }) {
         {credit && <Btn v="primary" className="num" disabled={!debt} onClick={() => openNew('transfer', undefined, { toAccountId: id, amount: debt.toFixed(2) })}>Pagar {money(debt)}</Btn>}
         <Btn onClick={() => openNew('expense', id)}><Plus size={17} />Movimiento</Btn>
         <Btn onClick={() => openNew('transfer', id)}><ArrowLeftRight size={17} />Transferir</Btn>
+        <Btn onClick={() => setSheet('settings')}><Settings2 size={17} />Ajustes</Btn>
         <div className="flex items-center gap-2 ml-auto">
           <span className="text-[14px] font-semibold">Contar en el balance</span>
           <Switch checked={!!a.includeInNetWorth} disabled={netWorth.busy} onChange={() => void netWorth.toggle(a)} label="Contar en el balance global" />
@@ -108,17 +109,18 @@ export function AccountPage({ id }: { id: number }) {
         <Movimientos accountId={id} />
       </section>
 
-      <details className="group">
-        <summary className="cursor-pointer list-none flex items-center gap-2 font-bold text-[17px]"><ChevronRight size={18} className="transition group-open:rotate-90" aria-hidden="true" />Ajustes de la cuenta</summary>
-        <Card className="p-4 mt-4 max-w-xl flex flex-col gap-3">
-          <p className="font-semibold text-[14px]">¿No cuadra con el banco?</p>
-          <div className="flex flex-wrap gap-2">
-            <Btn size="sm" onClick={() => setSheet('adjust')}>Ajustar saldo</Btn>
-            <Btn size="sm" onClick={() => setSheet('edit')}>Configurar cuenta</Btn>
+      {sheet === 'settings' && (
+        <Sheet open onOpenChange={o => { if (!o) setSheet(null) }} title="Ajustes de la cuenta">
+          <div className="flex flex-col gap-3">
+            <p className="font-semibold text-[14px]">¿No cuadra con el banco?</p>
+            <div className="flex flex-wrap gap-2">
+              <Btn size="sm" onClick={() => setSheet('adjust')}>Ajustar saldo</Btn>
+              <Btn size="sm" onClick={() => setSheet('edit')}>Configurar cuenta</Btn>
+            </div>
+            <div className="pt-3 border-t border-line"><Btn size="sm" v="danger" onClick={() => setSheet('delete')}>Eliminar cuenta</Btn></div>
           </div>
-          <div className="pt-3 border-t border-line"><Btn size="sm" v="danger" onClick={() => setSheet('delete')}>Eliminar cuenta</Btn></div>
-        </Card>
-      </details>
+        </Sheet>
+      )}
       {sheet === 'adjust' && <AdjustBalanceSheet account={a} close={() => setSheet(null)} />}
       {sheet === 'delete' && <DeleteAccountSheet account={a} close={() => setSheet(null)} onDeleted={() => router.replace('/cuentas')} />}
       {sheet === 'edit' && <AccountFormSheet account={a} close={() => setSheet(null)} />}

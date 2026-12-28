@@ -16,6 +16,8 @@ import { useTxForm } from './tx-form-context'
 import { useTxActions } from './use-tx-actions'
 import { TxRows } from './tx-rows'
 
+const PAGE = 50
+
 // accountId pins the list to one account (account page): the account filter is then hidden and kept out of the URL.
 export function Movimientos({ accountId }: { accountId?: number } = {}) {
   const router = useRouter()
@@ -62,6 +64,10 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
   const categories = useCategories()
   const txs = useTransactions(useMemo(() => toApiFilter(filters), [filters]))
   const s = txs.data
+  // How many rows are painted; a different filter starts again from the first page.
+  const listKey = JSON.stringify(toApiFilter(filters))
+  const [page, setPage] = useState({ key: listKey, n: PAGE })
+  const limit = page.key === listKey ? page.n : PAGE
   // Each filter's counts follow the *other* filters: ask the same list with that one cleared (same key as above when it is already empty).
   const catList = useTransactions(useMemo(() => toApiFilter({ ...filters, cat: [] }), [filters]))
   const accList = useTransactions(useMemo(() => toApiFilter({ ...filters, acc: [] }), [filters]))
@@ -108,7 +114,7 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
               <Btn size="sm" v="ghost" onClick={() => setPicked(new Map())}>Seleccionar</Btn>
             </div>
           )}
-          <TxRows txs={s.transactions} onOpen={openDetail} selection={picked ? { ids: new Set(picked.keys()), toggle } : undefined} />
+          <TxRows txs={s.transactions} limit={limit} onMore={() => setPage({ key: listKey, n: limit + PAGE })} onOpen={openDetail} selection={picked ? { ids: new Set(picked.keys()), toggle } : undefined} />
         </div>
       ) : (
         <Card className="p-10 text-center">

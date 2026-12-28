@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { Amount } from '@/components/ui'
+import { Amount, Btn } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import { fdate, rel, today } from '@/lib/dates'
 import { systemName } from '@/lib/system-names'
@@ -29,11 +29,16 @@ const subtitle = (t: Transaction, byId: ReadonlyMap<number, Transaction>): strin
   return [systemName(t.category?.name ?? ''), t.account?.name, txTime(t) === '00:00' ? '' : txTime(t)].filter(Boolean).join(' · ')
 }
 
-export function TxRows({ txs, onOpen, selection }: { txs: Transaction[]; onOpen?: (t: Transaction) => void; selection?: Selection }) {
+// `limit` paints whole days until at least that many rows, so day totals and transfer pairs stay complete.
+export function TxRows({ txs, onOpen, selection, limit = Infinity, onMore }: { txs: Transaction[]; onOpen?: (t: Transaction) => void; selection?: Selection; limit?: number; onMore?: () => void }) {
   const byId = new Map(txs.map(t => [t.id!, t] as const))
+  const days = groupByDay(collapseTransfers(txs))
+  let end = 0
+  for (let rows = 0; end < days.length && rows < limit; end++) rows += days[end]!.items.length
+  const hidden = days.slice(end).reduce((n, g) => n + g.items.length, 0)
   return (
     <div className="space-y-5">
-      {groupByDay(collapseTransfers(txs)).map(g => (
+      {days.slice(0, end).map(g => (
         <section key={g.day} aria-label={dayLabel(g.day)}>
           <div className="flex justify-between gap-3 mb-2 px-1 text-[13px] font-bold text-mute">
             <h3 suppressHydrationWarning>{dayLabel(g.day)}</h3>
@@ -62,6 +67,7 @@ export function TxRows({ txs, onOpen, selection }: { txs: Transaction[]; onOpen?
           </div>
         </section>
       ))}
+      {hidden > 0 && <div className="flex justify-center"><Btn onClick={onMore}>Ver más ({hidden})</Btn></div>}
     </div>
   )
 }
