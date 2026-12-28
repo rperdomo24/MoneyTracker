@@ -388,7 +388,7 @@ namespace MoneyTracker.Application.Services
                     {
                         new { role = "user", parts = new[] { new { text = prompt } } }
                     },
-                    generationConfig = new { maxOutputTokens = _googleAiSettings.MaxTokens }
+                    generationConfig = new { maxOutputTokens = Math.Max(_googleAiSettings.MaxTokens, AiReply.MinReportTokens) }
                 };
 
                 var response = await http.PostAsJsonAsync(url, body);
@@ -402,12 +402,7 @@ namespace MoneyTracker.Application.Services
                 var json = await response.Content.ReadFromJsonAsync<JsonDocument>();
                 sw.Stop();
 
-                var text = json!.RootElement
-                    .GetProperty("candidates")[0]
-                    .GetProperty("content")
-                    .GetProperty("parts")[0]
-                    .GetProperty("text")
-                    .GetString() ?? string.Empty;
+                var text = AiReply.CompleteText(json!.RootElement);
 
                 var usage = json.RootElement.TryGetProperty("usageMetadata", out var meta) ? meta : (JsonElement?)null;
                 var inputTokens = usage?.TryGetProperty("promptTokenCount", out var inp) == true ? inp.GetInt32() : 0;
@@ -425,6 +420,12 @@ namespace MoneyTracker.Application.Services
                     DurationMs = sw.ElapsedMilliseconds,
                     CalledAtUtc = DateTime.UtcNow
                 });
+
+                if (text is null)
+                {
+                    _logger.LogError("AI answer [{Service}] was cut off or empty: out={Output} limit={Limit}", service, outputTokens, Math.Max(_googleAiSettings.MaxTokens, AiReply.MinReportTokens));
+                    return OperationResult<string>.Fail("AI analysis failed. Check logs for details.");
+                }
 
                 _ = _aiTrainingDataRepository.AddAsync(new AiTrainingData
                 {
