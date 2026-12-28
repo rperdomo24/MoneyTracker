@@ -17,7 +17,8 @@ const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
     'La llave de acceso a Gmail se guarda cifrada.',
   ]],
   ['Inteligencia artificial', [
-    'Para leer correos o mensajes de banco que importas, y para los análisis de reportes, enviamos el texto o el resumen necesario a los servicios de IA de Google, sujetos a sus términos.',
+    'Para leer correos o mensajes de banco que importas, enviamos su texto a los servicios de IA de Google, sujetos a sus términos.',
+    'Para los análisis de reportes enviamos totales, categorías, montos, fechas, comercios de los gastos y, en el mensual, nombres de tarjeta y reglas de beneficios. No enviamos títulos, notas, correos ni números de cuenta o tarjeta.',
     'Guardamos lo enviado y la respuesta para revisar y corregir las lecturas.',
   ]],
   ['Con quién se comparte', [

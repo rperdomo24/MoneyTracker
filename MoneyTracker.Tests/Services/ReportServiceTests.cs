@@ -54,6 +54,17 @@ namespace MoneyTracker.Tests.Services
             => new() { Id = id, Name = name, BankName = bank, Type = MoneyTracker.Domain.Enums.Account.AccountType.Credit };
 
         [Fact]
+        public async Task GetRangeAiAnalysisAsync_WhenTheAiIsUnavailable_FailsAndCachesNothing()
+        {
+            SetupTimeZone();
+
+            var result = await CreateService().GetRangeAiAnalysisAsync(new DateRangeReportDto { From = new(2026, 10, 1), To = new(2026, 10, 31) }, forceRefresh: true);
+
+            result.Success.Should().BeFalse();
+            _aiRangeReportCacheRepo.Verify(x => x.UpsertAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
         public async Task GetMonthlyReportAsync_EmptyMonth_ReturnsSummaryWithZeros()
         {
             SetupTimeZone();
