@@ -23,7 +23,7 @@ const res = async (body: unknown) => {
 const connection = { id: 1, email: 'yo@correo.com', lastSyncAtUtc: null, autoSyncEnabled: true, syncIntervalMinutes: 30 }
 const pending = [{ id: 5, from: 'avisos@banco.com', subject: 'Compra aprobada', receivedAtUtc: '2026-12-20T14:00:00Z', bodyText: 'Compra en Super por $12.50', amount: 12.5, provider: 'BAC' }]
 
-const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ImportTray /></QueryClientProvider>)
+const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ImportTray invite /></QueryClientProvider>)
 const route = (conn: unknown, items: unknown = pending) =>
   get.mockImplementation((path: string) => (path.endsWith('/connection') ? res(conn) : path.endsWith('/pending') ? res(items) : path.endsWith('/accounts') ? res([]) : res({})))
 
@@ -53,11 +53,14 @@ describe('ImportTray', () => {
     expect(screen.getByText('−$12.50')).toBeInTheDocument()
   })
 
-  it('renders nothing when connected with nothing pending', async () => {
+  it('lets you look for new emails when nothing is pending', async () => {
     route(connection, [])
-    const { container } = wrap()
-    await waitFor(() => expect(get).toHaveBeenCalledWith('/api/v1/email-import/pending'))
-    expect(container).toBeEmptyDOMElement()
+    post.mockImplementation(() => res(2))
+    wrap()
+    expect(await screen.findByText('Sin correos pendientes')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Revisar ahora' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 correos nuevos'))
+    expect(post).toHaveBeenCalledWith('/api/v1/email-import/sync')
   })
 
   it('opens the movement form prefilled and marks the email imported once saved', async () => {

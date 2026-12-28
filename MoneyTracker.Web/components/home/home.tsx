@@ -1,6 +1,7 @@
 'use client'
 import { useLocalPref } from '@/lib/hooks/local-pref'
 import { useDashboardWidgets } from '@/lib/api/dashboard'
+import { ImportTray } from '@/components/tx/import-tray'
 import { Alerts } from './alerts'
 import { Async } from '@/components/ui'
 import { BudgetCard } from './budget-card'
@@ -19,6 +20,7 @@ export function Home() {
     <div className="flex flex-col gap-6">
       <Hero hide={hide} setHide={v => setHidden(v ? '1' : '0')} />
       <CardsStrip hide={hide} />
+      <ImportTray />
       <Async query={widgets}>
         {w => (
           <div className="grid lg:grid-cols-5 gap-6">

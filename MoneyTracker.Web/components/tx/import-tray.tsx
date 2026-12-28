@@ -1,11 +1,11 @@
 'use client'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, Mail, X } from 'lucide-react'
+import { Check, Mail, RefreshCw, X } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Btn, Card, IconBtn } from '@/components/ui'
-import { dismissEmail, emailKeys, markEmailImported, reviewSuggestions, useGmailConnection, usePendingEmails, type EmailItem } from '@/lib/api/email-import'
+import { dismissEmail, emailKeys, markEmailImported, reviewSuggestions, syncNow, useGmailConnection, usePendingEmails, type EmailItem } from '@/lib/api/email-import'
 import { keys } from '@/lib/api/queries'
 import { useHasFeature } from '@/lib/api/use-profile'
 import { fdate } from '@/lib/dates'
@@ -15,6 +15,25 @@ import { EmailDetail } from './email-detail'
 import { useTxForm } from './tx-form-context'
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
+
+// Fetches new bank emails right away, without going to Integraciones.
+function SyncButton() {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  async function sync() {
+    setBusy(true)
+    try {
+      const n = await syncNow()
+      await Promise.all([qc.invalidateQueries({ queryKey: keys.emailImport }), qc.invalidateQueries({ queryKey: keys.notifications })])
+      toast.success(`${n} ${n === 1 ? 'correo nuevo' : 'correos nuevos'}`)
+    } catch (e) {
+      toast.error(message(e, 'No se pudo revisar el correo.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <Btn size="sm" disabled={busy} onClick={() => void sync()} className="shrink-0"><RefreshCw size={15} className={busy ? 'animate-spin' : ''} aria-hidden="true" />Revisar ahora</Btn>
+}
 
 function Tray({ items }: { items: EmailItem[] }) {
   const qc = useQueryClient()
@@ -47,6 +66,7 @@ function Tray({ items }: { items: EmailItem[] }) {
       <div className="flex items-center gap-3 mb-3">
         <span className="w-10 h-10 rounded-2xl bg-lime/30 text-brand grid place-items-center dark:text-lime" aria-hidden="true"><Mail size={19} /></span>
         <div className="flex-1 min-w-0"><div className="font-bold leading-tight">{items.length} {items.length === 1 ? 'correo por revisar' : 'correos por revisar'}</div><div className="text-mute text-[13px]">Revisa y guarda</div></div>
+        <SyncButton />
       </div>
       <ul className="flex flex-col gap-2">
         {items.map(i => (
@@ -67,18 +87,19 @@ function Tray({ items }: { items: EmailItem[] }) {
   )
 }
 
-// On top of Movimientos: the bank emails waiting for review, or an invitation to connect Gmail. Nothing while loading or on error.
-export function ImportTray() {
-  return useHasFeature('email_import') ? <EnabledTray /> : null
+// The bank emails waiting for review (Inicio and Movimientos). Nothing while loading or on error.
+// `invite` also offers to connect Gmail when there is no connection.
+export function ImportTray({ invite = false }: { invite?: boolean }) {
+  return useHasFeature('email_import') ? <EnabledTray invite={invite} /> : null
 }
 
-function EnabledTray() {
+function EnabledTray({ invite }: { invite: boolean }) {
   const conn = useGmailConnection()
   const connected = !!conn.data?.email
   const pending = usePendingEmails(connected)
   if (conn.isPending || conn.isError) return null
   if (!connected) {
-    return (
+    return !invite ? null : (
       <Card className="p-4 flex items-center gap-3">
         <span className="w-10 h-10 rounded-2xl bg-brand2/12 text-brand2 grid place-items-center" aria-hidden="true"><Mail size={19} /></span>
         <div className="flex-1"><div className="font-semibold">Importa tus compras automáticamente</div><div className="text-mute text-[13px]">Conecta tu cuenta de Google para leer los correos del banco</div></div>
@@ -86,5 +107,14 @@ function EnabledTray() {
       </Card>
     )
   }
-  return Array.isArray(pending.data) && pending.data.length > 0 ? <Tray items={pending.data} /> : null
+  if (!Array.isArray(pending.data)) return null
+  if (pending.data.length) return <Tray items={pending.data} />
+  const last = conn.data?.lastSyncAtUtc
+  return (
+    <Card className="p-3 pl-4 flex items-center gap-3">
+      <Mail size={19} className="text-mute shrink-0" aria-hidden="true" />
+      <div className="flex-1 min-w-0"><div className="font-semibold text-[14px]">Sin correos pendientes</div><div className="text-mute text-[12px] truncate">{last ? `Última revisión: ${fdate(last.slice(0, 10))}` : 'Aún no se ha revisado'}</div></div>
+      <SyncButton />
+    </Card>
+  )
 }

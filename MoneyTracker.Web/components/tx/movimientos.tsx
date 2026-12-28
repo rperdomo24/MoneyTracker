@@ -78,7 +78,7 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
   return (
     <div>
       {pdf.preview}
-      {!accountId && <div className="mb-5"><ImportTray /></div>}
+      {!accountId && <div className="mb-5"><ImportTray invite /></div>}
       <FiltersBar value={{ ...filters, q }} onChange={f => (f.q !== q ? setQ(f.q) : apply(f))} accounts={accounts.data ?? []} hideAccount={!!accountId} onClear={filtered ? clear : undefined} categories={categories.data ?? []} catCounts={catCounts} accCounts={accCounts} />
       {/* While selecting, the totals of the selection take their place, inside the bar that stays on screen. */}
       {s && !(picked && s.transactions?.length) && (
