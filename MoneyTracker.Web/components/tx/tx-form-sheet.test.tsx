@@ -135,6 +135,22 @@ describe('TxFormSheet', () => {
     expect(screen.getAllByRole('button', { name: 'Comida' })[0]).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('creates a category from the search and leaves it chosen, without saving the movement', async () => {
+    post.mockImplementation((_path: string, o: { body: { name: string } }) => { categories.push({ id: 50, name: o.body.name, type: 'Expense', icon: 'Category' }); return ok() })
+    renderForm()
+    await userEvent.type(await screen.findByLabelText('Monto'), '7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Todas las categorías (1)' }))
+    await userEvent.type(screen.getByRole('searchbox'), 'Veterinaria')
+    await userEvent.click(screen.getByRole('button', { name: 'Crear “Veterinaria”' }))
+    expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Veterinaria')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Nombre' }), '{Enter}')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Veterinaria' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(post).toHaveBeenCalledWith('/api/v1/categories', { body: expect.objectContaining({ name: 'Veterinaria', type: 'Expense', parentId: null }) })
+    expect(screen.getByLabelText('Monto')).toHaveValue('7')
+    categories.pop()
+  })
+
   it('opens prefilled (imported email) and tells the caller once it is saved', async () => {
     post.mockReturnValue(ok())
     const onSaved = vi.fn()

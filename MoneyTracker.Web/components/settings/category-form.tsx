@@ -16,10 +16,10 @@ import { CategoryMerge } from './category-merge'
 
 const ICONS = Object.keys(CATEGORY_ICONS) as CategoryIconName[]
 
-export function CategoryForm({ item, kind, tops, close }: { item?: CategoryNode; kind: CategoryKind; tops: CategoryNode[]; close: () => void }) {
+export function CategoryForm({ item, kind, tops, close, initialName = '', onCreated }: { item?: CategoryNode; kind: CategoryKind; tops: CategoryNode[]; close: () => void; initialName?: string; onCreated?: (name: string, parentId: number | null) => void }) {
   const qc = useQueryClient()
   const system = !!item?.isSystem
-  const initial = { name: item?.name ?? '', kind: item ? (item.type === 'Income' ? 'income' : 'expense') as CategoryKind : kind, parentId: item?.parentId ? String(item.parentId) : '', icon: (item?.icon ?? 'Category') as CategoryIconName, color: item?.color ?? GOAL_COLORS[0] as string }
+  const initial = { name: item?.name ?? initialName, kind: item ? (item.type === 'Income' ? 'income' : 'expense') as CategoryKind : kind, parentId: item?.parentId ? String(item.parentId) : '', icon: (item?.icon ?? 'Category') as CategoryIconName, color: item?.color ?? GOAL_COLORS[0] as string }
   const [start] = useState(initial)
   const [f, setF] = useState(initial)
   const [nameError, setNameError] = useState<string>()
@@ -50,7 +50,11 @@ export function CategoryForm({ item, kind, tops, close }: { item?: CategoryNode;
     const error = validateCategory(f.name)
     if (error) return setNameError(error)
     const body = { name: f.name.trim(), parentId: f.parentId ? Number(f.parentId) : null, type: item?.type ?? (f.kind === 'income' ? 'Income' as const : 'Expense' as const), icon: f.icon, color: f.color, isHidden: item?.isHidden ?? false }
-    return run(() => (item ? updateCategory(item.id!, body) : createCategory(body)), item ? 'Categoría actualizada' : 'Categoría creada')
+    return run(async () => {
+      if (item) return updateCategory(item.id!, body)
+      await createCategory(body)
+      onCreated?.(body.name, body.parentId)
+    }, item ? 'Categoría actualizada' : 'Categoría creada')
   }
 
   if (merging) return <CategoryMerge source={item!} tops={tops} close={close} />
@@ -59,11 +63,12 @@ export function CategoryForm({ item, kind, tops, close }: { item?: CategoryNode;
     <Sheet open onOpenChange={o => { if (!o) requestClose() }} onEscapeKeyDown={e => { e.preventDefault(); requestClose() }} title={item ? (system ? item.name ?? 'Categoría' : 'Editar categoría') : 'Nueva categoría'}
       footer={<>{item && !system && <Btn v="danger" disabled={busy} onClick={() => setAsking(true)}>Eliminar</Btn>}{!system && <Btn v="primary" disabled={busy} onClick={() => void save()} className="flex-1 sm:flex-none">Guardar</Btn>}</>}>
       {discard}
-      <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); void save() }}>
+      {/* stopPropagation: opened from the movement form, a submit would bubble to it through the portal. */}
+      <form className="flex flex-col gap-6" onSubmit={e => { e.preventDefault(); e.stopPropagation(); void save() }}>
         {system && <p className="text-[14px] text-mute">Es una categoría del sistema: no se puede editar ni eliminar, solo ocultar.</p>}
         {!system && (
           <>
-            {!item && <Seg value={f.kind} onChange={k => set({ kind: k, parentId: '' })} options={[['expense', 'Gasto'], ['income', 'Ingreso']] as const} className="w-full [&>button]:flex-1" />}
+            {!item && !onCreated && <Seg value={f.kind} onChange={k => set({ kind: k, parentId: '' })} options={[['expense', 'Gasto'], ['income', 'Ingreso']] as const} className="w-full [&>button]:flex-1" />}
             <Field label="Nombre"><Input aria-label="Nombre" autoFocus value={f.name} maxLength={100} onChange={e => set({ name: e.target.value })} invalid={!!nameError} /><Err>{nameError}</Err></Field>
             {!hasChildren && (
               <Field label="Dentro de">
