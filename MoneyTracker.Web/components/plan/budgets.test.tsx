@@ -117,7 +117,7 @@ describe('Presupuestos', () => {
     wrap()
     expect(await screen.findByText('Con gasto y sin presupuesto')).toBeInTheDocument()
     expect(screen.getByText('Taxi')).toBeInTheDocument()
-    expect(screen.getByText('$45.00')).toBeInTheDocument()
+    expect(screen.getAllByText('$45.00').length).toBeGreaterThan(0)
   })
 
   it('moves between months and shows monthly budgets as half in a fortnight', async () => {

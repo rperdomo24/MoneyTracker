@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), usePathname:
 
 const search = vi.fn()
 const flip = vi.fn()
+const del = vi.fn()
 const history = { in: 40, out: 15, count: 3, points: [{ date: '2026-12-01', balance: 10 }] }
 const get = vi.fn((...[path]: [string, { params: { query?: { days?: number } } }?]) => ok(path.endsWith('accounts') ? accounts : path.endsWith('/history') ? history : []))
 const accounts = [
@@ -19,7 +20,7 @@ const accounts = [
 ]
 const ok = (data: unknown) => Promise.resolve({ response: new Response(null, { status: 200 }), data })
 vi.mock('@/lib/api/client', () => ({
-  api: { GET: (path: string, init?: never) => get(path, init), PATCH: (...a: unknown[]) => flip(...a), PUT: (...a: unknown[]) => flip(...a), POST: (...a: unknown[]) => search(...a) },
+  api: { GET: (path: string, init?: never) => get(path, init), PATCH: (...a: unknown[]) => flip(...a), PUT: (...a: unknown[]) => flip(...a), DELETE: (...a: unknown[]) => del(...a), POST: (...a: unknown[]) => search(...a) },
 }))
 
 const wrap = (id: number) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AccountPage id={id} /></QueryClientProvider>)
@@ -49,6 +50,20 @@ describe('AccountPage', () => {
     expect(days).toContain(90)
     expect(days).toContain(new Date().getDate())
     expect(screen.getByRole('switch', { name: 'Contar en el balance global' })).toBeInTheDocument()
+  })
+
+  it('deletes only after the name is typed, then leaves the page', async () => {
+    del.mockReturnValue(ok(null))
+    search.mockReturnValue(ok({ transactions: [{ id: 1 }, { id: 2 }] }))
+    wrap(1)
+    await userEvent.click(await screen.findByRole('button', { name: 'Eliminar cuenta' }))
+    expect(await screen.findByText(/sus 2 movimientos/)).toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: 'Eliminar definitivamente' })
+    expect(confirm).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Nombre de la cuenta'), 'Banco')
+    await userEvent.click(confirm)
+    await vi.waitFor(() => expect(del).toHaveBeenCalledWith('/api/v1/accounts/{id}', { params: { path: { id: 1 } } }))
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/cuentas'))
   })
 
   it('says so when the account does not exist', async () => {

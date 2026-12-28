@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { ArrowLeftRight, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Btn, Card, Switch } from '@/components/ui'
@@ -14,6 +15,7 @@ import { useTxForm } from '@/components/tx/tx-form-context'
 import { AccountFormSheet } from './account-form'
 import { AdjustBalanceSheet } from './adjust-balance'
 import { BalanceHistory, useAccountHistory } from './balance-history'
+import { DeleteAccountSheet } from './delete-account'
 import { CreditCardVisual } from './credit-card-visual'
 import { useNetWorthToggle } from './use-net-worth'
 
@@ -57,7 +59,8 @@ export function AccountPage({ id }: { id: number }) {
   const { data, isPending, isError, error, refetch } = useAccounts()
   const { openNew } = useTxForm()
   const netWorth = useNetWorthToggle()
-  const [sheet, setSheet] = useState<'edit' | 'adjust' | null>(null)
+  const [sheet, setSheet] = useState<'edit' | 'adjust' | 'delete' | null>(null)
+  const router = useRouter()
   if (isPending) return <p className="text-mute text-center py-12" role="status">Cargando…</p>
   if (isError) return <Card className="p-6 text-center"><p role="alert" className="text-neg font-semibold mb-3">{error.message}</p><Btn onClick={() => void refetch()}>Reintentar</Btn></Card>
   const a = data.find(x => x.id === id)
@@ -113,9 +116,11 @@ export function AccountPage({ id }: { id: number }) {
             <Btn size="sm" onClick={() => setSheet('adjust')}>Ajustar saldo</Btn>
             <Btn size="sm" onClick={() => setSheet('edit')}>Configurar cuenta</Btn>
           </div>
+          <div className="pt-3 border-t border-line"><Btn size="sm" v="danger" onClick={() => setSheet('delete')}>Eliminar cuenta</Btn></div>
         </Card>
       </details>
       {sheet === 'adjust' && <AdjustBalanceSheet account={a} close={() => setSheet(null)} />}
+      {sheet === 'delete' && <DeleteAccountSheet account={a} close={() => setSheet(null)} onDeleted={() => router.replace('/cuentas')} />}
       {sheet === 'edit' && <AccountFormSheet account={a} close={() => setSheet(null)} />}
     </div>
   )
