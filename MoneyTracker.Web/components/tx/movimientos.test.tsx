@@ -78,6 +78,21 @@ describe('Movimientos', () => {
     const exp = (id: number, name: string) => ({ id, name, date: '2026-12-20T13:00:00', amount: -5, category: { name: 'Comida', type: 'Expense' }, transactionType: 'Expense' })
     const leg = (id: number, pair: number, amount: number) => ({ id, name: 'Traspaso', date: '2026-12-20T13:00:00', amount, transferPairId: pair, category: { name: 'Transfer', type: 'Transfer' }, transactionType: 'Transfer' })
 
+    it('adds up only what is selected, leaving transfers out', async () => {
+      search.mockReturnValue(ok({ totalExpense: 15, totalIncome: 0, balance: -15, transactions: [exp(1, 'Uno'), exp(2, 'Dos'), exp(3, 'Tres'), leg(4, 5, -9), leg(5, 4, 9)] }))
+      wrap()
+      await userEvent.click(await screen.findByRole('button', { name: 'Seleccionar' }))
+      const totals = screen.getByRole('group', { name: 'Totales de lo seleccionado' })
+      expect(totals).toHaveTextContent('$0.00')
+      await userEvent.click(screen.getByRole('button', { name: /Uno/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Dos/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Traspaso|Transferencia/ }))
+      expect(totals).toHaveTextContent('−$10.00')
+      expect(totals).toHaveTextContent('1 transferencia no suma')
+      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+      expect(screen.queryByRole('group', { name: 'Totales de lo seleccionado' })).not.toBeInTheDocument()
+    })
+
     it('deletes every selected movement', async () => {
       search.mockReturnValue(ok({ transactions: [exp(1, 'Uno'), exp(2, 'Dos'), exp(3, 'Tres')] }))
       del.mockReturnValue(ok(undefined))

@@ -15,6 +15,7 @@ import { FiltersBar } from './filters-bar'
 import { useTxForm } from './tx-form-context'
 import { useTxActions } from './use-tx-actions'
 import { TxRows } from './tx-rows'
+import { SelectionTotals } from './selection-totals'
 
 const PAGE = 50
 
@@ -79,7 +80,8 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
       {pdf.preview}
       {!accountId && <div className="mb-5"><ImportTray /></div>}
       <FiltersBar value={{ ...filters, q }} onChange={f => (f.q !== q ? setQ(f.q) : apply(f))} accounts={accounts.data ?? []} hideAccount={!!accountId} onClear={filtered ? clear : undefined} categories={categories.data ?? []} catCounts={catCounts} accCounts={accCounts} />
-      {s && (
+      {/* While selecting, the totals of the selection take their place, inside the bar that stays on screen. */}
+      {s && !(picked && s.transactions?.length) && (
         <div className="grid grid-cols-3 gap-3 mb-5">
           {([['Gastos', -Math.abs(s.totalExpense ?? 0), ''], ['Ingresos', s.totalIncome ?? 0, 'text-pos'], ['Neto', s.balance ?? 0, (s.balance ?? 0) < 0 ? 'text-neg' : '']] as const).map(([label, v, cls]) => (
             <Card key={label} className="p-4">
@@ -100,6 +102,7 @@ export function Movimientos({ accountId }: { accountId?: number } = {}) {
         <div className={txs.isPlaceholderData ? 'opacity-60 transition' : 'transition'}>
           {picked ? (
             <Card className="sticky top-2 z-10 mb-4 p-2 pl-4 flex flex-wrap items-center gap-2">
+              <SelectionTotals items={[...picked.values()]} />
               <span className="flex-1 font-semibold text-[14px]" role="status">{picked.size === 1 ? '1 seleccionado' : `${picked.size} seleccionados`}</span>
               <CatAction categories={categories.data ?? []} disabled={busy || !picked.size} onPick={id => { const category = categories.data?.find(c => c.id === id); if (category) void run(l => retarget(l, { category })) }} />
               <AccAction accounts={accounts.data ?? []} disabled={busy || !picked.size} onPick={id => void run(l => retarget(l, { accountId: id }))} />
