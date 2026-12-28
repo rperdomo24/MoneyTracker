@@ -5,8 +5,10 @@ using MoneyTracker.Application.DTOs.Gmail;
 using MoneyTracker.Application.DTOs.TextImport;
 using MoneyTracker.Application.Interfaces;
 using MoneyTracker.Application.Mappers.Gmail;
+using MoneyTracker.Domain.Const;
 using MoneyTracker.Domain.Entities;
 using MoneyTracker.Domain.Enums;
+using MoneyTracker.Domain.Enums.Category;
 using MoneyTracker.Domain.Enums.Transaction;
 using MoneyTracker.Domain.Interfaces;
 
@@ -24,6 +26,7 @@ namespace MoneyTracker.Application.Services
         private readonly ITokenProtector _protector;
         private readonly ITextImportService _textImportService;
         private readonly IAccountRepository _accountRepo;
+        private readonly ITransactionRepository _transactionRepo;
         private readonly ILogger<EmailImportService> _logger;
 
         public EmailImportService(
@@ -37,6 +40,7 @@ namespace MoneyTracker.Application.Services
             ITokenProtector protector,
             ITextImportService textImportService,
             IAccountRepository accountRepo,
+            ITransactionRepository transactionRepo,
             ILogger<EmailImportService> logger)
         {
             _connectionRepo = connectionRepo;
@@ -49,6 +53,7 @@ namespace MoneyTracker.Application.Services
             _protector = protector;
             _textImportService = textImportService;
             _accountRepo = accountRepo;
+            _transactionRepo = transactionRepo;
             _logger = logger;
         }
 
@@ -306,6 +311,7 @@ namespace MoneyTracker.Application.Services
                     return OperationResult<List<EmailReviewSuggestionDto>>.Fail("Could not prepare any of the selected emails for review.");
 
                 await SuggestAccountsAsync(suggestions, items);
+                await SuggestCategoriesAsync(suggestions);
                 return OperationResult<List<EmailReviewSuggestionDto>>.Ok(suggestions);
             }
             catch (Exception ex)
@@ -344,6 +350,30 @@ namespace MoneyTracker.Application.Services
 
             item.SuggestedAccountId = source;
             item.SuggestedDestinationAccountId = destination;
+        }
+
+        // The category this merchant was filed under most often in the last year.
+        private async Task SuggestCategoriesAsync(List<EmailReviewSuggestionDto> suggestions)
+        {
+            var wanted = suggestions.SelectMany(s => s.Items)
+                .Where(i => i.Type != TransactionTypeEnum.Transfer && !string.IsNullOrWhiteSpace(i.Merchant))
+                .ToList();
+            if (wanted.Count == 0) return;
+
+            var history = await _transactionRepo.GetFilteredAsync(DateTime.UtcNow.AddDays(-365), null, [], [], skipSorting: true);
+            foreach (var item in wanted)
+            {
+                var type = item.Type == TransactionTypeEnum.Income ? CategoryTypeEnum.Income : CategoryTypeEnum.Expense;
+                item.SuggestedCategoryId = history
+                    .Where(t => t.TransferPairId == null && t.Category?.Type == type
+                        && !SystemCategoryCodes.IsNeutral(t.Category.SystemCategoryCode)
+                        && t.Category.SystemCategoryCode != SystemCategoryCodes.GetUncategorizedCode(type == CategoryTypeEnum.Income)
+                        && string.Equals(t.Merchant?.Name ?? t.Name, item.Merchant.Trim(), StringComparison.OrdinalIgnoreCase))
+                    .GroupBy(t => t.CategoryId)
+                    .OrderByDescending(g => g.Count()).ThenByDescending(g => g.Max(t => t.Date))
+                    .Select(g => (int?)g.Key)
+                    .FirstOrDefault();
+            }
         }
 
         public async Task<OperationResult> MarkImportedAsync(int itemId)

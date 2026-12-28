@@ -24,6 +24,7 @@ namespace MoneyTracker.Tests.Services
         private readonly Mock<ITokenProtector> _protector = new();
         private readonly Mock<ITextImportService> _textImportService = new();
         private readonly Mock<IAccountRepository> _accountRepo = new();
+        private readonly Mock<ITransactionRepository> _transactionRepo = new();
         private readonly EmailImportService _service;
 
         private static readonly Guid TenantId = Guid.NewGuid();
@@ -34,6 +35,9 @@ namespace MoneyTracker.Tests.Services
 
             _accountRepo.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Account>());
             _ruleRepo.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<EmailImportRule>());
+
+            _transactionRepo.Setup(r => r.GetFilteredAsync(It.IsAny<DateTime?>(), It.IsAny<DateTime?>(), It.IsAny<List<int>>(), It.IsAny<List<int>>(), It.IsAny<bool>()))
+                .ReturnsAsync(new List<Transaction>());
 
             _service = new EmailImportService(
                 _connectionRepo.Object,
@@ -46,6 +50,7 @@ namespace MoneyTracker.Tests.Services
                 _protector.Object,
                 _textImportService.Object,
                 _accountRepo.Object,
+                _transactionRepo.Object,
                 NullLogger<EmailImportService>.Instance);
         }
 
@@ -308,6 +313,28 @@ namespace MoneyTracker.Tests.Services
             var item = result.Data![0].Items.Single();
             item.SuggestedAccountId.Should().Be(source);
             item.SuggestedDestinationAccountId.Should().Be(destination);
+        }
+
+        [Theory]
+        [InlineData("super selectos", 8)]
+        [InlineData("Comercio nuevo", null)]
+        public async Task GetReviewSuggestionsAsync_SuggestsTheUsualCategoryOfTheMerchant(string merchant, int? expected)
+        {
+            static Transaction Past(int categoryId) => new()
+            {
+                CategoryId = categoryId, Name = "Super Selectos", Date = DateTime.UtcNow.AddDays(-3),
+                Category = new Category { Id = categoryId, Type = MoneyTracker.Domain.Enums.Category.CategoryTypeEnum.Expense }
+            };
+            _transactionRepo.Setup(r => r.GetFilteredAsync(It.IsAny<DateTime?>(), It.IsAny<DateTime?>(), It.IsAny<List<int>>(), It.IsAny<List<int>>(), It.IsAny<bool>()))
+                .ReturnsAsync(new List<Transaction> { Past(8), Past(8), Past(9) });
+            _itemRepo.Setup(r => r.GetPendingAsync()).ReturnsAsync(new List<EmailImportItem>
+            {
+                new() { Id = 1, TenantId = TenantId, From = "a@bank.com", Status = EmailImportStatus.Pending, ParsedJson = $"{{\"items\":[{{\"type\":1,\"amount\":5,\"merchant\":\"{merchant}\"}}]}}" }
+            });
+
+            var result = await _service.GetReviewSuggestionsAsync(new[] { 1 });
+
+            result.Data![0].Items.Single().SuggestedCategoryId.Should().Be(expected);
         }
 
         [Fact]
