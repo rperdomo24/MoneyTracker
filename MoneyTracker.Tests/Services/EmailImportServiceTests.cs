@@ -96,6 +96,24 @@ namespace MoneyTracker.Tests.Services
             _scheduler.Verify(s => s.DisableAutoSync(TenantId), Times.Once);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DisconnectAsync_RevokesThePermission_AndDisconnectsEvenIfGoogleFails(bool googleDown)
+        {
+            _connectionRepo.Setup(r => r.GetActiveAsync())
+                .ReturnsAsync(new GmailConnection { Id = 7, TenantId = TenantId, EncryptedRefreshToken = "enc" });
+            _protector.Setup(p => p.Unprotect("enc")).Returns("token");
+            var revoke = _gmailClient.Setup(g => g.RevokeAsync("token"));
+            if (googleDown) revoke.ThrowsAsync(new HttpRequestException()); else revoke.ReturnsAsync(true);
+
+            var result = await _service.DisconnectAsync();
+
+            result.Success.Should().BeTrue();
+            _gmailClient.Verify(g => g.RevokeAsync("token"), Times.Once);
+            _connectionRepo.Verify(r => r.DeleteAsync(7), Times.Once);
+        }
+
         [Fact]
         public async Task SetAutoSyncAsync_WhenIntervalTooLow_ReturnsFail()
         {

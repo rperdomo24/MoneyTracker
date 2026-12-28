@@ -36,6 +36,15 @@ namespace MoneyTracker.Infrastructure.Integrations.Gmail
             _logger = logger;
         }
 
+        public async Task<bool> RevokeAsync(string refreshToken)
+        {
+            using var response = await _http.PostAsync("https://oauth2.googleapis.com/revoke",
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["token"] = refreshToken }));
+            if (!response.IsSuccessStatusCode)
+                _logger.LogWarning("Gmail revoke returned {Status}", (int)response.StatusCode);
+            return response.IsSuccessStatusCode;
+        }
+
         public string BuildAuthorizationUrl(string state)
         {
             const string scope = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email";

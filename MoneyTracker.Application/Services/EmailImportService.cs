@@ -114,6 +114,10 @@ namespace MoneyTracker.Application.Services
                 if (_tenantContext.TenantId.HasValue)
                     _scheduler.DisableAutoSync(_tenantContext.TenantId.Value);
 
+                // Disconnecting goes ahead even if Google cannot be reached; the user can also revoke it there.
+                try { await _gmailClient.RevokeAsync(_protector.Unprotect(connection.EncryptedRefreshToken)); }
+                catch (Exception ex) { _logger.LogWarning(ex, "Could not revoke the Gmail permission"); }
+
                 await _connectionRepo.DeleteAsync(connection.Id);
                 return OperationResult.Ok(OperationMessages.Deleted);
             }

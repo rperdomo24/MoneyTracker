@@ -13,5 +13,8 @@ namespace MoneyTracker.Application.Interfaces
         Task<List<string>> ListMessageIdsAsync(string refreshToken, string query, int maxResults);
 
         Task<GmailMessageDto?> GetMessageAsync(string refreshToken, string messageId);
+
+        /// <summary>Withdraws the permission the user granted. False when Google did not confirm it.</summary>
+        Task<bool> RevokeAsync(string refreshToken);
     }
 }

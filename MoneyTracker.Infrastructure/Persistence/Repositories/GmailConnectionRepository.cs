@@ -57,6 +57,7 @@ namespace MoneyTracker.Infrastructure.Persistence.Repositories
             entity.IsDeleted = true;
             entity.DeletedAt = DateTime.UtcNow;
             entity.AutoSyncEnabled = false;
+            entity.EncryptedRefreshToken = string.Empty; // the row stays; the key to the mailbox does not
             await context.SaveChangesAsync();
         }
 

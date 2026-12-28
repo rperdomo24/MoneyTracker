@@ -27,7 +27,7 @@ const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
   ]],
   ['Cookies y tu dispositivo', ['Usamos cookies solo para mantener tu sesión. En tu navegador guardamos preferencias, como el tema. No hay rastreadores de publicidad.']],
   ['Tus opciones', [
-    'Puedes desconectar Gmail en Configuración → Integraciones: dejamos de leer tu correo. Para retirar también el permiso en Google, entra en myaccount.google.com/permissions.',
+    'Puedes desconectar Gmail en Configuración → Integraciones: retiramos el permiso en Google y borramos la llave de acceso. Puedes comprobarlo en myaccount.google.com/permissions.',
     'Lo que eliminas en la aplicación deja de mostrarse, pero se conserva marcado como eliminado. Para pedir el borrado definitivo de tus datos o de tu cuenta, escribe al correo de asistencia que Google muestra al autorizar la aplicación, o a quien te invitó.',
   ]],
   ['Cambios', ['Si cambia lo que hacemos con tus datos, actualizaremos esta página.']],
