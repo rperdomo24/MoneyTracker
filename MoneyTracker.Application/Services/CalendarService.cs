@@ -134,15 +134,19 @@ namespace MoneyTracker.Application.Services
                     var day = Math.Min(account.PaymentDay.Value, daysInMonth);
                     var date = new DateOnly(year, month, day);
                     var next = account.NextPaymentDate;
-                    // An upcoming date before the next real due date belongs to a statement already paid.
-                    if (date >= today && date < next) continue;
-
                     decimal? owed = date == next && account.CurrentBalance < 0 ? Math.Abs(account.CurrentBalance) : null;
+                    // Dates before the next real due date belong to a statement already covered. Without a cut day
+                    // there are no statements, so whether one was paid cannot be known.
+                    CalendarEventStatus? status = !account.CutDay.HasValue ? null
+                        : date < next ? CalendarEventStatus.Paid
+                        : owed is null ? null
+                        : date < today ? CalendarEventStatus.Overdue : CalendarEventStatus.Pending;
                     AddEvent(events, day, new CalendarEventDto
                     {
                         Type = CalendarEventType.CreditDue,
+                        Status = status,
                         Title = fullName,
-                        Subtitle = owed.HasValue ? $"Payment due · ${owed.Value:N2}" : "Payment date",
+                        Subtitle = owed.HasValue ? $"Payment due · ${owed.Value:N2}" : status == CalendarEventStatus.Paid ? "Paid" : "Payment date",
                         Amount = owed,
                         Color = account.Color,
                         EntityId = account.Id,
@@ -182,12 +186,13 @@ namespace MoneyTracker.Application.Services
             List<Application.DTOs.Loans.LoanDto> loans,
             DateOnly monthStart, DateOnly monthEnd)
         {
-            foreach (var loan in loans.Where(l => l.Status == LoanStatus.Active))
+            // Settled loans stay, so the calendar keeps what was paid; forgiven ones do not.
+            foreach (var loan in loans.Where(l => l.Status != LoanStatus.Forgiven))
             {
                 // Installments take priority; use DueDate only if no installments exist
                 if (loan.Installments.Count > 0)
                 {
-                    foreach (var installment in loan.Installments.Where(i => !i.IsPaid))
+                    foreach (var installment in loan.Installments.Where(i => i.IsPaid || loan.Status == LoanStatus.Active))
                     {
                         var installDate = ToCalendarDate(installment.DueDate);
                         if (installDate < monthStart || installDate > monthEnd) continue;
@@ -196,10 +201,11 @@ namespace MoneyTracker.Application.Services
                         {
                             Type = CalendarEventType.LoanInstallment,
                             Title = loan.ContactName,
-                            Subtitle = installment.IsOverdue
-                                ? $"Overdue · #{installment.InstallmentNumber}"
+                            Subtitle = installment.IsPaid ? $"Paid · #{installment.InstallmentNumber}"
+                                : installment.IsOverdue ? $"Overdue · #{installment.InstallmentNumber}"
                                 : $"Installment #{installment.InstallmentNumber}",
-                            Amount = installment.PendingAmount,
+                            Amount = installment.IsPaid ? null : installment.PendingAmount,
+                            Status = installment.IsPaid ? CalendarEventStatus.Paid : installment.IsOverdue ? CalendarEventStatus.Overdue : CalendarEventStatus.Pending,
                             EntityId = loan.Id,
                             NavigationUrl = "/loans"
                         });
@@ -214,8 +220,9 @@ namespace MoneyTracker.Application.Services
                         {
                             Type = CalendarEventType.LoanDue,
                             Title = loan.ContactName,
-                            Subtitle = loan.IsOverdue ? "Overdue" : "Payment due",
-                            Amount = loan.Balance > 0 ? loan.Balance : null,
+                            Subtitle = loan.Status == LoanStatus.PaidOff ? "Paid" : loan.IsOverdue ? "Overdue" : "Payment due",
+                            Amount = loan.Status == LoanStatus.Active && loan.Balance > 0 ? loan.Balance : null,
+                            Status = loan.Status == LoanStatus.PaidOff ? CalendarEventStatus.Paid : loan.IsOverdue ? CalendarEventStatus.Overdue : CalendarEventStatus.Pending,
                             EntityId = loan.Id,
                             NavigationUrl = "/loans"
                         });

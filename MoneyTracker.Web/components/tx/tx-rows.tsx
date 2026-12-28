@@ -30,7 +30,7 @@ const subtitle = (t: Transaction, byId: ReadonlyMap<number, Transaction>): strin
 }
 
 // `limit` paints whole days until at least that many rows, so day totals and transfer pairs stay complete.
-export function TxRows({ txs, onOpen, selection, limit = Infinity, onMore }: { txs: Transaction[]; onOpen?: (t: Transaction) => void; selection?: Selection; limit?: number; onMore?: () => void }) {
+export function TxRows({ txs, onOpen, selection, limit = Infinity, onMore, hideDays }: { txs: Transaction[]; onOpen?: (t: Transaction) => void; selection?: Selection; limit?: number; onMore?: () => void; hideDays?: boolean }) {
   const byId = new Map(txs.map(t => [t.id!, t] as const))
   const days = groupByDay(collapseTransfers(txs))
   let end = 0
@@ -40,10 +40,12 @@ export function TxRows({ txs, onOpen, selection, limit = Infinity, onMore }: { t
     <div className="space-y-5">
       {days.slice(0, end).map(g => (
         <section key={g.day} aria-label={dayLabel(g.day)}>
-          <div className="flex justify-between gap-3 mb-2 px-1 text-[13px] font-bold text-mute">
-            <h3 suppressHydrationWarning>{dayLabel(g.day)}</h3>
-            <DayTotals items={g.items} />
-          </div>
+          {!hideDays && (
+            <div className="flex justify-between gap-3 mb-2 px-1 text-[13px] font-bold text-mute">
+              <h3 suppressHydrationWarning>{dayLabel(g.day)}</h3>
+              <DayTotals items={g.items} />
+            </div>
+          )}
           <div className="bg-card rounded-3xl shadow-card divide-y divide-line">
             {g.items.map(t => {
               const picked = selection?.ids.has(t.id!) ?? false

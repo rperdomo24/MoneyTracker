@@ -27,7 +27,7 @@ export function UpcomingCard({ hide, className }: { hide: boolean; className?: s
   const pending = (Array.isArray(recurring) ? recurring : []).filter(r => isPending(r, from))
   // The calendar also projects a pending item on its day: show it once, as pending.
   const rows = upcomingEvents([{ year: y, month: m, events: a.data }, { year: next[0], month: next[1], events: b.data }], from, DAYS)
-    .filter(({ date, event }) => !(event.type === 'Recurring' && pending.some(r => r.id === event.entityId && recurringDay(r.nextDate) === date)))
+    .filter(({ date, event }) => event.status !== 'Paid' && !(event.type === 'Recurring' && pending.some(r => r.id === event.entityId && recurringDay(r.nextDate) === date)))
     .slice(0, 6)
   if (!rows.length && !pending.length) return null
   return (

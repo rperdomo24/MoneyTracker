@@ -32,10 +32,10 @@ export function eventSubtitle(e: CalendarEvent): string {
   let m: RegExpMatchArray | null
   switch (e.type) {
     case 'CreditCut': return 'Cierra el estado de cuenta'
-    case 'CreditDue': return (m = s.match(/^Payment due · (.+)$/)) ? `Pago pendiente · ${m[1]}` : 'Fecha de pago'
+    case 'CreditDue': return e.status === 'Paid' ? 'Pagado' : e.status === 'Overdue' ? `Vencido${e.amount ? ` · ${s.split(' · ')[1]}` : ''}` : (m = s.match(/^Payment due · (.+)$/)) ? `Pago pendiente · ${m[1]}` : 'Fecha de pago'
     case 'Recurring': { const [freq, ...rest] = s.split(' · '); return [frequencyLabel(freq as Frequency), ...rest].join(' · ') }
-    case 'LoanInstallment': return (m = s.match(/^Overdue · #(\d+)$/)) ? `Vencida · cuota ${m[1]}` : (m = s.match(/^Installment #(\d+)$/)) ? `Cuota ${m[1]}` : s
-    case 'LoanDue': return s === 'Overdue' ? 'Vencido' : 'Vence el pago'
+    case 'LoanInstallment': return (m = s.match(/^Paid · #(\d+)$/)) ? `Pagada · cuota ${m[1]}` : (m = s.match(/^Overdue · #(\d+)$/)) ? `Vencida · cuota ${m[1]}` : (m = s.match(/^Installment #(\d+)$/)) ? `Cuota ${m[1]}` : s
+    case 'LoanDue': return s === 'Paid' ? 'Pagado' : s === 'Overdue' ? 'Vencido' : 'Vence el pago'
     case 'GoalDeadline': return (m = s.match(/^Goal deadline · (.+)% reached$/)) ? `Fecha límite · ${m[1]}% logrado` : s
     case 'GoalContribution': return (m = s.match(/^Save (.+) · (.+)% reached$/)) ? `Aporta ${m[1]} · ${m[2]}% logrado` : (m = s.match(/^Contribution reminder · (.+)% reached$/)) ? `Recordatorio de aporte · ${m[1]}% logrado` : s
     default: return s

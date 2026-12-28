@@ -2,7 +2,10 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
-import { Async, Btn, Card, IconBtn } from '@/components/ui'
+import { useTxForm } from '@/components/tx/tx-form-context'
+import { TxRows } from '@/components/tx/tx-rows'
+import { Async, Btn, Card, IconBtn, Pill } from '@/components/ui'
+import { useTransactions } from '@/lib/api/queries'
 import { useCalendarEvents, useDayTotals, useReminders, type CalendarEvent, type EventType, type Reminder } from '@/lib/api/calendar'
 import { monthLabel, shiftMonth } from '@/lib/budgets'
 import { dayKey, eventColor, eventHref, eventSubtitle, monthGrid, EVENT_META } from '@/lib/calendar'
@@ -63,14 +66,16 @@ export function Calendario() {
                     return <div key={i} aria-hidden="true" className="aspect-square grid place-items-center text-[14px] text-mute opacity-40">{other}</div>
                   }
                   const list = byDay[String(d)] ?? []
-                  const colors = [...new Set(list.map(eventColor))].slice(0, 3)
+                  // Dots follow the legend (colour = kind of event); faded once everything of that kind is settled.
+                  const dots = new Map<string, boolean>()
+                  for (const e of list) { const c = EVENT_META[e.type]?.color ?? '#64748b'; dots.set(c, (dots.get(c) ?? true) && e.status === 'Paid') }
                   const isSelected = d === day
                   return (
                     <button key={i} type="button" onClick={() => setSelected(d)} aria-pressed={isSelected}
                       aria-label={`${d} de ${monthLabel(ym.year, ym.month).toLowerCase()}${list.length ? `, ${list.length} ${list.length === 1 ? 'evento' : 'eventos'}` : ''}`}
                       className={cx('aspect-square rounded-2xl flex flex-col items-center justify-center gap-1 text-[14px] font-semibold transition', isSelected ? 'bg-brand text-white' : 'hover:bg-soft', dayKey(ym.year, ym.month, d) === now && !isSelected && 'ring-2 ring-brand2/40')}>
                       {d}
-                      <span className="flex gap-0.5 h-1.5">{colors.map(c => <span key={c} className="w-1.5 h-1.5 rounded-full" style={{ background: isSelected ? '#fff' : c }} />)}</span>
+                      <span className="flex gap-0.5 h-1.5">{[...dots].slice(0, 3).map(([c, done]) => <span key={c} className={cx('w-1.5 h-1.5 rounded-full', done && 'opacity-35')} style={{ background: isSelected ? '#fff' : c }} />)}</span>
                     </button>
                   )
                 })}
@@ -79,7 +84,10 @@ export function Calendario() {
             <Card className="p-5">
               <h3 className="font-bold capitalize">{fdate(key, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
               <DayTotalsLine totals={totals.data?.[String(day)]} />
+              <h4 className="mt-4 text-[12px] font-bold uppercase text-mute">Programado</h4>
               <DayEvents list={byDay[String(day)] ?? []} reminders={reminders.data ?? []} onEdit={r => setSheet({ reminder: r, day: key })} />
+              <h4 className="mt-4 mb-2 text-[12px] font-bold uppercase text-mute">Movimientos</h4>
+              <DayMovements day={key} />
             </Card>
           </div>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Tipos de evento">
@@ -98,8 +106,18 @@ export function Calendario() {
   )
 }
 
+// What actually happened that day.
+function DayMovements({ day }: { day: string }) {
+  const { openDetail } = useTxForm()
+  const q = useTransactions({ timePeriod: 'Custom', fromDate: day, toDate: day, accountIds: [], categoryIds: [], types: [], searchText: '' })
+  if (q.isError) return <p role="alert" className="text-neg text-[14px] font-semibold">{q.error.message}</p>
+  if (q.isPending || q.isPlaceholderData) return <p className="text-mute text-[14px]" role="status">Cargando…</p>
+  const list = q.data?.transactions ?? []
+  return list.length ? <TxRows txs={list} onOpen={openDetail} hideDays /> : <p className="text-mute text-[14px]">Sin movimientos este día.</p>
+}
+
 function DayTotalsLine({ totals }: { totals?: { income: number; expense: number } }) {
-  if (!totals || (!totals.income && !totals.expense)) return <p className="text-mute text-[13px] mt-1">Sin movimientos este día.</p>
+  if (!totals || (!totals.income && !totals.expense)) return null
   return (
     <p className="text-[13px] mt-1 num">
       {totals.income > 0 && <span className="text-pos font-semibold">+{money(totals.income)}</span>}
@@ -110,9 +128,9 @@ function DayTotalsLine({ totals }: { totals?: { income: number; expense: number 
 }
 
 function DayEvents({ list, reminders, onEdit }: { list: CalendarEvent[]; reminders: Reminder[]; onEdit: (r: Reminder) => void }) {
-  if (!list.length) return <p className="text-mute text-[14px] mt-4">No hay nada programado.</p>
+  if (!list.length) return <p className="text-mute text-[14px] mt-2">No hay nada programado.</p>
   return (
-    <ul className="mt-4 flex flex-col gap-1">
+    <ul className="mt-1 flex flex-col gap-1">
       {list.map((e, i) => {
         const reminder = e.type === 'Reminder' ? reminders.find(r => r.id === e.entityId) : undefined
         const href = eventHref(e)
@@ -123,6 +141,8 @@ function DayEvents({ list, reminders, onEdit }: { list: CalendarEvent[]; reminde
               <span className="block font-semibold text-[15px] truncate">{e.title}</span>
               <span className="block text-mute text-[12px] truncate">{[EVENT_META[e.type]?.label, eventSubtitle(e)].filter(Boolean).join(' · ')}</span>
             </span>
+            {e.status === 'Paid' && <Pill tone="pos">Pagado ✓</Pill>}
+            {e.status === 'Overdue' && <Pill tone="warn">Vencido</Pill>}
             {e.amount != null && <span className="num font-bold text-[14px]">{money(Math.abs(e.amount))}</span>}
           </>
         )

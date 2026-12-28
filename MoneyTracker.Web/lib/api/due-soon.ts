@@ -21,7 +21,7 @@ export function useDueSoon(): number | undefined {
   if (!a.data || !b.data || !recurring.data || !loans.data) return undefined
   const late = (Array.isArray(recurring.data) ? recurring.data : []).filter(r => isPending(r, from))
   const soon = upcomingEvents([{ year: y, month: m, events: a.data }, { year: ny, month: nm, events: b.data }], from, DAYS)
-    .filter(({ event }) => PAYMENTS.includes(event.type) && !(event.type === 'Recurring' && late.some(r => r.id === event.entityId)))
+    .filter(({ event }) => PAYMENTS.includes(event.type) && event.status !== 'Paid' && !(event.type === 'Recurring' && late.some(r => r.id === event.entityId)))
   const overdue = (Array.isArray(loans.data) ? loans.data : []).filter(l => l.status === 'Active' && l.isOverdue && !soon.some(s => s.event.entityId === l.id && s.event.type.startsWith('Loan')))
   return soon.length + late.length + overdue.length
 }

@@ -9,7 +9,7 @@ export type EventType = 'CreditCut' | 'CreditDue' | 'Recurring' | 'LoanInstallme
 export type ReminderBody = Pick<S['CalendarReminderDto'], 'title' | 'date' | 'notes' | 'color' | 'isRecurring' | 'recurrenceFrequency' | 'recurrenceEndDate'>
 
 // The calendar endpoints have no OpenAPI response schema: this mirrors CalendarEventDto and CalendarReminderDto.
-export type CalendarEvent = { type: EventType; title: string; subtitle: string | null; amount: number | null; color: string | null; entityId: number | null; navigationUrl: string | null }
+export type CalendarEvent = { type: EventType; title: string; subtitle: string | null; amount: number | null; color: string | null; entityId: number | null; navigationUrl: string | null; status?: 'Pending' | 'Paid' | 'Overdue' | null }
 export type Reminder = { id: number; title: string; date: string; notes: string | null; color: string; isRecurring: boolean; recurrenceFrequency: S['NullableOfRecurringFrequency']; recurrenceEndDate: string | null }
 export type DayTotals = { income: number; expense: number }
 
