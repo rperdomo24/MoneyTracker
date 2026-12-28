@@ -32,3 +32,7 @@ export const deleteBudget = (id: number) => send(api.DELETE('/api/v1/budgets/{id
 // Returns how many budgets were copied (months that already have one for a category are skipped).
 export const copyBudgets = (from: { year: number; month: number }, to: { year: number; month: number }) =>
   unwrapAs<number>(api.POST('/api/v1/budgets/copy-month', { body: { fromYear: from.year, fromMonth: from.month, toYear: to.year, toMonth: to.month } }))
+
+export type ProposalLine = { categoryId: number; name: string; average: number; proposed: number; nonMonthly: boolean; existing: number | null; canCreate: boolean }
+export type Proposal = { year: number; month: number; monthsUsed: number; income: number; incomeIsEstimate: boolean; cardDebt: number; lines: ProposalLine[] }
+export const getProposal = () => unwrapAs<Proposal>(api.GET('/api/v1/budgets/proposal' as never))

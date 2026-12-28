@@ -13,6 +13,7 @@ import { useNearLimit } from '@/lib/api/use-profile'
 import { today } from '@/lib/dates'
 import { money } from '@/lib/money'
 import { BudgetForm } from './budget-form'
+import { BudgetProposalSheet } from './budget-proposal'
 
 const VIEWS = [['month', 'Mes'], ['fortnight', 'Quincena']] as const
 const HALVES = [['1', '1ª quincena'], ['2', '2ª quincena']] as const
@@ -64,6 +65,7 @@ export function Presupuestos() {
   const currentHalf: Half = Number(now.slice(8, 10)) <= 15 ? 1 : 2
   const [form, setForm] = useState<FormState>(null)
   const [copying, setCopying] = useState(false)
+  const [proposing, setProposing] = useState(false)
   // Categories the copy would add, asked before confirming.
   const [pending, setPending] = useState<{ from: typeof ym; to: typeof ym; categories: number[] } | null>(null)
   const query = useBudgets(ym.year, ym.month, half)
@@ -122,7 +124,8 @@ export function Presupuestos() {
           <Seg value={half ? 'fortnight' : 'month'} onChange={v => setHalf(v === 'month' ? 0 : currentHalf)} options={VIEWS} />
           {half !== 0 && <Seg value={String(half) as '1' | '2'} onChange={v => setHalf(Number(v) as Half)} options={HALVES} />}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Btn size="sm" onClick={() => setProposing(true)}>Proponer presupuesto</Btn>
           <Btn size="sm" disabled={copying} onClick={() => void askCopy()}>Copiar al mes siguiente</Btn>
           <Btn size="sm" v="primary" disabled={!allMonth.data} onClick={() => setForm({})}><Plus size={15} />Presupuesto</Btn>
         </div>
@@ -163,6 +166,8 @@ export function Presupuestos() {
           )
         }}
       </Async>
+
+      {proposing && <BudgetProposalSheet close={() => setProposing(false)} />}
 
       {missing.length > 0 && (
         <Card className="p-5">

@@ -177,6 +177,7 @@ const ES: Record<string, string> = {
   'Analysis complete.': 'Análisis listo.',
   'No cached analysis.': 'Todavía no hay un análisis guardado.',
   'Invalid year/month.': 'Año o mes inválido.',
+  'Not enough history to propose a budget.': 'Aún no hay un mes completo de movimientos para proponer un presupuesto.',
   'Amount must be >= 0.': 'El monto no puede ser negativo.',
   'Dashboard widgets retrieved successfully': 'Datos cargados.',
   'Budget summary retrieved successfully': 'Datos cargados.',
